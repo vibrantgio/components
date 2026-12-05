@@ -1,0 +1,177 @@
+package textsize_test
+
+import (
+	"testing"
+
+	"gioui.org/app"
+	gioinput "gioui.org/io/input"
+	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+
+	"github.com/vibrantgio/components/textsize"
+	"github.com/vibrantgio/mvu"
+	"github.com/vibrantgio/mvu/desktop"
+	"github.com/vibrantgio/theme/tokens"
+)
+
+// bound is a State whose items a menu bar holds after one item of the
+// application's own, as an application declares them.
+func bound(t *testing.T) (*textsize.State, *desktop.MenuBar) {
+	t.Helper()
+	w := mvu.NewWindow(app.Title("text size test"))
+	s := textsize.New(w)
+	own := []desktop.MenuItem{{Menu: "File", Title: "New Note", Key: "n", Msg: struct{}{}}}
+	bar := desktop.NewMenuBar(w, append(own, s.MenuItems()...)...)
+	s.Bind(bar, len(own))
+	return s, bar
+}
+
+// states is each item's disabled state in the bar, in the items' order.
+func states(bar *desktop.MenuBar) [3]bool {
+	var off [3]bool
+	for i := range off {
+		off[i] = bar.Item(1 + i).Disabled
+	}
+	return off
+}
+
+// The items have the titles, keys and order of Safari's View menu file,
+// and at the platform's text size only "Actual Size" is disabled.
+func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
+	items := textsize.New(nil).MenuItems()
+	want := []desktop.MenuItem{
+		{Menu: "View", Title: "Actual Size", Key: "0", Disabled: true},
+		{Menu: "View", Title: "Make Text Bigger", Key: "+", Option: true},
+		{Menu: "View", Title: "Make Text Smaller", Key: "-", Option: true},
+	}
+	if len(items) != len(want) {
+		t.Fatalf("%d items, want %d", len(items), len(want))
+	}
+	for i, it := range items {
+		w := want[i]
+		if it.Menu != w.Menu || it.Title != w.Title || it.Key != w.Key || it.Option != w.Option || it.Control || it.Disabled != w.Disabled {
+			t.Errorf("item %d is %q in %q with key %q Option=%v Control=%v disabled=%v, want %q in %q with key %q Option=%v Control=false disabled=%v",
+				i, it.Title, it.Menu, it.Key, it.Option, it.Control, it.Disabled, w.Title, w.Menu, w.Key, w.Option, w.Disabled)
+		}
+		if it.Do == nil || it.Msg != nil {
+			t.Errorf("item %q posts a message, want an item that does its own work", it.Title)
+		}
+	}
+}
+
+// Each item moves the one text size by one step, and "Actual Size" sets
+// the platform's text size. An item is disabled at the end of the range,
+// where it changes nothing, and choosing it there changes nothing.
+func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
+	s, bar := bound(t)
+	bigger, smaller, actual := bar.Item(2).Do, bar.Item(3).Do, bar.Item(1).Do
+	if got, want := states(bar), [3]bool{true, false, false}; got != want {
+		t.Fatalf("at the platform's text size the items' disabled states are %v, want %v", got, want)
+	}
+	for range 10 {
+		bigger()
+	}
+	if got := s.TextSize(); got != tokens.TextSizeLargest {
+		t.Fatalf("after ten steps bigger the text size is %d, want the largest, %d", got, tokens.TextSizeLargest)
+	}
+	if got, want := states(bar), [3]bool{false, true, false}; got != want {
+		t.Errorf("at the largest text size the items' disabled states are %v, want %v", got, want)
+	}
+	actual()
+	if got := s.TextSize(); got != 0 {
+		t.Fatalf("after Actual Size the text size is %d, want the platform's, 0", got)
+	}
+	for range 10 {
+		smaller()
+	}
+	if got := s.TextSize(); got != tokens.TextSizeSmallest {
+		t.Fatalf("after ten steps smaller the text size is %d, want the smallest, %d", got, tokens.TextSizeSmallest)
+	}
+	if got, want := states(bar), [3]bool{false, false, true}; got != want {
+		t.Errorf("at the smallest text size the items' disabled states are %v, want %v", got, want)
+	}
+	bigger()
+	if got, want := s.TextSize(), tokens.TextSizeSmallest+1; got != want {
+		t.Errorf("one step bigger from the smallest gives %d, want %d", got, want)
+	}
+	if got, want := states(bar), [3]bool{false, false, false}; got != want {
+		t.Errorf("one step above the smallest the items' disabled states are %v, want %v", got, want)
+	}
+}
+
+// Set moves the text size from outside the menu, as a slider does, and the
+// items follow it. A value outside the range gives the nearest end.
+func TestSetMovesTheItemsWithTheTextSize(t *testing.T) {
+	s, bar := bound(t)
+	s.Set(tokens.TextSizeLargest + 4)
+	if got := s.TextSize(); got != tokens.TextSizeLargest {
+		t.Fatalf("Set beyond the largest gives %d, want %d", got, tokens.TextSizeLargest)
+	}
+	if got, want := states(bar), [3]bool{false, true, false}; got != want {
+		t.Errorf("after Set to the largest the items' disabled states are %v, want %v", got, want)
+	}
+	if got := textsize.New(nil).MenuItems(); got[0].Disabled != true {
+		t.Error("a new State's Actual Size is enabled, want it disabled at the platform's text size")
+	}
+	if got := s.MenuItems(); !got[1].Disabled || got[0].Disabled {
+		t.Errorf("MenuItems at the largest text size: Make Text Bigger disabled=%v, Actual Size disabled=%v; want true, false", got[1].Disabled, got[0].Disabled)
+	}
+}
+
+// window is a State laid out through a real input.Router, the way a window
+// lays it out once each frame.
+type window struct {
+	s   *textsize.State
+	r   *gioinput.Router
+	ops *op.Ops
+}
+
+func (w *window) frame() tokens.TextSize {
+	w.ops.Reset()
+	gtx := layout.Context{Ops: w.ops, Source: w.r.Source()}
+	size := w.s.Frame(gtx)
+	w.r.Frame(w.ops)
+	return size
+}
+
+func (w *window) press(name key.Name, mods key.Modifiers) tokens.TextSize {
+	w.r.Queue(key.Event{Name: name, Modifiers: mods, State: key.Press})
+	return w.frame()
+}
+
+// The window reads the three keys and no other: Option-Cmd-= and
+// Option-Cmd-+, with Shift or without it, Option-Cmd-minus and Cmd-0. Away
+// from macOS these are the only way to the text size by keyboard. At the
+// end of the range a key changes nothing, as on macOS the disabled item's
+// key reaches the window and changes nothing there.
+func TestTheWindowReadsTheThreeKeys(t *testing.T) {
+	w := &window{s: textsize.New(nil), r: new(gioinput.Router), ops: new(op.Ops)}
+	w.frame()
+	option := key.ModShortcut | key.ModAlt
+	for _, p := range []struct {
+		name key.Name
+		mods key.Modifiers
+		want tokens.TextSize
+	}{
+		{"=", option, 1},
+		{"+", option | key.ModShift, 2},
+		{"+", option, 3},
+		{"=", option, 3},
+		{"0", key.ModShortcut, 0},
+		{"-", option, -1},
+		{"-", option, -2},
+		{"-", option, -3},
+		{"-", option, -3},
+		{"=", key.ModShortcut, -3},
+		{"+", key.ModShortcut | key.ModShift, -3},
+		{"-", key.ModShortcut, -3},
+		{"-", option | key.ModShift, -3},
+		{"0", option, -3},
+		{"0", key.ModShortcut, 0},
+	} {
+		if got := w.press(p.name, p.mods); got != p.want {
+			t.Errorf("%v-%s: the text size is %d, want %d", p.mods, p.name, got, p.want)
+		}
+	}
+}

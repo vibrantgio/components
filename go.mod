@@ -8,7 +8,7 @@ require (
 	github.com/vibrantgio/font v0.4.6
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
 	github.com/vibrantgio/mvu v1.1.6
-	github.com/vibrantgio/mvu/desktop v1.1.5
+	github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939
 	github.com/vibrantgio/svg v0.1.3
 	github.com/vibrantgio/svg/driver/gio v0.1.3
 	github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14
