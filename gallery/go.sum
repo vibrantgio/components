@@ -49,6 +49,8 @@ github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b h1:LFmrMCN
 github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b/go.mod h1:WbKholQov09vdqAwcl9Uof4MIr+SoJrz1ud2uD6oggA=
 github.com/vibrantgio/components v1.7.2-0.20261205181246-8bc6f037edd9 h1:B2P+Ro+N7DVw3NS27MZ+hHALQ2CdVrUSYddKz1uY9tc=
 github.com/vibrantgio/components v1.7.2-0.20261205181246-8bc6f037edd9/go.mod h1:bzPVnJDTApKClApJgrYIvhuXl9D0TVGR7nyYLY6Q0yo=
+github.com/vibrantgio/components v1.7.2-0.20261205183334-84d9b18a6cad h1:Df1QDBt8dN2PFTkBN0A5Bh8uIpHhjdDnI4v/6Bw7zbM=
+github.com/vibrantgio/components v1.7.2-0.20261205183334-84d9b18a6cad/go.mod h1:bzPVnJDTApKClApJgrYIvhuXl9D0TVGR7nyYLY6Q0yo=
 github.com/vibrantgio/effects v0.5.1 h1:RjD69J7lGQvQNTw6s2eycZ5DjiRzRyMwroAL11pa7sI=
 github.com/vibrantgio/effects v0.5.1/go.mod h1:OjZEPtkpg7eEk6bhyi2U7azi3szweYIOVJdNdsmuIMA=
 github.com/vibrantgio/font v0.4.6 h1:x/xHEEXTGVIC4NQrkqLVeg+mTIgEpw20J7DPkc5dwgg=
