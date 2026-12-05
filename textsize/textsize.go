@@ -13,8 +13,10 @@
 //	ts := size.Frame(gtx)
 //
 // The application gives ts to the content: a markdown document's Style and
-// a content list's SetContentRows. A control's title, the toolbar, a menu
-// and a sidebar's rows keep the platform's sizes.
+// a content list's SetContentRows. It gives ts to a sidebar too: the
+// sidebar's rows, with their text and symbols, and its section headings
+// follow the text size. The sidebar's search field, every other control,
+// the toolbar and a menu keep the platform's sizes.
 //
 // The State keeps the choice between launches, under the application's
 // name, the same name that [mvu.RememberFrame] takes:
