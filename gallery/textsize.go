@@ -23,8 +23,9 @@ import (
 
 // The page's own measurements. The circle's size, its inset and its ring
 // are Reminders' completion circle, measured in "What a control inside a
-// row measures" in organisation/reference/macos/controls.md. The gap after
-// the circle belongs to the page.
+// row measures" in organisation/reference/macos/controls.md. The circle,
+// its ring and the gap after it follow the text size through
+// list.State.BesideText. The circle's inset keeps its measured size.
 const (
 	textSizePageInset unit.Dp = 24  // the margin around the three lists
 	textSizeListW     unit.Dp = 260 // the width of one list
@@ -33,7 +34,7 @@ const (
 	circleInset       unit.Dp = 15  // the space before the completion circle
 	circleSize        unit.Dp = 18  // the completion circle's diameter
 	circleRing        unit.Dp = 1   // the completion circle's ring width
-	circleTextGap     unit.Dp = 10  // the space between the circle and the text
+	circleTextGap     unit.Dp = 10  // the space between the circle and the text, at the platform's text size
 	// contentListRows is the number of rows a list holds. The list's height
 	// holds them at the largest text size.
 	contentListRows = 8
@@ -136,13 +137,15 @@ func (g *gallery) contentList(gtx layout.Context, c tokens.PlatformColors, st *l
 			paint.FillShape(gtx.Ops, fill, clip.Rect{Max: box}.Op())
 		}
 		gtx = typeset.WithFill(gtx, fill)
-		circleRow(gtx, vgcolor.Flatten(c.TertiaryLabel, fill), fill, box.Y)
+		beside := st.BesideText(gtx)
+		circleRow(gtx, beside, vgcolor.Flatten(c.TertiaryLabel, fill), fill, box.Y)
+		textX := gtx.Dp(circleInset) + beside.Dp(circleSize+circleTextGap)
 		gtx.Constraints.Min = image.Point{}
-		gtx.Constraints.Max.X = max(box.X-gtx.Dp(circleInset+circleSize+circleTextGap), 0)
+		gtx.Constraints.Max.X = max(box.X-textX, 0)
 		m := op.Record(gtx.Ops)
 		dims := g.label(gtx, s, vgcolor.Flatten(c.Label, fill), body)
 		call := m.Stop()
-		off := op.Offset(image.Pt(gtx.Dp(circleInset+circleSize+circleTextGap), (box.Y-dims.Size.Y)/2)).Push(gtx.Ops)
+		off := op.Offset(image.Pt(textX, (box.Y-dims.Size.Y)/2)).Push(gtx.Ops)
 		call.Add(gtx.Ops)
 		off.Pop()
 		return layout.Dimensions{Size: box}
@@ -151,10 +154,11 @@ func (g *gallery) contentList(gtx layout.Context, c tokens.PlatformColors, st *l
 
 // circleRow draws the completion circle centred on a row h pixels tall: a
 // disc in col with a disc of the row's fill inside it, one ring narrower. The
-// circle keeps its size at every text size.
-func circleRow(gtx layout.Context, col, fill color.NRGBA, h int) {
-	d := gtx.Dp(circleSize)
-	ring := max(gtx.Dp(circleRing), 1)
+// circle's inset is in gtx, the row's context. Its size and its ring are in
+// beside, the context at the list's text size.
+func circleRow(gtx, beside layout.Context, col, fill color.NRGBA, h int) {
+	d := beside.Dp(circleSize)
+	ring := max(beside.Dp(circleRing), 1)
 	at := image.Pt(gtx.Dp(circleInset), (h-d)/2)
 	outer := image.Rectangle{Min: at, Max: at.Add(image.Pt(d, d))}
 	paint.FillShape(gtx.Ops, col, clip.Ellipse(outer).Op(gtx.Ops))
