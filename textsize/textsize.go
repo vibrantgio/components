@@ -38,6 +38,12 @@
 //	// In the layout of Settings, once each frame:
 //	sl.Layout(gtx, textsize.SliderStyle{Platform: p})
 //
+// The package also ships the application's one Settings window, which
+// shows the slider with its label. The application adds the application
+// menu's Settings item and writes no other code for the window:
+//
+//	desktop.NewMenuBar(w, append(append(own, size.MenuItems()...), size.SettingsItem())...)
+//
 // Each item moves the text size by one step, and "Actual Size" sets the
 // platform's text size. An item is disabled where it changes nothing: "Make
 // Text Bigger" at the largest text size, "Make Text Smaller" at the
@@ -114,6 +120,9 @@ type State struct {
 	first   int
 	path    string
 	windows map[*windowRef]struct{}
+
+	settingsOnce sync.Once
+	settings     *settingsWindow
 }
 
 // windowRef is one addition of a window. Two additions of one window are
