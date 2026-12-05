@@ -16,6 +16,20 @@
 // a content list's SetContentRows. A control's title, the toolbar, a menu
 // and a sidebar's rows keep the platform's sizes.
 //
+// The State keeps the choice between launches, under the application's
+// name, the same name that [mvu.RememberFrame] takes:
+//
+//	if err := size.Keep("notes"); err != nil { ... }
+//
+// The text size is the application's own. The file is
+// textsize.json in the application's directory of [os.UserConfigDir], beside
+// the window's frame and the preferences. The State is the file's only
+// writer.
+//
+// Each window that shows the text size gets a new frame when it changes:
+// the window given to [New], and each window that [State.AddWindow] adds,
+// as Settings adds its own window while it is open.
+//
 // The package also ships the text size slider of Settings, bound to the same
 // State. A move of its knob and a menu item change the one text size:
 //
@@ -51,8 +65,12 @@
 package textsize
 
 import (
+	"encoding/json"
+	"errors"
 	"image/color"
 	"math"
+	"os"
+	"path/filepath"
 	"sync"
 
 	"gioui.org/io/event"
@@ -90,19 +108,112 @@ var titles = [itemCount]string{
 // platform's UI thread, where a menu item runs, and from the goroutine that
 // lays out the window.
 type State struct {
-	w *mvu.Window
-
-	mu    sync.Mutex
-	size  tokens.TextSize
-	bar   *desktop.MenuBar
-	first int
+	mu      sync.Mutex
+	size    tokens.TextSize
+	bar     *desktop.MenuBar
+	first   int
+	path    string
+	windows map[*windowRef]struct{}
 }
 
+// windowRef is one addition of a window. Two additions of one window are
+// two refs, and each removal takes away its own.
+type windowRef struct{ w *mvu.Window }
+
 // New returns a State at the platform's text size, for the window w. w
-// gets a new frame when a menu item or [State.Set] changes the text size. A
-// nil w gets no frame.
+// gets a new frame when the text size changes. A nil w gets no frame.
 func New(w *mvu.Window) *State {
-	return &State{w: w}
+	s := &State{windows: make(map[*windowRef]struct{})}
+	if w != nil {
+		s.windows[&windowRef{w}] = struct{}{}
+	}
+	return s
+}
+
+// AddWindow makes w get a new frame each time the text size changes, until
+// remove is called. A window that shows the slider while it is open calls
+// AddWindow when it opens and remove when it closes. A nil w gets no frame.
+func (s *State) AddWindow(w *mvu.Window) (remove func()) {
+	if w == nil {
+		return func() {}
+	}
+	ref := &windowRef{w}
+	s.mu.Lock()
+	s.windows[ref] = struct{}{}
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			delete(s.windows, ref)
+			s.mu.Unlock()
+		})
+	}
+}
+
+// fileName is the name of the file that keeps the text size.
+const fileName = "textsize.json"
+
+// stored is the content of the file.
+type stored struct {
+	TextSize tokens.TextSize `json:"textSize"`
+}
+
+// Keep gives s the text size that the application appName kept, and keeps
+// each later change for the next launch. The application calls Keep once,
+// at launch. With no file, or an unreadable or damaged one, s keeps its
+// text size and the next change writes the file. A kept value outside the
+// range gives the nearest end. Keep reports an error only when appName is
+// empty or the platform has no config directory.
+func (s *State) Keep(appName string) error {
+	if appName == "" {
+		return errors.New("textsize: Keep needs an application name")
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	s.KeepIn(filepath.Join(dir, appName, fileName))
+	return nil
+}
+
+// KeepIn is [State.Keep] with the file at path. A test gives it a path in a
+// temporary directory.
+func (s *State) KeepIn(path string) {
+	kept, ok := load(path)
+	s.mu.Lock()
+	s.path = path
+	s.mu.Unlock()
+	if ok {
+		s.apply(func(tokens.TextSize) tokens.TextSize { return kept.Clamp() }, false)
+	}
+}
+
+// load reads the text size from path. It reports false for a missing,
+// unreadable or damaged file.
+func load(path string) (tokens.TextSize, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false
+	}
+	var v stored
+	if err := json.Unmarshal(data, &v); err != nil {
+		return 0, false
+	}
+	return v.TextSize, true
+}
+
+// save writes size to path, with the intermediate directories. A failed
+// write is dropped: the next change writes the file again.
+func save(path string, size tokens.TextSize) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	data, err := json.MarshalIndent(stored{TextSize: size}, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(path, data, 0o644)
 }
 
 // MenuItems returns the three items, in order, with their titles, keys and
@@ -140,9 +251,9 @@ func (s *State) TextSize() tokens.TextSize {
 }
 
 // Set gives s the text size size, inside the range: a value outside it
-// gives the nearest end. The menu items follow it, and the window gets a
-// new frame when the text size changes. A slider in Settings and an
-// application that keeps the choice between launches call Set.
+// gives the nearest end. The menu items follow it, and each window that
+// shows the text size gets a new frame when the text size changes. The
+// slider in Settings calls Set.
 func (s *State) Set(size tokens.TextSize) {
 	s.choose(func(tokens.TextSize) tokens.TextSize { return size.Clamp() })
 }
@@ -152,7 +263,8 @@ func (s *State) Set(size tokens.TextSize) {
 // layout of the content. On macOS a key reaches the window only
 // when its item is disabled, and there the key changes nothing. A key
 // changes the text size before Frame returns it, so the frame that reads
-// the key draws the new text size.
+// the key draws the new text size. Each window that shows the text size
+// gets a new frame, the Settings window included.
 func (s *State) Frame(gtx layout.Context) tokens.TextSize {
 	for {
 		e, ok := gtx.Event(keyFilters...)
@@ -165,11 +277,11 @@ func (s *State) Frame(gtx layout.Context) tokens.TextSize {
 		}
 		switch ke.Name {
 		case "0":
-			s.change(func(tokens.TextSize) tokens.TextSize { return 0 })
+			s.choose(func(tokens.TextSize) tokens.TextSize { return 0 })
 		case "=", "+":
-			s.change(tokens.TextSize.Bigger)
+			s.choose(tokens.TextSize.Bigger)
 		case "-":
-			s.change(tokens.TextSize.Smaller)
+			s.choose(tokens.TextSize.Smaller)
 		}
 	}
 	return s.TextSize()
@@ -190,27 +302,41 @@ func (s *State) reset()   { s.choose(func(tokens.TextSize) tokens.TextSize { ret
 func (s *State) bigger()  { s.choose(tokens.TextSize.Bigger) }
 func (s *State) smaller() { s.choose(tokens.TextSize.Smaller) }
 
-// choose gives s the text size next(current), and the window a new frame
-// when the text size changes.
+// choose gives s the text size next(current) and keeps it for the next
+// launch.
 func (s *State) choose(next func(tokens.TextSize) tokens.TextSize) {
-	if s.change(next) && s.w != nil {
-		s.w.Window().Invalidate()
-	}
+	s.apply(next, true)
 }
 
-// change gives s the text size next(current), and the bound items their
-// disabled states. It reports whether the text size changed.
-func (s *State) change(next func(tokens.TextSize) tokens.TextSize) bool {
+// apply gives s the text size next(current) and the bound items their
+// disabled states. When the text size changes, apply writes it to the kept
+// file if keep is set, and gives each window that shows the text size a
+// new frame. The write happens under s.mu, so the file holds the changes
+// in their order and ends with the last one.
+func (s *State) apply(next func(tokens.TextSize) tokens.TextSize, keep bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	size := next(s.size)
 	if size == s.size {
-		return false
+		s.mu.Unlock()
+		return
 	}
 	s.size = size
 	s.show()
-	return true
+	if keep && s.path != "" {
+		save(s.path, size)
+	}
+	windows := make([]*mvu.Window, 0, len(s.windows))
+	for ref := range s.windows {
+		windows = append(windows, ref.w)
+	}
+	s.mu.Unlock()
+	for _, w := range windows {
+		invalidate(w)
+	}
 }
+
+// invalidate gives w a new frame. A test replaces it to count the frames.
+var invalidate = func(w *mvu.Window) { w.Window().Invalidate() }
 
 // show gives each bound item its disabled state at the current text size.
 // [desktop.MenuBar.Set] crosses to no native code for an item whose state
@@ -263,8 +389,9 @@ type SliderStyle struct {
 	// tokens.DefaultTypography.Shaper().
 	Shaper *text.Shaper
 
-	// Body is the role the symbols are drawn in. The zero value is
-	// tokens.DefaultTypography.Body.
+	// Body is the role the symbols are drawn in, at the platform's text
+	// size. The slider gives each symbol the text size of its end. The zero
+	// value is tokens.DefaultTypography.Body.
 	Body tokens.TextStyle
 }
 
