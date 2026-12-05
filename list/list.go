@@ -54,6 +54,9 @@
 // A list in the content of one-line rows calls [State.SetContentRows] with
 // the window's density and the application's text size. Every row then has
 // one height, and that height follows the text size with the rows' text.
+// What stands beside the text in a row, a symbol, a control and the gap
+// before the text, follows the text size under [State.BesideText]. The row's
+// inset keeps its measured size.
 //
 // The bar's appearance is a scrollbar.Style; derive the default themed one
 // with scrollbar.FromTokens (github.com/vibrantgio/components/scrollbar).

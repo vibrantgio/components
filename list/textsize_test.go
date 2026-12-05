@@ -8,6 +8,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
+	"github.com/vibrantgio/components/input"
 	"github.com/vibrantgio/components/list"
 	"github.com/vibrantgio/theme/tokens"
 )
@@ -228,5 +229,65 @@ func TestFirstLayoutKeepsNothing(t *testing.T) {
 	c.frame()
 	if p := c.state.Position(); p.First != 5 || p.Offset != 0 {
 		t.Errorf("first layout: first %d offset %d, want 5 and 0", p.First, p.Offset)
+	}
+}
+
+// TestBesideTextFollowsTheTextSize checks the parts beside a row's text at
+// the smallest, the platform's and the largest text size. Reminders' 18 dp
+// completion circle and its 18 dp trailing control, the 10 dp gap before the
+// text and a checkbox's 22 dp footprint take the text size's ratio, rounded
+// once. The row's 16 dp inset, laid out under the row's own context, keeps
+// its measured size.
+func TestBesideTextFollowsTheTextSize(t *testing.T) {
+	for _, tc := range []struct {
+		size                   tokens.TextSize
+		pxPerDp                float32
+		circle, gap, checkSize int
+	}{
+		{tokens.TextSizeSmallest, 1, 14, 8, 17},  // 18, 10 and 22 × 10/13
+		{0, 1, 18, 10, 22},                       // the measured sizes
+		{tokens.TextSizeLargest, 1, 22, 12, 27},  // 18, 10 and 22 × 16/13
+		{tokens.TextSizeSmallest, 2, 28, 15, 34}, // the same at 2x
+		{0, 2, 36, 20, 44},
+		{tokens.TextSizeLargest, 2, 44, 25, 54},
+	} {
+		s := list.NewState()
+		s.SetContentRows(tokens.Comfortable, tc.size)
+		gtx := layout.Context{
+			Metric:      unit.Metric{PxPerDp: tc.pxPerDp, PxPerSp: tc.pxPerDp},
+			Constraints: layout.Exact(image.Pt(400, 400)),
+			Ops:         new(op.Ops),
+		}
+		beside := s.BesideText(gtx)
+		if got := beside.Dp(18); got != tc.circle {
+			t.Errorf("text size %d at %gx: circle and trailing control %d px, want %d", tc.size, tc.pxPerDp, got, tc.circle)
+		}
+		if got := beside.Dp(10); got != tc.gap {
+			t.Errorf("text size %d at %gx: gap before the text %d px, want %d", tc.size, tc.pxPerDp, got, tc.gap)
+		}
+		if got, want := gtx.Dp(16), int(16*tc.pxPerDp); got != want {
+			t.Errorf("text size %d at %gx: the row's inset %d px, want the measured %d", tc.size, tc.pxPerDp, got, want)
+		}
+		dims := input.RenderCheckbox(nil, tokens.PlatformLight, tokens.Spacing,
+			tokens.DefaultTypography.SystemFont, input.CheckboxRenderState{})(beside)
+		if dims.Size != image.Pt(tc.checkSize, tc.checkSize) {
+			t.Errorf("text size %d at %gx: checkbox in the row %v, want %d px square", tc.size, tc.pxPerDp, dims.Size, tc.checkSize)
+		}
+	}
+}
+
+// TestBesideTextOutsideAContentList checks that a list that is not a content
+// list leaves the parts beside a row's text at the platform's sizes, at every
+// text size: before SetContentRows and after SetHeightOfRow ends it.
+func TestBesideTextOutsideAContentList(t *testing.T) {
+	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 2, PxPerSp: 2}}
+	s := list.NewState()
+	if got := s.BesideText(gtx).Metric; got != gtx.Metric {
+		t.Errorf("no content list: metric %v, want %v", got, gtx.Metric)
+	}
+	s.SetContentRows(tokens.Comfortable, tokens.TextSizeLargest)
+	s.SetHeightOfRow(func(unit.Metric, int) int { return 20 })
+	if got := s.BesideText(gtx).Metric; got != gtx.Metric {
+		t.Errorf("after SetHeightOfRow: metric %v, want %v", got, gtx.Metric)
 	}
 }

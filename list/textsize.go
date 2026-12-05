@@ -46,9 +46,9 @@ func (r contentRows) px(m unit.Metric) int {
 //
 // The rows draw their text at the same text size: a role from
 // [tokens.DefaultTypography] through [tokens.TextStyle.AtTextSize] with s. A
-// role already at another text size gets the ratio twice. The row's inset,
-// a control in the row and its symbol keep their sizes, and the selection's
-// fill takes the row's height.
+// role already at another text size gets the ratio twice. What stands beside
+// the text follows the text size through [State.BesideText]. The row's inset
+// keeps its measured size, and the selection's fill takes the row's height.
 //
 // [State.SetHeightOfRow] ends the content list: each row then takes the
 // height it draws.
@@ -65,6 +65,31 @@ func (s *State) ContentRowHeight(m unit.Metric) int {
 		return 0
 	}
 	return s.content.px(m)
+}
+
+// BesideText returns gtx with its metric at the content list's text size,
+// for what stands beside the text in a row: the completion circle, a
+// trailing control, a symbol and the gap between such a mark and the text.
+// A row lays these out under the returned context, and lays out its inset
+// and its text under its own context. A control under it keeps its own
+// measured sizes in dp, and each of them takes the text size's ratio.
+//
+// At the platform's text size, and in a list that is not a content list, it
+// returns gtx unchanged, so every part has its measured size to the pixel.
+//
+// DERIVED: each size times [tokens.TextSize.Ratio], rounded once to whole
+// pixels, as the row's height is. No stored capture holds a content list row
+// at another text size. Reminders' 18 dp completion circle is 18 × 10/13 ≈
+// 13.8 dp at the smallest text size, 14 px at 1x, and 18 × 16/13 ≈ 22.2 dp at
+// the largest, 22 px at 1x.
+func (s *State) BesideText(gtx layout.Context) layout.Context {
+	if s.content.height <= 0 || s.content.size.IsPlatform() {
+		return gtx
+	}
+	r := s.content.size.Ratio()
+	gtx.Metric.PxPerDp *= r
+	gtx.Metric.PxPerSp *= r
+	return gtx
 }
 
 // contentRow wraps rowFn so that each row is laid out at exactly the content
