@@ -96,8 +96,8 @@ func TestContentRowHeightFollowsTheTextSize(t *testing.T) {
 		}
 		prev = h
 	}
-	// The smallest row still holds the regular control and the row's 18 px
-	// control, as Reminders' row holds them.
+	// The smallest row still holds the regular control, as Reminders' row
+	// holds it.
 	s := list.NewState()
 	s.SetContentRows(tokens.Comfortable, tokens.TextSizeSmallest)
 	if h := s.ContentRowHeight(m1); h < int(tokens.ComfortableControlHeight) {

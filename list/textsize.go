@@ -77,6 +77,10 @@ func (s *State) ContentRowHeight(m unit.Metric) int {
 // At the platform's text size, and in a list that is not a content list, it
 // returns gtx unchanged, so every part has its measured size to the pixel.
 //
+// A title already scaled through [tokens.TextStyle.AtTextSize] takes the
+// ratio twice under the returned context: lay it out under the row's own
+// context.
+//
 // DERIVED: each size times [tokens.TextSize.Ratio], rounded once to whole
 // pixels, as the row's height is. No stored capture holds a content list row
 // at another text size. Reminders' 18 dp completion circle is 18 × 10/13 ≈

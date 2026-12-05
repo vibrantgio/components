@@ -16,6 +16,14 @@
 // a content list's SetContentRows. A control's title, the toolbar, a menu
 // and a sidebar's rows keep the platform's sizes.
 //
+// The package also ships the text size slider of Settings, bound to the same
+// State. A move of its knob and a menu item change the one text size:
+//
+//	sl := textsize.NewSlider(size)
+//
+//	// In the layout of Settings, once each frame:
+//	sl.Layout(gtx, textsize.SliderStyle{Platform: p})
+//
 // Each item moves the text size by one step, and "Actual Size" sets the
 // platform's text size. An item is disabled where it changes nothing: "Make
 // Text Bigger" at the largest text size, "Make Text Smaller" at the
@@ -29,15 +37,30 @@
 // the platform's menu files hold". The file holds no rule for when an item
 // is disabled, so the disabled states are DERIVED from the rule that an
 // item is disabled when its action changes nothing.
+//
+// The slider has one step for each text size, with a tick mark at each, and
+// its knob stops at the tick marks only. That stop is DERIVED: the platform
+// gives no reading of a text size between two steps. The slider shows a
+// small A at its low end and a large A at its high end. Each A is the Body
+// role's capital at the text size its end chooses: 10 pt and 16 pt. Settings
+// holds no content, so the slider and its symbols keep these sizes at every
+// text size. The platform's slider draws no symbols and no capture holds
+// them, so their sizes are DERIVED, in
+// `organisation/reference/macos/controls.md` under "What the platform's
+// slider draws offscreen".
 package textsize
 
 import (
+	"image/color"
+	"math"
 	"sync"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/text"
 
+	"github.com/vibrantgio/components/slider"
 	"github.com/vibrantgio/mvu"
 	"github.com/vibrantgio/mvu/desktop"
 	"github.com/vibrantgio/theme/tokens"
@@ -210,4 +233,72 @@ func disabled(size tokens.TextSize) [itemCount]bool {
 		MakeTextBigger:  size.IsLargest(),
 		MakeTextSmaller: size.IsSmallest(),
 	}
+}
+
+// Slider is the text size slider of Settings, bound to a [State]. Allocate
+// it once and keep it across frames.
+type Slider struct {
+	size *State
+	knob slider.State
+}
+
+// NewSlider returns the text size slider bound to size.
+func NewSlider(size *State) *Slider {
+	return &Slider{size: size}
+}
+
+// SliderStyle is how the text size slider is drawn for one frame.
+type SliderStyle struct {
+	// Platform is the colour set the slider is drawn from.
+	Platform tokens.PlatformColors
+
+	// Surface is the opaque fill the slider stands on. The zero value is
+	// the window's own fill.
+	Surface color.NRGBA
+
+	// Disabled draws the slider disabled. It then takes no input.
+	Disabled bool
+
+	// Shaper draws the symbols. The zero value is the theme's shaper,
+	// tokens.DefaultTypography.Shaper().
+	Shaper *text.Shaper
+
+	// Body is the role the symbols are drawn in. The zero value is
+	// tokens.DefaultTypography.Body.
+	Body tokens.TextStyle
+}
+
+// Style returns the slider's style for one frame: one step for each text
+// size, the small A at the low end and the large A at the high end.
+func (st SliderStyle) Style() slider.Style {
+	sh := st.Shaper
+	if sh == nil {
+		sh = tokens.DefaultTypography.Shaper()
+	}
+	body := st.Body
+	if body.Size == 0 {
+		body = tokens.DefaultTypography.Body
+	}
+	return slider.Style{
+		Min:      0,
+		Max:      float32(tokens.TextSizeSteps - 1),
+		Steps:    tokens.TextSizeSteps,
+		Disabled: st.Disabled,
+		Platform: st.Platform,
+		Surface:  st.Surface,
+		Low:      slider.TextSymbol(sh, "A", body.AtTextSize(tokens.TextSizeSmallest)),
+		High:     slider.TextSymbol(sh, "A", body.AtTextSize(tokens.TextSizeLargest)),
+	}
+}
+
+// Layout reads the text size, takes the frame's events and draws the
+// slider. A move of the knob sets the text size through [State.Set]. A
+// menu item that changed the text size moves the knob in the next frame.
+func (sl *Slider) Layout(gtx layout.Context, style SliderStyle) layout.Dimensions {
+	st := style.Style()
+	sl.knob.Value = float32(sl.size.TextSize().Position())
+	if st.Update(gtx, &sl.knob) {
+		sl.size.Set(tokens.TextSizeAt(int(math.Round(float64(sl.knob.Value)))))
+	}
+	return st.Layout(gtx, &sl.knob)
 }

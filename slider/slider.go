@@ -16,6 +16,10 @@
 // end, and Left and Down one step toward the start. A disabled slider takes
 // no input and gives no keyboard focus.
 //
+// A slider may show a [Symbol] at each end that shows what that end means.
+// [TextSymbol] draws a text in the library's typeface as such a symbol. The
+// track gives up the symbols' widths and the gaps before them.
+//
 // Provenance. The sizes and the colours are MEASURED offscreen in
 // `organisation/reference/macos/controls.md`, "What the platform's slider
 // draws offscreen". A command-line program draws the platform's slider
@@ -23,7 +27,9 @@
 // disabled knob, the dark disabled tick marks, the focus ring, the arrow
 // keys and the step of a slider without steps are DERIVED there. The
 // program draws the regular size only, so the slider has the regular size
-// at every density.
+// at every density. The platform's slider draws no symbols at its ends, so
+// their colours, their place and the gap to the track are DERIVED in the
+// same section.
 package slider
 
 import (
@@ -35,8 +41,10 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/text"
 	"gioui.org/unit"
 
 	"github.com/vibrantgio/components/internal/control"
@@ -44,6 +52,7 @@ import (
 	"github.com/vibrantgio/components/internal/surface"
 	vgcolor "github.com/vibrantgio/theme/color"
 	"github.com/vibrantgio/theme/tokens"
+	"github.com/vibrantgio/theme/typeset"
 )
 
 // The platform's regular slider, MEASURED offscreen at 1x and 2x.
@@ -62,6 +71,10 @@ const (
 	// slider's bottom edge, 3 pt below the track.
 	tickDp unit.Dp = 2
 )
+
+// symbolGapDp is the space between a symbol and the track's end. DERIVED:
+// the platform's slider draws no symbols; 8 dp is the spacing scale's S2.
+const symbolGapDp unit.Dp = 8
 
 // freeSteps is how many arrow key presses move the knob of a slider without
 // steps across its whole range. DERIVED: no reading holds it.
@@ -103,6 +116,48 @@ type Style struct {
 	// marks and the focus ring are coverages that land on it. The zero
 	// value is the window's own fill.
 	Surface color.NRGBA
+
+	// Low and High are the optional symbols before the track's start and
+	// after its end. A nil symbol gives that end no symbol.
+	Low, High Symbol
+}
+
+// Symbol draws one symbol at a slider's end in the foreground col, from the
+// origin, and returns its box. The slider centres that box on the track's
+// centre line. A box taller than the slider makes the slider as tall as the
+// box.
+type Symbol func(gtx layout.Context, col color.NRGBA) layout.Dimensions
+
+// TextSymbol returns a symbol that sh draws as txt in the typography role
+// style. Its box is the text's width across and the height of its capitals
+// down, from the baseline to the cap height. The slider thus centres the
+// capitals on the track.
+func TextSymbol(sh *text.Shaper, txt string, style tokens.TextStyle) Symbol {
+	capHeight := unit.Sp(style.FaceMetrics().CapHeight)
+	return func(gtx layout.Context, col color.NRGBA) layout.Dimensions {
+		gtx.Constraints.Min = image.Point{}
+		m := op.Record(gtx.Ops)
+		d := typeset.Text(gtx, sh, txt, style, col, 1)
+		call := m.Stop()
+		capPx := gtx.Sp(capHeight)
+		baseline := d.Size.Y - d.Baseline
+		o := op.Offset(image.Pt(0, capPx-baseline)).Push(gtx.Ops)
+		call.Add(gtx.Ops)
+		o.Pop()
+		return layout.Dimensions{Size: image.Pt(d.Size.X, capPx)}
+	}
+}
+
+// symbolColor is the foreground the symbols are drawn in: the label colour,
+// and the platform's disabled control text on a disabled slider. Both are
+// flattened onto the surface. DERIVED: the platform's slider draws no
+// symbols.
+func (st Style) symbolColor() color.NRGBA {
+	under := surface.Or(st.Surface, st.Platform.WindowBackground)
+	if st.Disabled {
+		return vgcolor.Flatten(st.Platform.DisabledControlText, under)
+	}
+	return vgcolor.Flatten(st.Platform.Label, under)
 }
 
 // stepped reports whether the slider takes only the values at its tick
@@ -142,7 +197,9 @@ func (st Style) valueAt(f float32) float32 {
 	return st.Min + f*st.span()
 }
 
-// geometry is the slider's parts in px for one frame.
+// geometry is the slider's parts in px for one frame. width and height are
+// the box of the track, the knob and the tick marks, and every other field
+// except origin, size and ends is in that box.
 type geometry struct {
 	width, height  int
 	knobW, travel  int
@@ -150,24 +207,75 @@ type geometry struct {
 	trackH         int
 	tickTop, tickD int
 	radius         int
+
+	// origin is the track's box in the slider's box.
+	origin image.Point
+	// size is the slider's box, the symbols included.
+	size image.Point
+	// ends are the symbols at the low end and at the high end.
+	ends [2]end
+}
+
+// end is one symbol, recorded, and its box in the slider's box.
+type end struct {
+	ok   bool
+	box  image.Rectangle
+	call op.CallOp
 }
 
 func (st Style) geometry(gtx layout.Context) geometry {
 	g := geometry{
-		width:  gtx.Constraints.Max.X,
 		height: gtx.Dp(HeightDp),
 		knobW:  gtx.Dp(knobWidthDp),
 		trackH: gtx.Dp(trackDp),
 		tickD:  gtx.Dp(tickDp),
 		radius: gtx.Dp(knobRadiusDp),
 	}
-	if g.width <= 0 || g.width >= math.MaxInt32/2 {
-		g.width = gtx.Constraints.Min.X
+	full := gtx.Constraints.Max.X
+	if full <= 0 || full >= math.MaxInt32/2 {
+		full = gtx.Constraints.Min.X
 	}
-	g.width = max(g.width, g.knobW)
-	g.travel = g.width - g.knobW
 	g.trackTop = (g.height - g.trackH) / 2
 	g.tickTop = g.height - g.tickD
+
+	// The symbols take their widths and the gaps from the track's width.
+	// The track's centre line is the centre line of each symbol's box.
+	gap := gtx.Dp(symbolGapDp)
+	mid := g.trackTop + g.trackH/2
+	col := st.symbolColor()
+	var lead, trail int
+	for i, sym := range [2]Symbol{st.Low, st.High} {
+		if sym == nil {
+			continue
+		}
+		sgtx := gtx
+		sgtx.Constraints = layout.Constraints{Max: image.Pt(full, max(gtx.Constraints.Max.Y, g.height))}
+		m := op.Record(gtx.Ops)
+		d := sym(sgtx, col)
+		g.ends[i] = end{ok: true, box: image.Rectangle{Max: d.Size}, call: m.Stop()}
+		g.origin.Y = max(g.origin.Y, (d.Size.Y+1)/2-mid)
+		if i == 0 {
+			lead = d.Size.X + gap
+		} else {
+			trail = d.Size.X + gap
+		}
+	}
+	g.width = max(full-lead-trail, g.knobW)
+	g.travel = g.width - g.knobW
+	g.origin.X = lead
+	g.size = image.Pt(lead+g.width+trail, g.origin.Y+g.height)
+	for i := range g.ends {
+		e := &g.ends[i]
+		if !e.ok {
+			continue
+		}
+		x := 0
+		if i == 1 {
+			x = lead + g.width + gap
+		}
+		e.box = e.box.Add(image.Pt(x, g.origin.Y+mid-e.box.Dy()/2))
+		g.size.Y = max(g.size.Y, e.box.Max.Y)
+	}
 	return g
 }
 
@@ -195,6 +303,11 @@ func (g geometry) knob(f float32) image.Rectangle {
 // owner that does not need the answer before it lays the slider out may
 // leave it to Layout.
 func (st Style) Update(gtx layout.Context, s *State) bool {
+	return st.update(gtx, s, st.geometry(gtx))
+}
+
+// update is [Style.Update] with the frame's geometry g.
+func (st Style) update(gtx layout.Context, s *State, g geometry) bool {
 	if st.Disabled {
 		if gtx.Focused(s) {
 			gtx.Execute(key.FocusCmd{})
@@ -202,7 +315,6 @@ func (st Style) Update(gtx layout.Context, s *State) bool {
 		s.dragging = false
 		return false
 	}
-	g := st.geometry(gtx)
 	old := s.Value
 	for {
 		ev, ok := gtx.Event(pointer.Filter{
@@ -276,13 +388,25 @@ func (st Style) stepFrom(v float32, dir int) float32 {
 }
 
 // Layout takes the frame's events, then draws the slider at the full width
-// the constraints allow and [HeightDp] tall. The knob's shadow and the
-// focus ring reach past that box; the owner leaves room for them.
+// the constraints allow and [HeightDp] tall, or as tall as a taller symbol.
+// The knob's shadow and the focus ring reach past that box; the owner leaves
+// room for them. The pointer acts on the track's box only, not on the
+// symbols.
 func (st Style) Layout(gtx layout.Context, s *State) layout.Dimensions {
-	st.Update(gtx, s)
 	g := st.geometry(gtx)
+	st.update(gtx, s, g)
 	size := image.Pt(g.width, g.height)
 
+	for _, e := range g.ends {
+		if e.ok {
+			o := op.Offset(e.box.Min).Push(gtx.Ops)
+			e.call.Add(gtx.Ops)
+			o.Pop()
+		}
+	}
+
+	o := op.Offset(g.origin).Push(gtx.Ops)
+	defer o.Pop()
 	if !st.Disabled {
 		area := clip.Rect{Max: size}.Push(gtx.Ops)
 		event.Op(gtx.Ops, s)
@@ -290,10 +414,11 @@ func (st Style) Layout(gtx layout.Context, s *State) layout.Dimensions {
 	}
 	focused := !st.Disabled && gtx.Focused(s)
 
-	return focus.Around(gtx, func(gtx layout.Context) layout.Dimensions {
+	focus.Around(gtx, func(gtx layout.Context) layout.Dimensions {
 		st.draw(gtx, g, st.fraction(s.Value), focused)
 		return layout.Dimensions{Size: size}
 	})
+	return layout.Dimensions{Size: g.size}
 }
 
 // draw paints the slider at fraction f of its range.
