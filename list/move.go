@@ -21,11 +21,13 @@ import "gioui.org/layout"
 // this goes" without having to know how tall the content is.
 const endOffset = 1 << 30
 
-// record stores the viewport the current frame lays out in, so a later
-// [State.Viewport] can answer in pixels. Every entry point calls it before
-// laying out.
-func (s *State) record(gtx layout.Context) {
+// record stores the viewport the current frame lays out n rows in, so a later
+// [State.Viewport] can answer in pixels, and keeps the reader's place when a
+// content list's row height changed. Every entry point calls it before laying
+// out.
+func (s *State) record(gtx layout.Context, n int) {
 	s.viewport = s.l.Axis.Convert(gtx.Constraints.Max).X
+	s.keepPlace(gtx, n)
 }
 
 // Viewport returns the main-axis size in pixels of the viewport the most

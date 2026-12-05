@@ -34,6 +34,9 @@ type placedRow struct {
 //
 // Either way the height of every row laid out is recorded in s.heights.
 func (s *State) layoutRows(gtx layout.Context, n int, rowFn layout.ListElement) layout.Dimensions {
+	if s.content.height > 0 {
+		rowFn = contentRow(s.content.px(gtx.Metric), rowFn)
+	}
 	rowFn = s.heights.recorded(n, rowFn)
 	if !attachment.HasSurfaces(gtx) && !attachment.HasAvailableRoom(gtx) {
 		return s.l.Layout(gtx, n, rowFn)

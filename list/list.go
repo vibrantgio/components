@@ -49,6 +49,12 @@
 // (github.com/vibrantgio/components/picker), so neither wraps and neither
 // draws a ring.
 //
+// # Content list
+//
+// A list in the content of one-line rows calls [State.SetContentRows] with
+// the window's density and the application's text size. Every row then has
+// one height, and that height follows the text size with the rows' text.
+//
 // The bar's appearance is a scrollbar.Style; derive the default themed one
 // with scrollbar.FromTokens (github.com/vibrantgio/components/scrollbar).
 //
@@ -103,6 +109,11 @@ type State struct {
 	// m. See SetHeightOfRow.
 	heightOfRow func(m unit.Metric, i int) int
 
+	// content is the row of a content list, and rowPx its height in pixels
+	// at the most recent layout. See SetContentRows.
+	content contentRows
+	rowPx   int
+
 	// lane is the width in pixels of the lane the most recent scrollbar
 	// layout took beside the rows. See Lane.
 	lane int
@@ -127,7 +138,10 @@ func (s *State) Lane() int {
 // heightOf must return the height rowFn draws row i at. Without it, or after
 // SetHeightOfRow(nil), the bar counts each row laid out at its recorded
 // height and each row not yet laid out at the mean of those.
+//
+// It ends a content list that [State.SetContentRows] set.
 func (s *State) SetHeightOfRow(heightOf func(m unit.Metric, i int) int) {
+	s.content = contentRows{}
 	s.heightOfRow = heightOf
 }
 
@@ -219,7 +233,7 @@ func Layout[T any](
 	items []T,
 	rowFn func(gtx layout.Context, item T) layout.Dimensions,
 ) layout.Dimensions {
-	state.record(gtx)
+	state.record(gtx, len(items))
 	state.scrollIntoView(len(items))
 	return state.layoutRows(gtx, len(items), func(gtx layout.Context, i int) layout.Dimensions {
 		return rowFn(gtx, items[i])
@@ -259,7 +273,7 @@ func LayoutSelectable[T any](
 	rowFn func(gtx layout.Context, item T, selected bool) layout.Dimensions,
 ) layout.Dimensions {
 	n := len(items)
-	state.record(gtx)
+	state.record(gtx, n)
 	state.dropStaleSelection(n)
 	state.processKeys(gtx, n)
 	state.scrollIntoView(n)

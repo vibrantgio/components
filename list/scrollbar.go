@@ -62,7 +62,7 @@ func LayoutScrollbar[T any](
 	items []T,
 	rowFn func(gtx layout.Context, item T) layout.Dimensions,
 ) layout.Dimensions {
-	state.record(gtx)
+	state.record(gtx, len(items))
 	state.scrollIntoView(len(items))
 	return state.scrolled(gtx, bar, anchor, len(items), func(gtx layout.Context, i int) layout.Dimensions {
 		return rowFn(gtx, items[i])
@@ -91,7 +91,7 @@ func LayoutSelectableScrollbar[T any](
 	rowFn func(gtx layout.Context, item T, selected bool) layout.Dimensions,
 ) layout.Dimensions {
 	n := len(items)
-	state.record(gtx)
+	state.record(gtx, n)
 	state.dropStaleSelection(n)
 	state.processKeys(gtx, n)
 	state.scrollIntoView(n)
