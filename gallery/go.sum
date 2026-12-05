@@ -47,6 +47,8 @@ github.com/vibrantgio/components v1.7.2-0.20261205163050-1962503f5416 h1:C3H3DqF
 github.com/vibrantgio/components v1.7.2-0.20261205163050-1962503f5416/go.mod h1:YfyNXu/jLmW/tpAXLh1XB7/4XLIW6xNjuzXdWltmjuw=
 github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b h1:LFmrMCNp2GP+KAqN0MZ/PasHwemjK3T3+o7rjZ4UAWk=
 github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b/go.mod h1:WbKholQov09vdqAwcl9Uof4MIr+SoJrz1ud2uD6oggA=
+github.com/vibrantgio/components v1.7.2-0.20261205181246-8bc6f037edd9 h1:B2P+Ro+N7DVw3NS27MZ+hHALQ2CdVrUSYddKz1uY9tc=
+github.com/vibrantgio/components v1.7.2-0.20261205181246-8bc6f037edd9/go.mod h1:bzPVnJDTApKClApJgrYIvhuXl9D0TVGR7nyYLY6Q0yo=
 github.com/vibrantgio/effects v0.5.1 h1:RjD69J7lGQvQNTw6s2eycZ5DjiRzRyMwroAL11pa7sI=
 github.com/vibrantgio/effects v0.5.1/go.mod h1:OjZEPtkpg7eEk6bhyi2U7azi3szweYIOVJdNdsmuIMA=
 github.com/vibrantgio/font v0.4.6 h1:x/xHEEXTGVIC4NQrkqLVeg+mTIgEpw20J7DPkc5dwgg=
@@ -75,6 +77,8 @@ github.com/vibrantgio/theme v1.6.2-0.20261124175021-22d12bc36c78 h1:Ks0fSjgXJ7v+
 github.com/vibrantgio/theme v1.6.2-0.20261124175021-22d12bc36c78/go.mod h1:n+ydVSLC2slaBWPnWJEP3k/qYJadx9qY45WFEb94OeU=
 github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14 h1:AvM9GNHwyxG0XfZu8lAMieVqe9biIEYnhyzSdNksX3o=
 github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14/go.mod h1:n+ydVSLC2slaBWPnWJEP3k/qYJadx9qY45WFEb94OeU=
+github.com/vibrantgio/theme v1.6.2-0.20261205175829-d73e5eb03400 h1:JKrjzT9Us3I/BBemq8QLYwE+H+nIbtiyWmj8Yv1T5tk=
+github.com/vibrantgio/theme v1.6.2-0.20261205175829-d73e5eb03400/go.mod h1:n+ydVSLC2slaBWPnWJEP3k/qYJadx9qY45WFEb94OeU=
 github.com/vibrantgio/traer v0.1.2 h1:UPnVcodmuUZffYbQbOUI9eWisGL/Vn3H6qgJwaPkPuU=
 github.com/vibrantgio/traer v0.1.2/go.mod h1:spuwpp4NaQmYbwZi7CX9dyB/wt/hSTx9Gw5ryB+LrIc=
 github.com/yuin/goldmark v1.8.5 h1:r6N5afV5qj/5S4UTch8agZHJ8UxNCMwX7WjkkJam2NA=
