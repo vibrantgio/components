@@ -53,7 +53,7 @@ import (
 var pageNames = []string{
 	"Everything",
 	"Button", "Chip", "Inputs", "List", "Paragraph", "Icon", "Layout", "A11y", "Initial", "Stream",
-	"Drag and drop",
+	"Drag and drop", "Text size",
 	"Patterns", "Markdown",
 }
 
@@ -70,6 +70,7 @@ const (
 	pageInitial
 	pageStream
 	pageDragDrop
+	pageTextSize
 	pagePatterns
 	pageMarkdown
 )
@@ -160,6 +161,9 @@ type gallery struct {
 
 	// Drag and drop page
 	drag *dragDemo
+	// textSizeLists are the states of the text size page's lists, one per
+	// text size it shows.
+	textSizeLists [len(textSizeShown)]*list.State
 }
 
 func main() {
@@ -199,7 +203,7 @@ func run(w *app.Window) error {
 }
 
 func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
-	g := &gallery{win: w, shaper: shaper, drag: newDragDemo()}
+	g := &gallery{win: w, shaper: shaper, drag: newDragDemo(), textSizeLists: newTextSizeLists()}
 	g.nav = make([]widget.Clickable, len(pageNames))
 	g.scrollSt = make([]*list.State, len(pageNames))
 	for i := range g.scrollSt {
@@ -476,6 +480,8 @@ func (g *gallery) content(gtx layout.Context) layout.Dimensions {
 		return g.pageStream(gtx)
 	case pageDragDrop:
 		return g.pageDragDrop(gtx)
+	case pageTextSize:
+		return g.pageTextSize(gtx)
 	}
 	return layout.Dimensions{}
 }
