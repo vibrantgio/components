@@ -46,7 +46,7 @@ func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 	second.Set(tokens.TextSizeSmallest)
 	w := &window{s: second, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
-	w.press("=", key.ModShortcut|key.ModAlt)
+	w.press("=", key.ModShortcut)
 	third := textsize.New(nil)
 	third.KeepIn(path)
 	if got, want := third.TextSize(), tokens.TextSizeSmallest+1; got != want {
@@ -102,7 +102,7 @@ func TestAChangeRedrawsEveryWindowThatShowsTheTextSize(t *testing.T) {
 	s.Set(tokens.TextSizeLargest)
 	w := &window{s: s, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
-	w.press("-", key.ModShortcut|key.ModAlt)
+	w.press("-", key.ModShortcut)
 	if frames[main] != 3 || frames[settings] != 3 {
 		t.Fatalf("after a menu item, Set and a key: main got %d frames and Settings %d, want 3 each", frames[main], frames[settings])
 	}

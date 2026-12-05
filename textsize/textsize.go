@@ -1,6 +1,6 @@
 // Package textsize holds an application's one text size and ships the View
 // menu's items that change it: "Actual Size", "Make Text Bigger" and "Make
-// Text Smaller", with the titles and keys of Safari's menu file. The items
+// Text Smaller", with the titles of Safari's menu file and the keys of the platform's menu files. The items
 // do their own work. An application adds them to its menu bar and reads the
 // text size once each frame, with no case in its update function:
 //
@@ -50,11 +50,17 @@
 // smallest, and "Actual Size" at the platform's. A disabled item gives its
 // key to the window, and [State.Frame] reads the key there and changes
 // nothing. Away from macOS no menu bar exists, and [State.Frame] reads the
-// same three keys and no other.
+// same three keys and no other. The keys are Cmd-+, Cmd-- and Cmd-0, with
+// no Option: the platform's menu files give Cmd-+ and
+// Cmd-- to the one action that makes what a window shows bigger or smaller.
+// Safari alone adds Option, because it has two such actions. Cmd-= without
+// Shift makes the text bigger too; the platform's reading of that key is
+// UNMEASURED.
 //
-// Provenance. The titles, the keys and the order are RECORDED from Safari's
-// View menu file, in `organisation/reference/macos/controls.md` under "What
-// the platform's menu files hold". The file holds no rule for when an item
+// Provenance. The titles and the order are RECORDED from Safari's View menu
+// file, and the keys from the menu files of Preview, Mail and others, in
+// `organisation/reference/macos/controls.md` under "What the platform's menu
+// files hold". Safari's file holds no rule for when an item
 // is disabled, so the disabled states are DERIVED from the rule that an
 // item is disabled when its action changes nothing.
 //
@@ -227,7 +233,7 @@ func save(path string, size tokens.TextSize) {
 
 // MenuItems returns the three items, in order, with their titles, keys and
 // disabled states at the current text size. "Make Text Bigger" has
-// Option-Cmd-+, "Make Text Smaller" has Option-Cmd--, and "Actual Size"
+// Cmd-+, "Make Text Smaller" has Cmd--, and "Actual Size"
 // has Cmd-0. Each item changes the text size when it is chosen, and posts
 // no message.
 func (s *State) MenuItems() []desktop.MenuItem {
@@ -236,8 +242,8 @@ func (s *State) MenuItems() []desktop.MenuItem {
 	off := disabled(s.size)
 	return []desktop.MenuItem{
 		ActualSize:      {Menu: Menu, Title: titles[ActualSize], Key: "0", Disabled: off[ActualSize], Do: s.reset},
-		MakeTextBigger:  {Menu: Menu, Title: titles[MakeTextBigger], Key: "+", Option: true, Disabled: off[MakeTextBigger], Do: s.bigger},
-		MakeTextSmaller: {Menu: Menu, Title: titles[MakeTextSmaller], Key: "-", Option: true, Disabled: off[MakeTextSmaller], Do: s.smaller},
+		MakeTextBigger:  {Menu: Menu, Title: titles[MakeTextBigger], Key: "+", Disabled: off[MakeTextBigger], Do: s.bigger},
+		MakeTextSmaller: {Menu: Menu, Title: titles[MakeTextSmaller], Key: "-", Disabled: off[MakeTextSmaller], Do: s.smaller},
 	}
 }
 
@@ -298,12 +304,12 @@ func (s *State) Frame(gtx layout.Context) tokens.TextSize {
 
 // keyFilters are the items' keys as the window reads them. Gio names the
 // key "=" on macOS and X11, and "+" on Windows and for Shift-= on macOS, so
-// "Make Text Bigger" takes both names, with Shift or without it. Option is
-// [key.ModAlt], and Command is [key.ModShortcut].
+// "Make Text Bigger" takes both names, with Shift or without it. Command is
+// [key.ModShortcut]. Option-Cmd with these keys changes nothing.
 var keyFilters = []event.Filter{
-	key.Filter{Name: "=", Required: key.ModShortcut | key.ModAlt, Optional: key.ModShift},
-	key.Filter{Name: "+", Required: key.ModShortcut | key.ModAlt, Optional: key.ModShift},
-	key.Filter{Name: "-", Required: key.ModShortcut | key.ModAlt},
+	key.Filter{Name: "=", Required: key.ModShortcut, Optional: key.ModShift},
+	key.Filter{Name: "+", Required: key.ModShortcut, Optional: key.ModShift},
+	key.Filter{Name: "-", Required: key.ModShortcut},
 	key.Filter{Name: "0", Required: key.ModShortcut},
 }
 

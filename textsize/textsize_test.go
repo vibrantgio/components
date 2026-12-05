@@ -42,17 +42,17 @@ func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
 	items := textsize.New(nil).MenuItems()
 	want := []desktop.MenuItem{
 		{Menu: "View", Title: "Actual Size", Key: "0", Disabled: true},
-		{Menu: "View", Title: "Make Text Bigger", Key: "+", Option: true},
-		{Menu: "View", Title: "Make Text Smaller", Key: "-", Option: true},
+		{Menu: "View", Title: "Make Text Bigger", Key: "+"},
+		{Menu: "View", Title: "Make Text Smaller", Key: "-"},
 	}
 	if len(items) != len(want) {
 		t.Fatalf("%d items, want %d", len(items), len(want))
 	}
 	for i, it := range items {
 		w := want[i]
-		if it.Menu != w.Menu || it.Title != w.Title || it.Key != w.Key || it.Option != w.Option || it.Control || it.Disabled != w.Disabled {
-			t.Errorf("item %d is %q in %q with key %q Option=%v Control=%v disabled=%v, want %q in %q with key %q Option=%v Control=false disabled=%v",
-				i, it.Title, it.Menu, it.Key, it.Option, it.Control, it.Disabled, w.Title, w.Menu, w.Key, w.Option, w.Disabled)
+		if it.Menu != w.Menu || it.Title != w.Title || it.Key != w.Key || it.Option || it.Control || it.Disabled != w.Disabled {
+			t.Errorf("item %d is %q in %q with key %q Control=%v disabled=%v, want %q in %q with key %q Control=false disabled=%v",
+				i, it.Title, it.Menu, it.Key, it.Control, it.Disabled, w.Title, w.Menu, w.Key, w.Disabled)
 		}
 		if it.Do == nil || it.Msg != nil {
 			t.Errorf("item %q posts a message, want an item that does its own work", it.Title)
@@ -140,8 +140,9 @@ func (w *window) press(name key.Name, mods key.Modifiers) tokens.TextSize {
 	return w.frame()
 }
 
-// The window reads the three keys and no other: Option-Cmd-= and
-// Option-Cmd-+, with Shift or without it, Option-Cmd-minus and Cmd-0. Away
+// The window reads the three keys and no other: Cmd-= and Cmd-+, with
+// Shift or without it, Cmd-minus and Cmd-0. Option-Cmd with these keys
+// changes nothing. Cmd-= without Shift is UNMEASURED on the platform. Away
 // from macOS these are the only way to the text size by keyboard. At the
 // end of the range a key changes nothing, as on macOS the disabled item's
 // key reaches the window and changes nothing there.
@@ -149,26 +150,30 @@ func TestTheWindowReadsTheThreeKeys(t *testing.T) {
 	w := &window{s: textsize.New(nil), r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
 	option := key.ModShortcut | key.ModAlt
+	cmd := key.ModShortcut
 	for _, p := range []struct {
 		name key.Name
 		mods key.Modifiers
 		want tokens.TextSize
 	}{
-		{"=", option, 1},
-		{"+", option | key.ModShift, 2},
-		{"+", option, 3},
-		{"=", option, 3},
-		{"0", key.ModShortcut, 0},
-		{"-", option, -1},
-		{"-", option, -2},
-		{"-", option, -3},
-		{"-", option, -3},
-		{"=", key.ModShortcut, -3},
-		{"+", key.ModShortcut | key.ModShift, -3},
-		{"-", key.ModShortcut, -3},
+		{"=", cmd, 1},
+		{"+", cmd | key.ModShift, 2},
+		{"+", cmd, 3},
+		{"-", option, 3},
+		{"0", cmd, 0},
+		{"=", option, 0},
+		{"+", option | key.ModShift, 0},
+		{"=", cmd | key.ModShift, 1},
+		{"0", cmd, 0},
+		{"-", cmd, -1},
+		{"-", cmd, -2},
+		{"-", cmd, -3},
+		{"-", cmd, -3},
+		{"-", cmd | key.ModShift, -3},
 		{"-", option | key.ModShift, -3},
+		{"-", option, -3},
 		{"0", option, -3},
-		{"0", key.ModShortcut, 0},
+		{"0", cmd, 0},
 	} {
 		if got := w.press(p.name, p.mods); got != p.want {
 			t.Errorf("%v-%s: the text size is %d, want %d", p.mods, p.name, got, p.want)
