@@ -49,6 +49,10 @@ func FakeSettings() (opened chan *mvu.Window, closeWindow func(*mvu.Window), res
 	return opened, closeWindow, func() { renderSettings = old }
 }
 
+// KeyMessages reads the frame's presses of the three keys and returns the
+// Message of each, as Frame adds them to the frame.
+func KeyMessages(gtx layout.Context) []Message { return keyMessages(gtx) }
+
 // SettingsWindow returns the open Settings window, or nil.
 func (s *State) SettingsWindow() *mvu.Window { return s.settingsWindow().one.Window() }
 

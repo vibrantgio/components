@@ -140,8 +140,9 @@ func TestSetMovesTheItemsWithTheTextSize(t *testing.T) {
 	}
 }
 
-// window is a State laid out through a real input.Router, the way a window
-// lays it out once each frame.
+// window is a State whose keys are read through a real input.Router, the
+// way Frame reads them once each frame. The frame gives each key's Message
+// to the State, as the application's update gives it.
 type window struct {
 	s   *textsize.State
 	r   *gioinput.Router
@@ -151,9 +152,11 @@ type window struct {
 func (w *window) frame() tokens.TextSize {
 	w.ops.Reset()
 	gtx := layout.Context{Ops: w.ops, Source: w.r.Source()}
-	size := w.s.Frame(gtx)
+	for _, msg := range textsize.KeyMessages(gtx) {
+		w.s.Update(msg)
+	}
 	w.r.Frame(w.ops)
-	return size
+	return w.s.TextSize()
 }
 
 func (w *window) press(name key.Name, mods key.Modifiers) tokens.TextSize {
@@ -199,5 +202,27 @@ func TestTheWindowReadsTheThreeKeys(t *testing.T) {
 		if got := w.press(p.name, p.mods); got != p.want {
 			t.Errorf("%v-%s: the text size is %d, want %d", p.mods, p.name, got, p.want)
 		}
+	}
+}
+
+// Frame changes no text size: the frame that reads a key returns the text
+// size from before it. The key's Message changes the text size in the
+// application's update.
+func TestFrameChangesNoTextSize(t *testing.T) {
+	s := textsize.New(nil)
+	r, ops := new(gioinput.Router), new(op.Ops)
+	frame := func() tokens.TextSize {
+		ops.Reset()
+		size := s.Frame(layout.Context{Ops: ops, Source: r.Source()})
+		r.Frame(ops)
+		return size
+	}
+	frame()
+	r.Queue(key.Event{Name: "=", Modifiers: key.ModShortcut, State: key.Press})
+	if got := frame(); got != 0 {
+		t.Errorf("the frame that reads Cmd-= returns text size %d, want the platform's, 0", got)
+	}
+	if got := s.TextSize(); got != 0 {
+		t.Errorf("after the frame that reads Cmd-= the text size is %d, want the platform's, 0", got)
 	}
 }

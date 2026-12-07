@@ -18,6 +18,12 @@
 //	// In the layout of the content, once each frame:
 //	ts := size.Frame(gtx)
 //
+// Frame reads the items' keys that reach the window, and adds each key's
+// Message to the window's frame. The application merges the window's
+// [mvu.Window.Messages] into its loop, as it merges the menu bar's. The
+// text size changes when the update takes the key's Message, and the next
+// frame draws it.
+//
 // The application gives ts to the content: a markdown document's Style and
 // a content list's SetContentRows. It gives ts to a sidebar too: the
 // sidebar's rows, with their text and symbols, and its section headings
@@ -57,8 +63,8 @@
 // platform's text size. An item is disabled where it changes nothing: "Make
 // Text Bigger" at the largest text size, "Make Text Smaller" at the
 // smallest, and "Actual Size" at the platform's. A disabled item gives its
-// key to the window, and [State.Frame] reads the key there and changes
-// nothing. Away from macOS no menu bar exists, and [State.Frame] reads the
+// key to the window, and [State.Frame] reads the key there. The key's
+// Message changes nothing. Away from macOS no menu bar exists, and [State.Frame] reads the
 // same three keys and no other. The keys are Cmd-+, Cmd-- and Cmd-0, with
 // no Option: the platform's menu files give Cmd-+ and
 // Cmd-- to the one action that makes what a window shows bigger or smaller.
@@ -256,14 +262,16 @@ func (s *State) MenuItems() []desktop.MenuItem {
 	}
 }
 
-// Message is what the text size's menu items and its Settings item post.
+// Message is what the text size's menu items, its Settings item and its
+// keys in [State.Frame] post.
 // The application's update function gives each Message to [State.Update]
 // with one case:
 //
 //	case textsize.Message:
 //		size.Update(m)
 //
-// Only the items make a Message. The zero Message does nothing.
+// Only the items and [State.Frame] make a Message. The zero Message does
+// nothing.
 type Message struct{ action action }
 
 // action is what a [Message] asks for.
@@ -324,16 +332,29 @@ func (s *State) Set(size tokens.TextSize) {
 
 // Frame reads the three keys that reach the window and returns the text
 // size for this frame. The application calls it once each frame, in the
-// layout of the content. On macOS a key reaches the window only
-// when its item is disabled, and there the key changes nothing. A key
-// changes the text size before Frame returns it, so the frame that reads
-// the key draws the new text size. Each window that shows the text size
-// gets a new frame, the Settings window included.
+// layout of the content. A key adds its item's [Message] to the frame with
+// [mvu.MessageOp], and the application's update gives the Message to
+// [State.Update], as it gives the item's. So the text size changes after
+// the frame that reads the key, which draws the text size from before it.
+// The next frame after the update draws the new text size. Frame needs the gtx of the window's frame. A Message
+// added to a private op.Ops never arrives. On macOS a key reaches the
+// window only when its item is disabled, and there its Message changes
+// nothing.
 func (s *State) Frame(gtx layout.Context) tokens.TextSize {
+	for _, msg := range keyMessages(gtx) {
+		mvu.MessageOp{Message: msg}.Add(gtx.Ops)
+	}
+	return s.TextSize()
+}
+
+// keyMessages reads the frame's presses of the three keys and returns the
+// Message of each, in order.
+func keyMessages(gtx layout.Context) []Message {
+	var msgs []Message
 	for {
 		e, ok := gtx.Event(keyFilters...)
 		if !ok {
-			break
+			return msgs
 		}
 		ke, ok := e.(key.Event)
 		if !ok || ke.State != key.Press {
@@ -341,14 +362,13 @@ func (s *State) Frame(gtx layout.Context) tokens.TextSize {
 		}
 		switch ke.Name {
 		case "0":
-			s.choose(func(tokens.TextSize) tokens.TextSize { return 0 })
+			msgs = append(msgs, Message{actualSize})
 		case "=", "+":
-			s.choose(tokens.TextSize.Bigger)
+			msgs = append(msgs, Message{makeTextBigger})
 		case "-":
-			s.choose(tokens.TextSize.Smaller)
+			msgs = append(msgs, Message{makeTextSmaller})
 		}
 	}
-	return s.TextSize()
 }
 
 // keyFilters are the items' keys as the window reads them. Gio names the
