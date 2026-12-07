@@ -27,6 +27,12 @@ func bound(t *testing.T) (*textsize.State, *desktop.MenuBar) {
 	return s, bar
 }
 
+// choose gives the message of it to s, as the application's update
+// function gives it.
+func choose(s *textsize.State, it desktop.MenuItem) {
+	s.Update(it.Msg.(textsize.Message))
+}
+
 // states is each item's disabled state in the bar, in the items' order.
 func states(bar *desktop.MenuBar) [3]bool {
 	var off [3]bool
@@ -54,8 +60,8 @@ func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
 			t.Errorf("item %d is %q in %q with key %q Control=%v disabled=%v, want %q in %q with key %q Control=false disabled=%v",
 				i, it.Title, it.Menu, it.Key, it.Control, it.Disabled, w.Title, w.Menu, w.Key, w.Disabled)
 		}
-		if it.Do == nil || it.Msg != nil {
-			t.Errorf("item %q posts a message, want an item that does its own work", it.Title)
+		if _, ok := it.Msg.(textsize.Message); !ok {
+			t.Errorf("item %q posts %T, want a textsize.Message", it.Title, it.Msg)
 		}
 	}
 }
@@ -65,7 +71,9 @@ func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
 // where it changes nothing, and choosing it there changes nothing.
 func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
 	s, bar := bound(t)
-	bigger, smaller, actual := bar.Item(2).Do, bar.Item(3).Do, bar.Item(1).Do
+	bigger := func() { choose(s, bar.Item(2)) }
+	smaller := func() { choose(s, bar.Item(3)) }
+	actual := func() { choose(s, bar.Item(1)) }
 	if got, want := states(bar), [3]bool{true, false, false}; got != want {
 		t.Fatalf("at the platform's text size the items' disabled states are %v, want %v", got, want)
 	}
@@ -97,6 +105,19 @@ func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
 	}
 	if got, want := states(bar), [3]bool{false, false, false}; got != want {
 		t.Errorf("one step above the smallest the items' disabled states are %v, want %v", got, want)
+	}
+}
+
+// The zero Message asks for nothing: it changes neither the text size nor
+// the items.
+func TestTheZeroMessageDoesNothing(t *testing.T) {
+	s, bar := bound(t)
+	s.Update(textsize.Message{})
+	if got := s.TextSize(); got != 0 {
+		t.Errorf("the zero Message gives text size %d, want the platform's, 0", got)
+	}
+	if got, want := states(bar), [3]bool{true, false, false}; got != want {
+		t.Errorf("after the zero Message the items' disabled states are %v, want %v", got, want)
 	}
 }
 

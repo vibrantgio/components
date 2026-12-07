@@ -21,8 +21,12 @@ github.com/vibrantgio/ivg/raster/gio v0.2.1 h1:I0Yl+HmeOSTnBFGSOCiZPls5Cy/tNY0W1
 github.com/vibrantgio/ivg/raster/gio v0.2.1/go.mod h1:EX24aGsZYsbD7Rk48khxIb6DMWZOX3bT4Fd7R48ER44=
 github.com/vibrantgio/mvu v1.1.7 h1:A+clduM/RVm8imgq2UvBbQltgq7mxqfbLxEE+i4ygw4=
 github.com/vibrantgio/mvu v1.1.7/go.mod h1:JnRAUuuD8MFkViuHyRlbK8re/XLnTjz/yq7OWERYnvw=
+github.com/vibrantgio/mvu v1.1.8-0.20261207120804-574b08254860 h1:JTh/U0isIodioUnenk+jN9VMus6pnVFo+p3KBWVrb8g=
+github.com/vibrantgio/mvu v1.1.8-0.20261207120804-574b08254860/go.mod h1:JnRAUuuD8MFkViuHyRlbK8re/XLnTjz/yq7OWERYnvw=
 github.com/vibrantgio/mvu/desktop v1.1.7 h1:KrBl1ZjhP1GWPuI3dhtmQsfkArxO4l2IY4OcrOwTl1Y=
 github.com/vibrantgio/mvu/desktop v1.1.7/go.mod h1:lY8kNJZ6zULJpHeUiNjpOTA098WFQBjG3ZGuCo4COMI=
+github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207120804-574b08254860 h1:F3HkT3eGKM+taPQmOVrZb4X/LcEbbC8Qk/8PacFEBlA=
+github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207120804-574b08254860/go.mod h1:lY8kNJZ6zULJpHeUiNjpOTA098WFQBjG3ZGuCo4COMI=
 github.com/vibrantgio/svg v0.1.3 h1:ogxwxxO6FCxTFtJOhhVZc+dMdzeomcpO0Wpk3UKTHWo=
 github.com/vibrantgio/svg v0.1.3/go.mod h1:H867wFCLH1Lfz+uoklXwtvOTAQgg/7DC0KoZm6nRHUA=
 github.com/vibrantgio/svg/driver/gio v0.1.3 h1:/wknPR7838V8Qo6S0mibyfAO4Vr7vFoXRINY2G1xSsA=

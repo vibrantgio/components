@@ -23,8 +23,8 @@ import (
 // The Settings item is the application menu's "Settings…" with Cmd-comma.
 func TestTheSettingsItemIsTheApplicationMenusSettings(t *testing.T) {
 	it := textsize.New(nil).SettingsItem()
-	if it.Menu != desktop.ApplicationMenu || it.Title != desktop.SettingsTitle || it.Key != "," || it.Do == nil {
-		t.Errorf("the item is %q > %q with key %q, want %q > %q with key \",\" and an action",
+	if _, ok := it.Msg.(textsize.Message); it.Menu != desktop.ApplicationMenu || it.Title != desktop.SettingsTitle || it.Key != "," || !ok {
+		t.Errorf("the item is %q > %q with key %q, want %q > %q with key \",\" and a textsize.Message",
 			it.Menu, it.Title, it.Key, desktop.ApplicationMenu, desktop.SettingsTitle)
 	}
 	if textsize.SettingsTitle != "Settings" {
@@ -56,13 +56,13 @@ func TestTheSettingsItemOpensOneWindow(t *testing.T) {
 	defer restoreFrames()
 
 	s := textsize.New(nil)
-	s.SettingsItem().Do()
+	choose(s, s.SettingsItem())
 	w := awaitWindow(t, opened)
 	if got := s.SettingsWindow(); got != w {
 		t.Fatalf("the open window is %p, want the one that opened, %p", got, w)
 	}
-	s.SettingsItem().Do()
-	s.SettingsItem().Do()
+	choose(s, s.SettingsItem())
+	choose(s, s.SettingsItem())
 	select {
 	case second := <-opened:
 		t.Fatalf("a second Cmd-comma opened a second window %p", second)
@@ -90,7 +90,7 @@ func TestTheSettingsItemOpensOneWindow(t *testing.T) {
 		t.Errorf("the closed window got %d frames, want the 1 it got while open", frames[w])
 	}
 
-	s.SettingsItem().Do()
+	choose(s, s.SettingsItem())
 	if next := awaitWindow(t, opened); next == w {
 		t.Error("after the close the item opened the closed window again")
 	} else {
@@ -143,11 +143,11 @@ func TestTheSettingsSliderAndTheMenuItemsChangeOneTextSize(t *testing.T) {
 	if got, want := states(bar), [3]bool{false, true, false}; got != want {
 		t.Errorf("at the largest text size the items' disabled states are %v, want %v", got, want)
 	}
-	bar.Item(1 + textsize.ActualSize).Do()
+	choose(s, bar.Item(1+textsize.ActualSize))
 	if got := s.TextSize(); !got.IsPlatform() {
 		t.Errorf("\"Actual Size\" gives text size %d, want the platform's", got)
 	}
-	bar.Item(1 + textsize.MakeTextSmaller).Do()
+	choose(s, bar.Item(1+textsize.MakeTextSmaller))
 	g.frame()
 	before := s.TextSize()
 	g.click(146, y)

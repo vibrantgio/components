@@ -26,8 +26,8 @@ func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 		t.Fatalf("Keep with no file wrote the file (stat: %v), want no write before a change", err)
 	}
 	items := first.MenuItems()
-	items[textsize.MakeTextBigger].Do()
-	items[textsize.MakeTextBigger].Do()
+	choose(first, items[textsize.MakeTextBigger])
+	choose(first, items[textsize.MakeTextBigger])
 	if got := first.TextSize(); got != 2 {
 		t.Fatalf("after two steps bigger the text size is %d, want 2", got)
 	}
@@ -98,7 +98,7 @@ func TestAChangeRedrawsEveryWindowThatShowsTheTextSize(t *testing.T) {
 	s := textsize.New(main)
 	remove := s.AddWindow(settings)
 
-	s.MenuItems()[textsize.MakeTextBigger].Do()
+	choose(s, s.MenuItems()[textsize.MakeTextBigger])
 	s.Set(tokens.TextSizeLargest)
 	w := &window{s: s, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
@@ -114,7 +114,7 @@ func TestAChangeRedrawsEveryWindowThatShowsTheTextSize(t *testing.T) {
 
 	remove()
 	remove()
-	s.MenuItems()[textsize.ActualSize].Do()
+	choose(s, s.MenuItems()[textsize.ActualSize])
 	if frames[main] != 4 || frames[settings] != 3 {
 		t.Errorf("after the removal: main got %d frames and Settings %d, want 4 and 3", frames[main], frames[settings])
 	}

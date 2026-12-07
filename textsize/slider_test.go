@@ -135,7 +135,7 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 		{1 + textsize.ActualSize, plat},
 		{1 + textsize.MakeTextBigger, plat + 1},
 	} {
-		bar.Item(c.item).Do()
+		choose(s, bar.Item(c.item))
 		g.frame()
 		img := golden.Capture(t, image.Pt(sliderWidth, 16), func(gtx layout.Context) layout.Dimensions {
 			return g.sl.Layout(gtx, style)

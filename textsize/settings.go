@@ -78,8 +78,9 @@ var renderSettings = func(w *mvu.Window, layer rx.Observable[layout.Widget]) err
 // or brings it to the front when it is open. The window shows the slider
 // with its symbols, and a label beside the slider. The slider and the
 // View menu's items change the one text size, and [State.Keep] keeps it.
-// The application adds the item to its menu bar and writes no other code
-// for the window:
+// The item posts a [Message], and [State.Update] opens the window. The
+// application adds the item to its menu bar, gives the Message to Update
+// with the one case of [Message], and writes no other code for the window:
 //
 //	menu := desktop.NewMenuBar(w, append(append(own, size.MenuItems()...), size.SettingsItem())...)
 //
@@ -89,7 +90,7 @@ var renderSettings = func(w *mvu.Window, layer rx.Observable[layout.Widget]) err
 // launches: the window opens where the platform puts a new window. Two
 // calls return items that open the same window.
 func (s *State) SettingsItem() desktop.MenuItem {
-	return desktop.SettingsItem(s.settingsWindow().one.Show)
+	return desktop.SettingsItem(Message{openSettings})
 }
 
 // settingsWindow returns the State's one Settings window, and makes it on

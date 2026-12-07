@@ -1,13 +1,19 @@
 // Package textsize holds an application's one text size and ships the View
 // menu's items that change it: "Actual Size", "Make Text Bigger" and "Make
-// Text Smaller", with the titles of Safari's menu file and the keys of the platform's menu files. The items
-// do their own work. An application adds them to its menu bar and reads the
-// text size once each frame, with no case in its update function:
+// Text Smaller", with the titles of Safari's menu file and the keys of the platform's menu files. Each
+// item posts a [Message]. An application adds the items to its menu bar,
+// gives each Message to [State.Update] with one case in its update
+// function, and reads the text size once each frame. It writes no other
+// text size code:
 //
 //	size := textsize.New(w)
 //	own := MenuItems()
 //	menu := desktop.NewMenuBar(w, append(own, size.MenuItems()...)...)
 //	size.Bind(menu, len(own))
+//
+//	// In the update function:
+//	case textsize.Message:
+//		size.Update(m)
 //
 //	// In the layout of the content, once each frame:
 //	ts := size.Frame(gtx)
@@ -42,7 +48,8 @@
 //
 // The package also ships the application's one Settings window, which
 // shows the slider with its label. The application adds the application
-// menu's Settings item and writes no other code for the window:
+// menu's Settings item, whose Message the same case gives to
+// [State.Update], and writes no other code for the window:
 //
 //	desktop.NewMenuBar(w, append(append(own, size.MenuItems()...), size.SettingsItem())...)
 //
@@ -119,8 +126,8 @@ var titles = [itemCount]string{
 }
 
 // State holds an application's one text size. It is safe for use from the
-// platform's UI thread, where a menu item runs, and from the goroutine that
-// lays out the window.
+// goroutine of the application's update function and from the goroutine
+// that lays out the window.
 type State struct {
 	mu      sync.Mutex
 	size    tokens.TextSize
@@ -236,16 +243,56 @@ func save(path string, size tokens.TextSize) {
 // MenuItems returns the three items, in order, with their titles, keys and
 // disabled states at the current text size. "Make Text Bigger" has
 // Cmd-+, "Make Text Smaller" has Cmd--, and "Actual Size"
-// has Cmd-0. Each item changes the text size when it is chosen, and posts
-// no message.
+// has Cmd-0. Each item posts a [Message] when it is chosen, and
+// [State.Update] changes the text size.
 func (s *State) MenuItems() []desktop.MenuItem {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	off := disabled(s.size)
 	return []desktop.MenuItem{
-		ActualSize:      {Menu: Menu, Title: titles[ActualSize], Key: "0", Disabled: off[ActualSize], Do: s.reset},
-		MakeTextBigger:  {Menu: Menu, Title: titles[MakeTextBigger], Key: "+", Disabled: off[MakeTextBigger], Do: s.bigger},
-		MakeTextSmaller: {Menu: Menu, Title: titles[MakeTextSmaller], Key: "-", Disabled: off[MakeTextSmaller], Do: s.smaller},
+		ActualSize:      {Menu: Menu, Title: titles[ActualSize], Key: "0", Disabled: off[ActualSize], Msg: Message{actualSize}},
+		MakeTextBigger:  {Menu: Menu, Title: titles[MakeTextBigger], Key: "+", Disabled: off[MakeTextBigger], Msg: Message{makeTextBigger}},
+		MakeTextSmaller: {Menu: Menu, Title: titles[MakeTextSmaller], Key: "-", Disabled: off[MakeTextSmaller], Msg: Message{makeTextSmaller}},
+	}
+}
+
+// Message is what the text size's menu items and its Settings item post.
+// The application's update function gives each Message to [State.Update]
+// with one case:
+//
+//	case textsize.Message:
+//		size.Update(m)
+//
+// Only the items make a Message. The zero Message does nothing.
+type Message struct{ action action }
+
+// action is what a [Message] asks for.
+type action int
+
+const (
+	_ action = iota
+	actualSize
+	makeTextBigger
+	makeTextSmaller
+	openSettings
+)
+
+// Update performs the action of msg. "Actual Size", "Make Text Bigger" and
+// "Make Text Smaller" change the text size as their titles say, keep it for
+// the next launch, and give each window that shows the text size a new
+// frame. Settings opens the application's one Settings window, or brings it
+// to the front when it is open. Update never blocks. The application calls
+// it from its update function, never from a platform callback.
+func (s *State) Update(msg Message) {
+	switch msg.action {
+	case actualSize:
+		s.choose(func(tokens.TextSize) tokens.TextSize { return 0 })
+	case makeTextBigger:
+		s.choose(tokens.TextSize.Bigger)
+	case makeTextSmaller:
+		s.choose(tokens.TextSize.Smaller)
+	case openSettings:
+		s.settingsWindow().one.Show()
 	}
 }
 
@@ -314,10 +361,6 @@ var keyFilters = []event.Filter{
 	key.Filter{Name: "-", Required: key.ModShortcut},
 	key.Filter{Name: "0", Required: key.ModShortcut},
 }
-
-func (s *State) reset()   { s.choose(func(tokens.TextSize) tokens.TextSize { return 0 }) }
-func (s *State) bigger()  { s.choose(tokens.TextSize.Bigger) }
-func (s *State) smaller() { s.choose(tokens.TextSize.Smaller) }
 
 // choose gives s the text size next(current) and keeps it for the next
 // launch.
