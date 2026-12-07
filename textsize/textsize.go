@@ -56,12 +56,15 @@
 //	// In the layout of Settings, once each frame:
 //	sl.Layout(gtx, textsize.SliderStyle{Platform: p})
 //
+// An application that has a text size control of its own, or a text size
+// from a store of its own, gives [SetTo]'s Message to [State.Update].
+//
 // The package also ships the application's one Settings window, which
 // shows the slider with its label. The application adds the application
 // menu's Settings item, whose Message the same case gives to
-// [State.Update]. It merges [State.Messages], the Settings window's
-// Messages, into its loop, as the line above shows. It writes no other
-// code for the window:
+// [State.Update]. It composes [mvu.Loop] and merges [State.Messages], the
+// Settings window's Messages, into it, as the line above shows. It writes
+// no other code for the window:
 //
 //	desktop.NewMenuBar(w, append(append(own, size.MenuItems()...), size.SettingsItem())...)
 //
@@ -105,6 +108,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -150,12 +154,27 @@ type State struct {
 	path    string
 	windows map[*windowRef]struct{}
 
-	// messages holds the Settings window's latest Message until the
-	// application's loop reads it. See [State.Messages].
-	messages chan mvu.Message
+	// queue holds the Settings window's Messages that the application's
+	// loop has not read, and ready holds one signal while queue is not
+	// empty. See [State.Messages].
+	queue []mvu.Message
+	ready chan struct{}
+
+	// changes counts the changes of the text size. sliders holds, for each
+	// slider's id, the record of the slider's Messages that Update took.
+	changes uint64
+	sliders map[uint64]*sliderRecord
 
 	settingsOnce sync.Once
 	settings     *settingsWindow
+}
+
+// sliderRecord is what the State took from one slider: the seq of the
+// slider's last Message that Update took, and the value of changes after
+// the last change that a Message of the slider made.
+type sliderRecord struct {
+	seq    uint64
+	change uint64
 }
 
 // windowRef is one addition of a window. Two additions of one window are
@@ -165,7 +184,7 @@ type windowRef struct{ w *mvu.Window }
 // New returns a State at the platform's text size, for the window w. w
 // gets a new frame when the text size changes. A nil w gets no frame.
 func New(w *mvu.Window) *State {
-	s := &State{windows: make(map[*windowRef]struct{}), messages: make(chan mvu.Message, 1)}
+	s := &State{windows: make(map[*windowRef]struct{}), ready: make(chan struct{}, 1)}
 	if w != nil {
 		s.windows[&windowRef{w}] = struct{}{}
 	}
@@ -202,39 +221,65 @@ type stored struct {
 }
 
 // Messages returns the Messages of the application's one Settings window,
-// for each window that the Settings item opens. The application merges the
-// stream into its loop once, as it merges [mvu.Window.Messages], and the
-// one case of [Message] gives each to [State.Update].
+// for each window that the Settings item opens. The application composes
+// [mvu.Loop], merges the stream into it once, as it merges
+// [mvu.Window.Messages], and the one case of [Message] gives each to
+// [State.Update]. An application that does not merge the stream gets a
+// slider that changes nothing, and nothing reports it.
 //
-// The Settings window never waits for the application's loop. Its slider
-// adds only Messages that name a whole text size, so the stream holds the
-// latest Message and drops an older one that the loop has not read. When
-// the application does not merge the stream, a move of the knob changes
-// nothing: the Settings window keeps drawing, and its knob shows the text
-// size.
+// The Settings window never waits for the application's loop. A Message
+// that sets a whole text size replaces an older one of its kind that the
+// loop has not read. The stream keeps every other Message. When the
+// application does not merge the stream, the Settings window keeps
+// drawing, and the text size does not change. The knob stays where the
+// user put it until another change of the text size comes.
+//
+// The stream takes the queue's Messages out as one batch, and only after
+// the loop has taken the batch before it. So a Message that sets a text
+// size replaces an older one while the application's update runs.
 func (s *State) Messages() rx.Observable[mvu.Message] {
-	return rx.Recv(s.messages)
+	return rx.ConcatMap(rx.Recv(s.ready), func(struct{}) rx.Observable[mvu.Message] {
+		return rx.Defer(func() rx.Observable[mvu.Message] {
+			s.mu.Lock()
+			msgs := s.queue
+			s.queue = nil
+			s.mu.Unlock()
+			return rx.From(msgs...)
+		})
+	})
 }
 
-// post gives msg to the stream of [State.Messages] without waiting. When the
-// stream holds a Message that the loop has not read, post drops it for msg.
+// post gives msg to the stream of [State.Messages] without waiting. A
+// Message that sets a whole text size replaces the older one of its kind
+// that the loop has not read. post drops no other Message.
 func (s *State) post(msg mvu.Message) {
-	for {
-		select {
-		case s.messages <- msg:
-			return
-		default:
-		}
-		select {
-		case <-s.messages:
-		default:
+	s.mu.Lock()
+	if setsSize(msg) {
+		for i, old := range s.queue {
+			if setsSize(old) {
+				s.queue = append(s.queue[:i], s.queue[i+1:]...)
+				break
+			}
 		}
 	}
+	s.queue = append(s.queue, msg)
+	s.mu.Unlock()
+	select {
+	case s.ready <- struct{}{}:
+	default:
+	}
+}
+
+// setsSize reports whether msg sets a whole text size.
+func setsSize(msg mvu.Message) bool {
+	m, ok := msg.(Message)
+	return ok && m.action == setTextSize
 }
 
 // Keep gives s the text size that the application appName kept, and keeps
 // each later change for the next launch. The application calls Keep once,
-// at launch, before the window draws: Keep asks no window to draw again.
+// at launch, before its loop starts and before the window draws: Keep asks
+// no window to draw again.
 // With no file, or an unreadable or damaged one, s keeps its text size and
 // the next change writes the file. A kept value outside the range gives
 // the nearest end. Keep reports an error only when appName is
@@ -309,19 +354,31 @@ func (s *State) MenuItems() []desktop.MenuItem {
 }
 
 // Message is what the text size's menu items, its Settings item, its keys
-// in [State.Frame] and its [Slider] post.
+// in [State.Frame] and its [Slider] post, and what [SetTo] returns.
 // The application's update function gives each Message to [State.Update]
 // with one case:
 //
 //	case textsize.Message:
 //		size.Update(m)
 //
-// Only the items, [State.Frame] and the Slider make a Message. The zero
-// Message does nothing.
+// The zero Message does nothing.
 type Message struct {
 	action action
-	// size is the text size that a Message of the slider names.
+	// size is the text size that a Message of SetTo or of a slider names.
 	size tokens.TextSize
+	// from is the id of the slider that made the Message, and seq is the
+	// number of Messages that the slider made up to this one. SetTo's
+	// Message has neither.
+	from uint64
+	seq  uint64
+}
+
+// SetTo returns the Message that sets the text size to size. A size
+// outside the range gives the nearest end. An application gives it to
+// [State.Update] from its update function: for a text size control of its
+// own, or for a text size that it keeps in a store of its own.
+func SetTo(size tokens.TextSize) Message {
+	return Message{action: setTextSize, size: size}
 }
 
 // action is what a [Message] asks for.
@@ -338,21 +395,23 @@ const (
 
 // Update performs the action of msg. "Actual Size", "Make Text Bigger" and
 // "Make Text Smaller" change the text size as their titles say, and the
-// slider's Message gives the text size it names. Each change is kept for
+// Message of [SetTo] or of a slider gives the text size it names. Each change is kept for
 // the next launch and gives each window that shows the text size a new
 // frame. Settings opens the application's one Settings window, or brings it
 // to the front when it is open. Update never blocks. The application calls
-// it from its update function, never from a platform callback.
+// it from its update function, never from a platform callback. Before its
+// loop starts, the application may give it SetTo's Message to set the
+// first text size.
 func (s *State) Update(msg Message) {
 	switch msg.action {
 	case actualSize:
-		s.choose(func(tokens.TextSize) tokens.TextSize { return 0 })
+		s.choose(func(tokens.TextSize) tokens.TextSize { return 0 }, Message{})
 	case makeTextBigger:
-		s.choose(tokens.TextSize.Bigger)
+		s.choose(tokens.TextSize.Bigger, Message{})
 	case makeTextSmaller:
-		s.choose(tokens.TextSize.Smaller)
+		s.choose(tokens.TextSize.Smaller, Message{})
 	case setTextSize:
-		s.choose(func(tokens.TextSize) tokens.TextSize { return msg.size.Clamp() })
+		s.choose(func(tokens.TextSize) tokens.TextSize { return msg.size.Clamp() }, msg)
 	case openSettings:
 		s.settingsWindow().one.Show()
 	}
@@ -361,7 +420,8 @@ func (s *State) Update(msg Message) {
 // Bind tells s that bar holds the items of [State.MenuItems] from
 // declaration index first, in order. s then keeps each item's disabled
 // state with the text size. Bind gives the items the state of the current
-// text size at once.
+// text size at once. The application calls Bind once, before its loop
+// starts.
 func (s *State) Bind(bar *desktop.MenuBar, first int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -432,15 +492,32 @@ var keyFilters = []event.Filter{
 // disabled states. When the text size changes, choose writes it to the
 // kept file and gives each window that shows the text size a new frame.
 // Only [State.Update] calls choose. The write happens under s.mu, so the
-// file holds the changes in their order and ends with the last one.
-func (s *State) choose(next func(tokens.TextSize) tokens.TextSize) {
+// file holds the changes in their order and ends with the last one. When
+// a slider made msg, choose records under the same lock that the State
+// took it, so no frame sees the record without the text size.
+func (s *State) choose(next func(tokens.TextSize) tokens.TextSize, msg Message) {
 	s.mu.Lock()
+	var rec *sliderRecord
+	if msg.from != 0 {
+		if s.sliders == nil {
+			s.sliders = make(map[uint64]*sliderRecord)
+		}
+		if rec = s.sliders[msg.from]; rec == nil {
+			rec = new(sliderRecord)
+			s.sliders[msg.from] = rec
+		}
+		rec.seq = max(rec.seq, msg.seq)
+	}
 	size := next(s.size)
 	if size == s.size {
 		s.mu.Unlock()
 		return
 	}
 	s.size = size
+	s.changes++
+	if rec != nil {
+		rec.change = s.changes
+	}
 	s.show()
 	if s.path != "" {
 		save(s.path, size)
@@ -485,13 +562,26 @@ func disabled(size tokens.TextSize) [itemCount]bool {
 // it once and keep it across frames.
 type Slider struct {
 	size *State
+	id   uint64
 	knob slider.State
+
+	// sent is the text size of the last Message that the slider made, seq
+	// is the number of Messages that it made, and sentAt is the State's
+	// count of changes when it made the last one. The window's goroutine
+	// owns all three: they are frame values.
+	sent   tokens.TextSize
+	seq    uint64
+	sentAt uint64
 }
 
 // NewSlider returns the text size slider bound to size.
 func NewSlider(size *State) *Slider {
-	return &Slider{size: size}
+	return &Slider{size: size, id: sliderIDs.Add(1)}
 }
+
+// sliderIDs gives each slider an id that no other slider of the process
+// has. A State knows a slider's Messages by it.
+var sliderIDs atomic.Uint64
 
 // SliderStyle is how the text size slider is drawn for one frame.
 type SliderStyle struct {
@@ -541,19 +631,49 @@ func (st SliderStyle) Style() slider.Style {
 // Layout reads the text size, takes the frame's events and draws the
 // slider. A move of the knob adds a [Message] that names the new text size
 // to the frame with [mvu.MessageOp], and changes no text size. The
-// application's update gives the Message to [State.Update]. Each frame
-// first puts the knob at the State's text size. So when no update takes
-// the Message, the knob goes back to the State's text size in the next
-// frame. A menu item that changed the text size moves the knob in the next
-// frame.
+// application's update gives the Message to [State.Update].
+//
+// The slider keeps the text size of its last Message as a frame value. Until
+// the State takes that Message, each frame puts the knob there, and the
+// next move steps from there. So the knob does not go back while the update
+// runs, and two arrow keys before the update give two steps. After the
+// State takes the Message, each frame puts the knob at the State's text
+// size. A change of the text size that the slider did not make, such as a
+// menu item's, also puts the knob at the State's text size in the next
+// frame. When no update takes the Message and nothing else changes the
+// text size, the knob stays where the user put it.
 func (sl *Slider) Layout(gtx layout.Context, style SliderStyle) layout.Dimensions {
 	st := style.Style()
-	sl.knob.Value = float32(sl.size.TextSize().Position())
+	shown, changes := sl.shown()
+	sl.knob.Value = float32(shown.Position())
 	if st.Update(gtx, &sl.knob) {
-		size := tokens.TextSizeAt(int(math.Round(float64(sl.knob.Value))))
-		addMessage(gtx, Message{action: setTextSize, size: size})
+		sl.sent = tokens.TextSizeAt(int(math.Round(float64(sl.knob.Value))))
+		sl.seq++
+		sl.sentAt = changes
+		addMessage(gtx, Message{action: setTextSize, size: sl.sent, from: sl.id, seq: sl.seq})
 	}
 	return st.Layout(gtx, &sl.knob)
+}
+
+// shown is the text size where the knob stands this frame, and the State's
+// count of changes that it read. The text size is that of the slider's last
+// Message while the State has not taken that Message and no other change
+// of the text size came after the slider made it. Else it is the State's
+// text size.
+func (sl *Slider) shown() (tokens.TextSize, uint64) {
+	s := sl.size
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var rec sliderRecord
+	if r := s.sliders[sl.id]; r != nil {
+		rec = *r
+	}
+	waiting := sl.seq > rec.seq
+	other := s.changes != sl.sentAt && s.changes != rec.change
+	if waiting && !other {
+		return sl.sent, s.changes
+	}
+	return s.size, s.changes
 }
 
 // addMessage adds msg to the frame of gtx. A test replaces it to read the

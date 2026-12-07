@@ -107,9 +107,9 @@ func (s *State) settingsWindow() *settingsWindow {
 			defer remove()
 			// The window's frame loop waits when its one-Message channel
 			// is full. This subscription reads the channel always, and
-			// post never waits for the application's loop. The window
-			// holds only the slider, so each Message names a whole text
-			// size, and post may drop an older one.
+			// post never waits for the application's loop. post drops
+			// only an older Message that sets a whole text size. The
+			// window holds only the slider, so no other Message collects.
 			sub := win.Messages().Subscribe(rx.GoroutineContext(), func(m mvu.Message, _ error, done bool) {
 				if !done {
 					s.post(m)
@@ -139,7 +139,8 @@ func (sw *settingsWindow) layer() rx.Observable[layout.Widget] {
 // layoutSettings draws the Settings window's content in the colour set p,
 // its text with sh: the window's fill, one group's box, and in the box
 // the label beside the slider at the start and the slider at the end. Nothing in
-// it follows the text size: the knob's place shows the text size.
+// it follows the text size: the knob's place shows the text size, or the
+// text size of the slider's Message that the update has not taken.
 func layoutSettings(gtx layout.Context, sh *text.Shaper, sl *Slider, p tokens.PlatformColors) layout.Dimensions {
 	size := gtx.Constraints.Max
 	paint.FillShape(gtx.Ops, p.WindowBackground, clip.Rect{Max: size}.Op())

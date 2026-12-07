@@ -59,7 +59,7 @@ func TestMain(m *testing.M) {
 	case os.Getenv(keyChildEnv) != "":
 		go keyChild()
 	case os.Getenv(sliderChildEnv) != "":
-		go sliderChild(os.Getenv(sliderChildEnv) == sliderChildMerged)
+		go sliderChild(os.Getenv(sliderChildEnv))
 	default:
 		os.Exit(m.Run())
 	}

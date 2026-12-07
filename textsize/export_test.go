@@ -49,9 +49,15 @@ func FakeSettings() (opened chan *mvu.Window, closeWindow func(*mvu.Window), res
 	return opened, closeWindow, func() { renderSettings = old }
 }
 
-// SetMessage returns the Message that the slider adds for the text size
-// size.
-func SetMessage(size tokens.TextSize) Message { return Message{action: setTextSize, size: size} }
+// SetsTo reports the text size that m sets, and whether m sets one. A
+// slider's Message and SetTo's Message for one text size set the same.
+func SetsTo(m mvu.Message) (tokens.TextSize, bool) {
+	msg, ok := m.(Message)
+	if !ok || msg.action != setTextSize {
+		return 0, false
+	}
+	return msg.size, true
+}
 
 // CollectSliderMessages makes each slider append its Messages to msgs, in
 // place of the frame, until the returned func is called. A test's own
@@ -66,17 +72,27 @@ func CollectSliderMessages() (msgs *[]Message, restore func()) {
 
 // Post gives msg to the stream of Messages, as the Settings window gives
 // each Message of its frames.
-func (s *State) Post(msg Message) { s.post(msg) }
+func (s *State) Post(msg mvu.Message) { s.post(msg) }
 
-// Pending returns the Message that the stream of Messages holds, if any,
-// and takes it out.
+// Queued returns the Messages that the stream of Messages holds, and
+// leaves them there.
+func (s *State) Queued() []mvu.Message {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]mvu.Message(nil), s.queue...)
+}
+
+// Pending returns the first Message that the stream of Messages holds, if
+// any, and takes it out.
 func (s *State) Pending() (mvu.Message, bool) {
-	select {
-	case m := <-s.messages:
-		return m, true
-	default:
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.queue) == 0 {
 		return nil, false
 	}
+	m := s.queue[0]
+	s.queue = s.queue[1:]
+	return m, true
 }
 
 // RenderSettingsThrough makes each Settings window draw wrap(layer) in
@@ -93,6 +109,14 @@ func RenderSettingsThrough(wrap func(layer rx.Observable[layout.Widget]) rx.Obse
 // KeyMessages reads the frame's presses of the three keys and returns the
 // Message of each, as Frame adds them to the frame.
 func KeyMessages(gtx layout.Context) []Message { return keyMessages(gtx) }
+
+// Knob returns the place of sl's knob, in steps from the low end. Only the
+// goroutine that lays sl out calls it.
+func (sl *Slider) Knob() float32 { return sl.knob.Value }
+
+// SettingsKnob returns the place of the Settings window's knob, in steps
+// from the low end. Only the Settings window's goroutine calls it.
+func (s *State) SettingsKnob() float32 { return s.settingsWindow().slider.knob.Value }
 
 // SettingsWindow returns the open Settings window, or nil.
 func (s *State) SettingsWindow() *mvu.Window { return s.settingsWindow().one.Window() }

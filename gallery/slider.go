@@ -51,14 +51,13 @@ var (
 	sliderColTitles = [sliderCols]string{"At the end", "In the middle", "Disabled, at the end", "Disabled, in the middle"}
 )
 
-// sliderDemo holds the page's sliders: a state for each slider, and the
-// text size slider's knob for each column of the text size row.
+// sliderDemo holds the page's sliders: a state for each slider without the
+// text size, and a text size with its slider for each column of the text
+// size row.
 type sliderDemo struct {
 	knobs [sliderRowTextSize][sliderCols]slider.State
-	// text is the text size slider's knob in each column. The page draws
-	// the text size slider's style with a knob of its own: no update takes
-	// the Messages of a textsize.Slider here.
-	text [sliderCols]slider.State
+	sizes [sliderCols]*textsize.State
+	text  [sliderCols]*textsize.Slider
 }
 
 // sliderAtEnd reports whether column col shows the knob at the high end.
@@ -72,12 +71,16 @@ func newSliderDemo() *sliderDemo {
 	for col := range sliderCols {
 		d.knobs[sliderRowFree][col].Value = 0.5
 		d.knobs[sliderRowStepped][col].Value = 3
-		d.text[col].Value = float32(tokens.TextSize(0).Position())
+		d.sizes[col] = textsize.New(nil)
 		if sliderAtEnd(col) {
 			d.knobs[sliderRowFree][col].Value = 1
 			d.knobs[sliderRowStepped][col].Value = 6
-			d.text[col].Value = float32(tokens.TextSizeLargest.Position())
+			// The page sets the text size at construction, before any
+			// frame, with the Message that sets a text size. The page has
+			// no update, so a move of the knob changes no text size.
+			d.sizes[col].Update(textsize.SetTo(tokens.TextSizeLargest))
 		}
+		d.text[col] = textsize.NewSlider(d.sizes[col])
 	}
 	return d
 }
@@ -148,12 +151,12 @@ func (g *gallery) slider(gtx layout.Context, c tokens.PlatformColors, r, col int
 	disabled := col == sliderColDisabledEnd || col == sliderColDisabledMiddle
 	switch r {
 	case sliderRowTextSize:
-		return textsize.SliderStyle{
+		return g.sliders.text[col].Layout(gtx, textsize.SliderStyle{
 			Platform: c,
 			Disabled: disabled,
 			Shaper:   g.shaper,
 			Body:     roles.Body,
-		}.Style().Layout(gtx, &g.sliders.text[col])
+		})
 	case sliderRowStepped:
 		return slider.Style{Min: 0, Max: 6, Steps: 7, Disabled: disabled, Platform: c}.Layout(gtx, &g.sliders.knobs[r][col])
 	}

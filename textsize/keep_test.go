@@ -41,16 +41,16 @@ func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 		t.Error("after the new launch Actual Size is disabled, want it enabled away from the platform's text size")
 	}
 
-	// The slider, the keys and the menu write the same file, and the
+	// SetTo, the keys and the menu write the same file, and the
 	// file ends with the last change.
-	second.Update(textsize.SetMessage(tokens.TextSizeSmallest))
+	second.Update(textsize.SetTo(tokens.TextSizeSmallest))
 	w := &window{s: second, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
 	w.press("=", key.ModShortcut)
 	third := textsize.New(nil)
 	third.KeepIn(path)
 	if got, want := third.TextSize(), tokens.TextSizeSmallest+1; got != want {
-		t.Errorf("after the slider's smallest and one key step bigger the next launch has %d, want %d", got, want)
+		t.Errorf("after SetTo the smallest and one key step bigger the next launch has %d, want %d", got, want)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestKeepNeedsAnApplicationName(t *testing.T) {
 	}
 }
 
-// A change from the menu, from the slider's Message and from a key gives a
+// A change from the menu, from SetTo's Message and from a key gives a
 // new frame to the window given to New and to each added window. A removed
 // window gets no more frames. KeepIn at launch asks no window to draw
 // again: the first frame draws the kept text size.
@@ -112,17 +112,17 @@ func TestAChangeRedrawsEveryWindowThatShowsTheTextSize(t *testing.T) {
 	}
 
 	choose(s, s.MenuItems()[textsize.MakeTextBigger])
-	s.Update(textsize.SetMessage(tokens.TextSizeLargest))
+	s.Update(textsize.SetTo(tokens.TextSizeLargest))
 	w := &window{s: s, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
 	w.press("-", key.ModShortcut)
 	if frames[main] != 3 || frames[settings] != 3 {
-		t.Fatalf("after a menu item, the slider's Message and a key: main got %d frames and Settings %d, want 3 each", frames[main], frames[settings])
+		t.Fatalf("after a menu item, SetTo's Message and a key: main got %d frames and Settings %d, want 3 each", frames[main], frames[settings])
 	}
 
-	s.Update(textsize.SetMessage(s.TextSize()))
+	s.Update(textsize.SetTo(s.TextSize()))
 	if frames[main] != 3 || frames[settings] != 3 {
-		t.Errorf("a slider's Message that changes nothing gave frames: main %d, Settings %d, want 3 each", frames[main], frames[settings])
+		t.Errorf("SetTo's Message that changes nothing gave frames: main %d, Settings %d, want 3 each", frames[main], frames[settings])
 	}
 
 	remove()

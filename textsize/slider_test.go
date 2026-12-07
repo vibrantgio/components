@@ -7,6 +7,7 @@ import (
 
 	"gioui.org/f32"
 	gioinput "gioui.org/io/input"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -192,8 +193,175 @@ func TestASliderMoveChangesNoTextSizeByItself(t *testing.T) {
 	if got := s.TextSize(); got != 0 {
 		t.Errorf("after a press at the high end the text size is %d, want the platform's, 0", got)
 	}
-	if want := []textsize.Message{textsize.SetMessage(tokens.TextSizeLargest)}; len(*msgs) != 1 || (*msgs)[0] != want[0] {
-		t.Errorf("the press added %v, want %v", *msgs, want)
+	if len(*msgs) != 1 {
+		t.Fatalf("the press added %d Messages, want 1", len(*msgs))
+	}
+	if got, ok := textsize.SetsTo((*msgs)[0]); !ok || got != tokens.TextSizeLargest {
+		t.Errorf("the press added a Message that sets %d (%v), want one that sets %d", got, ok, tokens.TextSizeLargest)
+	}
+}
+
+// lagRig lays out a text size slider through frames of a router, and
+// keeps the slider's Messages until take gives them to the State. So the
+// update runs later than the frames, as a slow application update does.
+type lagRig struct {
+	r     *gioinput.Router
+	s     *textsize.State
+	sl    *textsize.Slider
+	style textsize.SliderStyle
+	ops   op.Ops
+	held  []textsize.Message
+}
+
+func (g *lagRig) frame() {
+	msgs, restore := textsize.CollectSliderMessages()
+	defer restore()
+	g.ops.Reset()
+	g.sl.Layout(layout.Context{
+		Ops:         &g.ops,
+		Constraints: layout.Exact(image.Pt(sliderWidth, 16)),
+		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
+		Source:      g.r.Source(),
+	}, g.style)
+	g.r.Frame(&g.ops)
+	g.held = append(g.held, *msgs...)
+}
+
+// take gives the held Messages to the State, as the update does when it
+// runs.
+func (g *lagRig) take() {
+	for _, m := range g.held {
+		g.s.Update(m)
+	}
+	g.held = nil
+}
+
+func newLagRig(t *testing.T) (*lagRig, [tokens.TextSizeSteps]float32) {
+	t.Helper()
+	s := textsize.New(nil)
+	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
+	g := &lagRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider(s), style: style}
+	g.frame()
+	return g, knobCentres(t, style)
+}
+
+// While the update has not taken the slider's Messages, the knob stays
+// where the user put it: a drag never draws it a step back, and the frame
+// of the release draws it where the drag ended.
+func TestTheKnobDoesNotGoBackWhileTheUpdateRuns(t *testing.T) {
+	g, cs := newLagRig(t)
+	plat := tokens.TextSize(0).Position()
+	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[plat], 8)})
+	g.frame()
+	for pos := plat + 1; pos < tokens.TextSizeSteps; pos++ {
+		g.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[pos], 8)})
+		g.frame()
+		if got := g.sl.Knob(); got != float32(pos) {
+			t.Fatalf("the frame of the drag to step %d draws the knob at %v", pos, got)
+		}
+		g.frame()
+		if got := g.sl.Knob(); got != float32(pos) {
+			t.Fatalf("the frame after the drag to step %d draws the knob at %v, want it to stay", pos, got)
+		}
+	}
+	last := float32(tokens.TextSizeSteps - 1)
+	g.r.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)})
+	g.frame()
+	if got := g.sl.Knob(); got != last {
+		t.Fatalf("the frame of the release draws the knob at %v, want %v", got, last)
+	}
+	if got := g.s.TextSize(); got != 0 {
+		t.Fatalf("before the update the text size is %d, want the platform's, 0", got)
+	}
+	// The update takes the first Message only. The knob stays at the place
+	// of the last Message, which the State has not taken.
+	if len(g.held) < 2 {
+		t.Fatalf("the drag added %d Messages, want one for each step", len(g.held))
+	}
+	g.s.Update(g.held[0])
+	g.held = g.held[1:]
+	g.frame()
+	if got := g.sl.Knob(); got != last {
+		t.Fatalf("after the update took the first Message only, the knob is at %v, want %v", got, last)
+	}
+	g.take()
+	g.frame()
+	if got := g.s.TextSize(); got != tokens.TextSizeLargest {
+		t.Errorf("after the update the text size is %d, want %d", got, tokens.TextSizeLargest)
+	}
+	if got := g.sl.Knob(); got != last {
+		t.Errorf("after the update the knob is at %v, want %v", got, last)
+	}
+}
+
+// Two arrow keys before the update runs give two steps: the second key
+// steps from the place of the first key's Message, not from the State.
+func TestTwoArrowKeysBeforeTheUpdateGiveTwoSteps(t *testing.T) {
+	g, cs := newLagRig(t)
+	plat := tokens.TextSize(0).Position()
+	// A click on the knob focuses the slider and makes no Message.
+	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[plat], 8)},
+		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(cs[plat], 8)})
+	g.frame()
+	g.take()
+	for i, name := range []key.Name{key.NameRightArrow, key.NameRightArrow} {
+		g.r.Queue(key.Event{Name: name, State: key.Press})
+		g.frame()
+		if got, want := g.sl.Knob(), float32(plat+1+i); got != want {
+			t.Fatalf("the frame of arrow key %d draws the knob at %v, want %v", i+1, got, want)
+		}
+	}
+	if len(g.held) != 2 {
+		t.Fatalf("the two arrow keys added %d Messages, want 2", len(g.held))
+	}
+	g.take()
+	g.frame()
+	if got, want := g.s.TextSize(), tokens.TextSizeAt(plat+2); got != want {
+		t.Errorf("after the update the text size is %d, want two steps up, %d", got, want)
+	}
+}
+
+// After the update takes the slider's last Message, the knob follows the
+// State again: a menu item that changes the text size right after the
+// slider's Message moves the knob, though no frame saw the slider's text
+// size in the State.
+func TestTheKnobFollowsTheStateAfterTheUpdateTakesTheMessage(t *testing.T) {
+	g, cs := newLagRig(t)
+	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)},
+		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)})
+	g.frame()
+	g.take()
+	g.s.Update(g.s.MenuItems()[textsize.ActualSize].Msg.(textsize.Message))
+	g.frame()
+	if got, want := g.sl.Knob(), float32(tokens.TextSize(0).Position()); got != want {
+		t.Errorf("after Actual Size the knob is at %v, want the platform's step %v", got, want)
+	}
+	// SetTo's Message moves the knob as a menu item does.
+	g.s.Update(textsize.SetTo(tokens.TextSizeSmallest))
+	g.frame()
+	if got := g.sl.Knob(); got != 0 {
+		t.Errorf("after SetTo the smallest the knob is at %v, want 0", got)
+	}
+}
+
+// A Message of the slider that no update takes keeps the knob where the
+// user put it only until something else changes the text size. Then the
+// knob shows the State's text size again.
+func TestAChangeFromElsewhereEndsTheKeptPlace(t *testing.T) {
+	g, cs := newLagRig(t)
+	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)},
+		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)})
+	g.frame()
+	g.frame()
+	if got, want := g.sl.Knob(), float32(tokens.TextSizeSteps-1); got != want {
+		t.Fatalf("before any update the knob is at %v, want %v", got, want)
+	}
+	// The slider's Message is lost: no update takes it.
+	g.held = nil
+	g.s.Update(g.s.MenuItems()[textsize.MakeTextSmaller].Msg.(textsize.Message))
+	g.frame()
+	if got, want := g.sl.Knob(), float32(tokens.TextSize(0).Position()-1); got != want {
+		t.Errorf("after Make Text Smaller the knob is at %v, want the State's step %v", got, want)
 	}
 }
 

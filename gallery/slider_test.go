@@ -41,8 +41,8 @@ func TestSliderGoldens(t *testing.T) {
 				if sliderAtEnd(col) {
 					want = tokens.TextSizeLargest
 				}
-				if got := g.sliders.text[col].Value; got != float32(want.Position()) {
-					t.Errorf("column %d: the text size slider's knob is at %v, want %d", col, got, want.Position())
+				if got := g.sliders.sizes[col].TextSize(); got != want {
+					t.Errorf("column %d: after the slider drew, the text size is %d, want %d", col, got, want)
 				}
 			}
 			golden.Compare(t, name, img)

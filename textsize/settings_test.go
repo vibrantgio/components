@@ -72,7 +72,7 @@ func TestTheSettingsItemOpensOneWindow(t *testing.T) {
 		t.Errorf("after a second Cmd-comma the open window is %p, want %p", got, w)
 	}
 
-	s.Update(textsize.SetMessage(tokens.TextSizeLargest))
+	s.Update(textsize.SetTo(tokens.TextSizeLargest))
 	if frames[w] != 1 {
 		t.Errorf("the open window got %d frames for one change of the text size, want 1", frames[w])
 	}
@@ -85,7 +85,7 @@ func TestTheSettingsItemOpensOneWindow(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	s.Update(textsize.SetMessage(tokens.TextSizeSmallest))
+	s.Update(textsize.SetTo(tokens.TextSizeSmallest))
 	if frames[w] != 1 {
 		t.Errorf("the closed window got %d frames, want the 1 it got while open", frames[w])
 	}
@@ -207,7 +207,7 @@ func TestSettingsWindowGolden(t *testing.T) {
 func TestNothingInSettingsFollowsTheTextSize(t *testing.T) {
 	draw := func(size tokens.TextSize) *image.RGBA {
 		s := textsize.New(nil)
-		s.Update(textsize.SetMessage(size))
+		s.Update(textsize.SetTo(size))
 		return golden.Capture(t, textsize.SettingsSize, func(gtx layout.Context) layout.Dimensions {
 			return s.LayoutSettings(gtx, tokens.DefaultTypography.DeterministicShaper(), tokens.PlatformLight)
 		})
