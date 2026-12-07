@@ -21,15 +21,25 @@ import (
 // sliderWidth is the slider's width in the tests.
 const sliderWidth = 300
 
-// sliderRig lays out a text size slider through frames of a router.
+// sliderRig lays out a text size slider through frames of a router. After
+// each frame it gives the slider's Messages to the State s, as the
+// application's update gives them.
 type sliderRig struct {
 	r     *gioinput.Router
+	s     *textsize.State
 	sl    *textsize.Slider
 	style textsize.SliderStyle
 	ops   op.Ops
 }
 
 func (g *sliderRig) frame() {
+	msgs, restore := textsize.CollectSliderMessages()
+	defer restore()
+	defer func() {
+		for _, m := range *msgs {
+			g.s.Update(m)
+		}
+	}()
 	g.ops.Reset()
 	gtx := layout.Context{
 		Ops:         &g.ops,
@@ -104,7 +114,7 @@ func TestTheSliderHasOneStepForEachTextSize(t *testing.T) {
 func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 	s, bar := bound(t)
 	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
-	g := &sliderRig{r: new(gioinput.Router), sl: textsize.NewSlider(s), style: style}
+	g := &sliderRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider(s), style: style}
 	g.frame()
 	cs := knobCentres(t, style)
 
@@ -151,6 +161,39 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 		if got := img.RGBAAt(x+14, 8); !same(got, rest) {
 			t.Errorf("%q: pixel (%d, 8) after the knob = %v, want the track's rest %v", bar.Item(c.item).Title, x+14, got, rest)
 		}
+	}
+}
+
+// A move of the knob changes no text size by itself: the slider adds one
+// Message that names the new text size, and only the update changes it.
+func TestASliderMoveChangesNoTextSizeByItself(t *testing.T) {
+	s := textsize.New(nil)
+	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
+	sl := textsize.NewSlider(s)
+	cs := knobCentres(t, style)
+	r := new(gioinput.Router)
+	var ops op.Ops
+	msgs, restore := textsize.CollectSliderMessages()
+	defer restore()
+	frame := func() {
+		ops.Reset()
+		sl.Layout(layout.Context{
+			Ops:         &ops,
+			Constraints: layout.Exact(image.Pt(sliderWidth, 16)),
+			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
+			Source:      r.Source(),
+		}, style)
+		r.Frame(&ops)
+	}
+	frame()
+	x := cs[tokens.TextSizeSteps-1]
+	r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, 8)})
+	frame()
+	if got := s.TextSize(); got != 0 {
+		t.Errorf("after a press at the high end the text size is %d, want the platform's, 0", got)
+	}
+	if want := []textsize.Message{textsize.SetMessage(tokens.TextSizeLargest)}; len(*msgs) != 1 || (*msgs)[0] != want[0] {
+		t.Errorf("the press added %v, want %v", *msgs, want)
 	}
 }
 

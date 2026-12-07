@@ -43,14 +43,14 @@ func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 
 	// The slider, the keys and the menu write the same file, and the
 	// file ends with the last change.
-	second.Set(tokens.TextSizeSmallest)
+	second.Update(textsize.SetMessage(tokens.TextSizeSmallest))
 	w := &window{s: second, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
 	w.press("=", key.ModShortcut)
 	third := textsize.New(nil)
 	third.KeepIn(path)
 	if got, want := third.TextSize(), tokens.TextSizeSmallest+1; got != want {
-		t.Errorf("after Set to the smallest and one key step bigger the next launch has %d, want %d", got, want)
+		t.Errorf("after the slider's smallest and one key step bigger the next launch has %d, want %d", got, want)
 	}
 }
 
@@ -86,9 +86,10 @@ func TestKeepNeedsAnApplicationName(t *testing.T) {
 	}
 }
 
-// A change from the menu, from the slider's Set and from a key gives a new
-// frame to the window given to New and to each added window. A removed
-// window gets no more frames.
+// A change from the menu, from the slider's Message and from a key gives a
+// new frame to the window given to New and to each added window. A removed
+// window gets no more frames. KeepIn at launch asks no window to draw
+// again: the first frame draws the kept text size.
 func TestAChangeRedrawsEveryWindowThatShowsTheTextSize(t *testing.T) {
 	frames, restore := textsize.CountFrames()
 	defer restore()
@@ -98,18 +99,30 @@ func TestAChangeRedrawsEveryWindowThatShowsTheTextSize(t *testing.T) {
 	s := textsize.New(main)
 	remove := s.AddWindow(settings)
 
+	kept := filepath.Join(t.TempDir(), "textsize.json")
+	if err := os.WriteFile(kept, []byte(`{"textSize": -2}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.KeepIn(kept)
+	if got := s.TextSize(); got != -2 {
+		t.Fatalf("KeepIn gives the text size %d, want the kept -2", got)
+	}
+	if frames[main] != 0 || frames[settings] != 0 {
+		t.Fatalf("KeepIn gave frames: main %d, Settings %d, want none", frames[main], frames[settings])
+	}
+
 	choose(s, s.MenuItems()[textsize.MakeTextBigger])
-	s.Set(tokens.TextSizeLargest)
+	s.Update(textsize.SetMessage(tokens.TextSizeLargest))
 	w := &window{s: s, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
 	w.press("-", key.ModShortcut)
 	if frames[main] != 3 || frames[settings] != 3 {
-		t.Fatalf("after a menu item, Set and a key: main got %d frames and Settings %d, want 3 each", frames[main], frames[settings])
+		t.Fatalf("after a menu item, the slider's Message and a key: main got %d frames and Settings %d, want 3 each", frames[main], frames[settings])
 	}
 
-	s.Set(s.TextSize())
+	s.Update(textsize.SetMessage(s.TextSize()))
 	if frames[main] != 3 || frames[settings] != 3 {
-		t.Errorf("a Set that changes nothing gave frames: main %d, Settings %d, want 3 each", frames[main], frames[settings])
+		t.Errorf("a slider's Message that changes nothing gave frames: main %d, Settings %d, want 3 each", frames[main], frames[settings])
 	}
 
 	remove()

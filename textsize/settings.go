@@ -80,9 +80,12 @@ var renderSettings = func(w *mvu.Window, layer rx.Observable[layout.Widget]) err
 // View menu's items change the one text size, and [State.Keep] keeps it.
 // The item posts a [Message], and [State.Update] opens the window. The
 // application adds the item to its menu bar, gives the Message to Update
-// with the one case of [Message], and writes no other code for the window:
+// with the one case of [Message], and merges [State.Messages] into its
+// loop. The slider's Messages reach the update through that stream. The
+// application writes no other code for the window:
 //
 //	menu := desktop.NewMenuBar(w, append(append(own, size.MenuItems()...), size.SettingsItem())...)
+//	models, runner := mvu.Loop(rx.Merge(w.Messages(), menu.Messages(), size.Messages()), init, update)
 //
 // The window is a window of its own, never a sheet on the main window. Its
 // title is [SettingsTitle] and its content is [SettingsSize]: the user
@@ -90,7 +93,7 @@ var renderSettings = func(w *mvu.Window, layer rx.Observable[layout.Widget]) err
 // launches: the window opens where the platform puts a new window. Two
 // calls return items that open the same window.
 func (s *State) SettingsItem() desktop.MenuItem {
-	return desktop.SettingsItem(Message{openSettings})
+	return desktop.SettingsItem(Message{action: openSettings})
 }
 
 // settingsWindow returns the State's one Settings window, and makes it on
@@ -102,6 +105,17 @@ func (s *State) settingsWindow() *settingsWindow {
 		sw.one = mvu.NewOneWindow(func(win *mvu.Window) error {
 			remove := s.AddWindow(win)
 			defer remove()
+			// The window's frame loop waits when its one-Message channel
+			// is full. This subscription reads the channel always, and
+			// post never waits for the application's loop. The window
+			// holds only the slider, so each Message names a whole text
+			// size, and post may drop an older one.
+			sub := win.Messages().Subscribe(rx.GoroutineContext(), func(m mvu.Message, _ error, done bool) {
+				if !done {
+					s.post(m)
+				}
+			})
+			defer sub.Unsubscribe()
 			return renderSettings(win, sw.layer())
 		}, app.Title(SettingsTitle), app.Size(w, h), app.MinSize(w, h), app.MaxSize(w, h))
 		s.settings = sw

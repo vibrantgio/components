@@ -49,6 +49,47 @@ func FakeSettings() (opened chan *mvu.Window, closeWindow func(*mvu.Window), res
 	return opened, closeWindow, func() { renderSettings = old }
 }
 
+// SetMessage returns the Message that the slider adds for the text size
+// size.
+func SetMessage(size tokens.TextSize) Message { return Message{action: setTextSize, size: size} }
+
+// CollectSliderMessages makes each slider append its Messages to msgs, in
+// place of the frame, until the returned func is called. A test's own
+// op.Ops has no mvu collector, so the test reads the Messages here and
+// gives them to Update, as the application's update does.
+func CollectSliderMessages() (msgs *[]Message, restore func()) {
+	msgs = new([]Message)
+	old := addMessage
+	addMessage = func(_ layout.Context, msg Message) { *msgs = append(*msgs, msg) }
+	return msgs, func() { addMessage = old }
+}
+
+// Post gives msg to the stream of Messages, as the Settings window gives
+// each Message of its frames.
+func (s *State) Post(msg Message) { s.post(msg) }
+
+// Pending returns the Message that the stream of Messages holds, if any,
+// and takes it out.
+func (s *State) Pending() (mvu.Message, bool) {
+	select {
+	case m := <-s.messages:
+		return m, true
+	default:
+		return nil, false
+	}
+}
+
+// RenderSettingsThrough makes each Settings window draw wrap(layer) in
+// place of its own layer, in its real window, until the returned func is
+// called. The window, its frames and its Messages stay the platform's.
+func RenderSettingsThrough(wrap func(layer rx.Observable[layout.Widget]) rx.Observable[layout.Widget]) (restore func()) {
+	old := renderSettings
+	renderSettings = func(w *mvu.Window, layer rx.Observable[layout.Widget]) error {
+		return old(w, wrap(layer))
+	}
+	return func() { renderSettings = old }
+}
+
 // KeyMessages reads the frame's presses of the three keys and returns the
 // Message of each, as Frame adds them to the frame.
 func KeyMessages(gtx layout.Context) []Message { return keyMessages(gtx) }

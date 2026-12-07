@@ -2,6 +2,7 @@ package textsize_test
 
 import (
 	"testing"
+	"time"
 
 	"gioui.org/app"
 	gioinput "gioui.org/io/input"
@@ -121,22 +122,51 @@ func TestTheZeroMessageDoesNothing(t *testing.T) {
 	}
 }
 
-// Set moves the text size from outside the menu, as a slider does, and the
+// The slider's Message moves the text size from outside the menu, and the
 // items follow it. A value outside the range gives the nearest end.
-func TestSetMovesTheItemsWithTheTextSize(t *testing.T) {
+func TestTheSlidersMessageMovesTheItemsWithTheTextSize(t *testing.T) {
 	s, bar := bound(t)
-	s.Set(tokens.TextSizeLargest + 4)
+	s.Update(textsize.SetMessage(tokens.TextSizeLargest + 4))
 	if got := s.TextSize(); got != tokens.TextSizeLargest {
-		t.Fatalf("Set beyond the largest gives %d, want %d", got, tokens.TextSizeLargest)
+		t.Fatalf("the slider's Message beyond the largest gives %d, want %d", got, tokens.TextSizeLargest)
 	}
 	if got, want := states(bar), [3]bool{false, true, false}; got != want {
-		t.Errorf("after Set to the largest the items' disabled states are %v, want %v", got, want)
+		t.Errorf("after the slider's Message for the largest the items' disabled states are %v, want %v", got, want)
 	}
 	if got := textsize.New(nil).MenuItems(); got[0].Disabled != true {
 		t.Error("a new State's Actual Size is enabled, want it disabled at the platform's text size")
 	}
 	if got := s.MenuItems(); !got[1].Disabled || got[0].Disabled {
 		t.Errorf("MenuItems at the largest text size: Make Text Bigger disabled=%v, Actual Size disabled=%v; want true, false", got[1].Disabled, got[0].Disabled)
+	}
+}
+
+// The stream of the Settings window's Messages never waits: with no reader
+// it holds the latest Message and drops the older ones.
+func TestTheSettingsStreamHoldsTheLatestMessage(t *testing.T) {
+	s := textsize.New(nil)
+	if _, ok := s.Pending(); ok {
+		t.Fatal("a new State's stream holds a Message")
+	}
+	done := make(chan struct{})
+	go func() {
+		for i := range 100 {
+			s.Post(textsize.SetMessage(tokens.TextSizeAt(i % tokens.TextSizeSteps)))
+		}
+		s.Post(textsize.SetMessage(tokens.TextSizeLargest))
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("101 Messages with no reader did not return within five seconds")
+	}
+	m, ok := s.Pending()
+	if !ok || m != textsize.SetMessage(tokens.TextSizeLargest) {
+		t.Errorf("the stream holds %v (%v), want the last Message, %v", m, ok, textsize.SetMessage(tokens.TextSizeLargest))
+	}
+	if m, ok := s.Pending(); ok {
+		t.Errorf("the stream holds a second Message %v, want one only", m)
 	}
 }
 

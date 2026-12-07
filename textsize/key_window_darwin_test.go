@@ -51,14 +51,18 @@ const (
 	keyChildAction     = 5 * time.Second
 )
 
-// TestMain routes the key scenario. In the child, the main goroutine goes
-// to app.Main and the scenario runs as a plain goroutine. Without the
-// variable set, this is the ordinary test run.
+// TestMain routes the key scenario and the slider scenarios. In the child,
+// the main goroutine goes to app.Main and the scenario runs as a plain
+// goroutine. Without a variable set, this is the ordinary test run.
 func TestMain(m *testing.M) {
-	if os.Getenv(keyChildEnv) == "" {
+	switch {
+	case os.Getenv(keyChildEnv) != "":
+		go keyChild()
+	case os.Getenv(sliderChildEnv) != "":
+		go sliderChild(os.Getenv(sliderChildEnv) == sliderChildMerged)
+	default:
 		os.Exit(m.Run())
 	}
-	go keyChild()
 	app.Main()
 }
 
