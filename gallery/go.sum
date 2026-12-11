@@ -25,6 +25,8 @@ github.com/reactivego/scheduler v0.2.0 h1:XCg1M2L/ejSOI8v5Q0K5xJt+W204+F0AJsjpTP
 github.com/reactivego/scheduler v0.2.0/go.mod h1:Kw99rMXR1WJr/FgeqQfGAWClsWWlVKXZCUwJ+iCXUtQ=
 github.com/vibrantgio/components v1.7.3-0.20261211220811-782e4e477330 h1:/lcoj0yEjKFp5aEub+cbnNGQ2z0IC7hQDxv0KsYk2gg=
 github.com/vibrantgio/components v1.7.3-0.20261211220811-782e4e477330/go.mod h1:1pev+iVZpvd6tVjwjXUuzyx2DiM42Ja14QVXEX5NaOY=
+github.com/vibrantgio/components v1.7.3-0.20261211222803-55d5845fd306 h1:SD75Ba5cVqb/69/6Cr0w2/HQKOiTPTHN0JBsUIPoOCY=
+github.com/vibrantgio/components v1.7.3-0.20261211222803-55d5845fd306/go.mod h1:1pev+iVZpvd6tVjwjXUuzyx2DiM42Ja14QVXEX5NaOY=
 github.com/vibrantgio/effects v0.5.2 h1:jra3os7huNe2uQVny/RwHKkg9Qd4GR3uj6cMwO8G1ig=
 github.com/vibrantgio/effects v0.5.2/go.mod h1:WNIU9Ug15UB2lp+YTSCeMFE/Fq0Ua1a1+keX4RU6YYg=
 github.com/vibrantgio/font v0.4.6 h1:x/xHEEXTGVIC4NQrkqLVeg+mTIgEpw20J7DPkc5dwgg=
