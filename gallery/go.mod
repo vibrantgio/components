@@ -22,8 +22,8 @@ require (
 	github.com/vibrantgio/effects v0.5.2
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
 	github.com/vibrantgio/markdown v0.9.2
-	github.com/vibrantgio/mvu v1.1.8-0.20261207120804-574b08254860
-	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207120804-574b08254860
+	github.com/vibrantgio/mvu v1.1.8-0.20261207151518-82b7db4c9fbd
+	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207151518-82b7db4c9fbd
 	github.com/vibrantgio/patterns v1.5.2
 	github.com/vibrantgio/textdraw v0.1.0
 	github.com/vibrantgio/theme v1.6.2

@@ -7,8 +7,8 @@ require (
 	github.com/reactivego/rx v0.3.0
 	github.com/vibrantgio/font v0.4.6
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
-	github.com/vibrantgio/mvu v1.1.8-0.20261207120804-574b08254860
-	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207120804-574b08254860
+	github.com/vibrantgio/mvu v1.1.8-0.20261207151518-82b7db4c9fbd
+	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207151518-82b7db4c9fbd
 	github.com/vibrantgio/svg v0.1.3
 	github.com/vibrantgio/svg/driver/gio v0.1.3
 	github.com/vibrantgio/theme v1.6.2
