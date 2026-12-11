@@ -56,7 +56,7 @@ var (
 // size row.
 type sliderDemo struct {
 	knobs [sliderRowTextSize][sliderCols]slider.State
-	sizes [sliderCols]*textsize.State
+	sizes [sliderCols]textsize.Value
 	text  [sliderCols]*textsize.Slider
 }
 
@@ -71,16 +71,14 @@ func newSliderDemo() *sliderDemo {
 	for col := range sliderCols {
 		d.knobs[sliderRowFree][col].Value = 0.5
 		d.knobs[sliderRowStepped][col].Value = 3
-		d.sizes[col] = textsize.New(nil)
 		if sliderAtEnd(col) {
 			d.knobs[sliderRowFree][col].Value = 1
 			d.knobs[sliderRowStepped][col].Value = 6
-			// The page sets the text size at construction, before any
-			// frame, with the Message that sets a text size. The page has
-			// no update, so a move of the knob changes no text size.
-			d.sizes[col].Update(textsize.SetTo(tokens.TextSizeLargest))
+			// The page has no update and no State, so a move of the knob
+			// changes no text size.
+			d.sizes[col] = textsize.ValueOf(tokens.TextSizeLargest)
 		}
-		d.text[col] = textsize.NewSlider(d.sizes[col])
+		d.text[col] = textsize.NewSlider()
 	}
 	return d
 }
@@ -156,7 +154,7 @@ func (g *gallery) slider(gtx layout.Context, c tokens.PlatformColors, r, col int
 			Disabled: disabled,
 			Shaper:   g.shaper,
 			Body:     roles.Body,
-		})
+		}, g.sliders.sizes[col])
 	case sliderRowStepped:
 		return slider.Style{Min: 0, Max: 6, Steps: 7, Disabled: disabled, Platform: c}.Layout(gtx, &g.sliders.knobs[r][col])
 	}

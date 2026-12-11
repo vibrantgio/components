@@ -9,7 +9,6 @@ import (
 	"gioui.org/layout"
 
 	"github.com/vibrantgio/components/golden"
-	"github.com/vibrantgio/theme/tokens"
 )
 
 // sliderGridSize holds the slider page's grid with its margin.
@@ -35,15 +34,6 @@ func TestSliderGoldens(t *testing.T) {
 			}))
 			if dims.Size.X > sliderGridSize.X || dims.Size.Y > sliderGridSize.Y {
 				t.Errorf("the grid is %v, larger than the golden's %v", dims.Size, sliderGridSize)
-			}
-			for col := range sliderCols {
-				want := tokens.TextSize(0)
-				if sliderAtEnd(col) {
-					want = tokens.TextSizeLargest
-				}
-				if got := g.sliders.sizes[col].TextSize(); got != want {
-					t.Errorf("column %d: after the slider drew, the text size is %d, want %d", col, got, want)
-				}
 			}
 			golden.Compare(t, name, img)
 		})
