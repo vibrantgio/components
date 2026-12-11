@@ -70,16 +70,17 @@ func clickAt(x int32) []sliderInput {
 }
 
 // sliderFrame is what one frame of the Settings window saw: the text size
-// that the State held after the frame's layout, and the knob's place.
+// of the Value that the frame drew, and the knob's place.
 type sliderFrame struct {
 	ts   tokens.TextSize
 	knob float32
 }
 
 // sliderChild opens a real main window and, through the application's
-// update, the real Settings window. The main window's content calls
-// State.Frame once each frame. Neither window's layer follows the model, so
-// only State.Update asks a window to draw again.
+// update, the real Settings window. The main window's layer combines the
+// State's stream of Values, and its content calls Frame once each frame.
+// Neither window's layer follows the model, so only a new Value from
+// State.Update gives a window a new frame.
 //
 // The child queues Gio pointer and key events on the Settings window's
 // slider, in a frame of the real Settings window, through an input.Router
@@ -106,7 +107,16 @@ type sliderFrame struct {
 // or after the update lets go, and the text size ends at the knob's place.
 func sliderChild(scenario string) {
 	main := mvu.NewWindow(app.Title("text size slider test"), app.Size(unit.Dp(360), unit.Dp(200)))
-	size := textsize.New(main)
+	size := textsize.New()
+	// held follows the State's stream on a goroutine of its own, for the
+	// checks and the failure reports that do not run in a frame.
+	var held atomic.Int32
+	heldSub := size.Values().Subscribe(rx.GoroutineContext(), func(v textsize.Value, _ error, done bool) {
+		if !done {
+			held.Store(int32(v.TextSize()))
+		}
+	})
+	defer heldSub.Unsubscribe()
 
 	var openings, moves atomic.Int32
 	var hold atomic.Bool
@@ -143,11 +153,14 @@ func sliderChild(scenario string) {
 	var moved atomic.Bool
 	mainDrewNew := make(chan struct{})
 	var mainOnce sync.Once
-	mainLayer := rx.Of[layout.Widget](func(gtx layout.Context) layout.Dimensions {
-		if ts := size.Frame(gtx); moved.Load() && ts == tokens.TextSizeLargest {
-			mainOnce.Do(func() { close(mainDrewNew) })
+	mainLayer := rx.Map(size.Values(), func(v textsize.Value) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			textsize.Frame(gtx)
+			if moved.Load() && v.TextSize() == tokens.TextSizeLargest {
+				mainOnce.Do(func() { close(mainDrewNew) })
+			}
+			return layout.Dimensions{Size: gtx.Constraints.Max}
 		}
-		return layout.Dimensions{Size: gtx.Constraints.Max}
 	})
 
 	// The router is used only on the Settings window's goroutine. inputs
@@ -186,7 +199,7 @@ func sliderChild(scenario string) {
 				sgtx.Source = router.Source()
 				d := inner(sgtx)
 				router.Frame(gtx.Ops)
-				f := sliderFrame{ts: size.TextSize(), knob: size.SettingsKnob()}
+				f := sliderFrame{ts: size.SettingsTextSize(), knob: size.SettingsKnob()}
 				if in != nil {
 					moved.Store(true)
 					inputFrames <- f
@@ -270,7 +283,7 @@ func sliderChild(scenario string) {
 	switch scenario {
 	case sliderChildMerged:
 		if f := act(clickAt(sliderHighX)...); f.ts != 0 {
-			fmt.Printf("the frame that moved the knob returned text size %d, want the platform's, 0\n", f.ts)
+			fmt.Printf("the frame that moved the knob drew text size %d, want the platform's, 0\n", f.ts)
 			os.Exit(sliderChildChanged)
 		}
 		for _, c := range []struct {
@@ -281,7 +294,7 @@ func sliderChild(scenario string) {
 			case <-c.drew:
 			case <-time.After(keyChildAction):
 				fmt.Printf("%s did not draw the largest text size: the update took %d moves, the text size is %d\n",
-					c.name, moves.Load(), size.TextSize())
+					c.name, moves.Load(), held.Load())
 				os.Exit(sliderChildStuck)
 			}
 		}
@@ -296,14 +309,14 @@ func sliderChild(scenario string) {
 		for i, x := range []int32{sliderLowX, sliderMidX, sliderLowX, sliderMidX, sliderHighX} {
 			f := act(clickAt(x)...)
 			if f.ts != 0 {
-				fmt.Printf("the frame of click %d returned text size %d, want the platform's, 0\n", i+1, f.ts)
+				fmt.Printf("the frame of click %d drew text size %d, want the platform's, 0\n", i+1, f.ts)
 				os.Exit(sliderChildChanged)
 			}
 		}
 		// A frame after the five clicks shows that the Settings window still
 		// draws.
 		another("after the five clicks")
-		if got := size.TextSize(); got != 0 {
+		if got := held.Load(); got != 0 {
 			fmt.Printf("with the stream not merged the text size is %d, want the platform's, 0\n", got)
 			os.Exit(sliderChildStuck)
 		}
@@ -385,7 +398,7 @@ func sliderChild(scenario string) {
 				}
 			case <-deadline:
 				fmt.Printf("the windows did not both draw the largest text size: the update took %d moves, the text size is %d\n",
-					moves.Load(), size.TextSize())
+					moves.Load(), held.Load())
 				os.Exit(sliderChildStuck)
 			}
 		}
@@ -414,9 +427,9 @@ func sliderChild(scenario string) {
 		hold.Store(false)
 		target := tokens.TextSizeAt(int(last) - 2)
 		until := time.Now().Add(keyChildAction)
-		for size.TextSize() != target {
+		for tokens.TextSize(held.Load()) != target {
 			if time.Now().After(until) {
-				fmt.Printf("after two left arrows the text size is %d, want %d\n", size.TextSize(), target)
+				fmt.Printf("after two left arrows the text size is %d, want %d\n", held.Load(), target)
 				os.Exit(sliderChildStuck)
 			}
 			time.Sleep(10 * time.Millisecond)
@@ -427,9 +440,22 @@ func sliderChild(scenario string) {
 				os.Exit(sliderChildBack)
 			}
 		}
-		if f := another("after the arrows"); f.knob != last-2 || f.ts != target {
-			fmt.Printf("a frame after the arrows drew the knob at %v with text size %d, want %v with %d\n", f.knob, f.ts, last-2, target)
-			os.Exit(sliderChildBack)
+		// The Settings window's layer gets the last Value on a goroutine of
+		// its own, so a frame can draw the Value before it after held has
+		// changed. The check waits for a frame that draws the target.
+		for {
+			f := another("after the arrows")
+			if f.knob != last-2 {
+				fmt.Printf("a frame after the arrows drew the knob at %v with text size %d, want %v\n", f.knob, f.ts, last-2)
+				os.Exit(sliderChildBack)
+			}
+			if f.ts == target {
+				break
+			}
+			if time.Now().After(until) {
+				fmt.Printf("by the deadline no frame after the arrows drew text size %d, the last drew %d\n", target, f.ts)
+				os.Exit(sliderChildStuck)
+			}
 		}
 		fmt.Println("the knob stayed where the drag and the arrows put it while the update held, and the text size followed it")
 		os.Exit(sliderChildRan)
@@ -468,8 +494,9 @@ func runSliderChild(t *testing.T, scenario string) {
 // slider adds its Message to the Settings window's frame. Render gives it
 // to the window's Messages, the State gives it to its own stream, and the
 // application's merge gives it to the update. The update gives it to
-// State.Update, which asks both windows to draw again. Nothing replaces
-// the redraw.
+// State.Update, which gives a new Value to the stream. Each window's layer
+// gets the Value, and Render gives each window a new frame. Nothing
+// replaces the redraw.
 //
 // The test does not cover AppKit's delivery of a native pointer event to
 // Gio's router: it queues the Gio pointer events on a router of its own,

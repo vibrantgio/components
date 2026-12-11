@@ -100,11 +100,9 @@ func (s *State) SettingsItem() desktop.MenuItem {
 // the first call.
 func (s *State) settingsWindow() *settingsWindow {
 	s.settingsOnce.Do(func() {
-		sw := &settingsWindow{slider: NewSlider(s)}
+		sw := &settingsWindow{slider: NewSlider()}
 		w, h := unit.Dp(SettingsSize.X), unit.Dp(SettingsSize.Y)
 		sw.one = mvu.NewOneWindow(func(win *mvu.Window) error {
-			remove := s.AddWindow(win)
-			defer remove()
 			// The window's frame loop waits when its one-Message channel
 			// is full. This subscription reads the channel always, and
 			// post never waits for the application's loop. post drops
@@ -116,7 +114,7 @@ func (s *State) settingsWindow() *settingsWindow {
 				}
 			})
 			defer sub.Unsubscribe()
-			return renderSettings(win, sw.layer())
+			return renderSettings(win, sw.layer(s.values))
 		}, app.Title(SettingsTitle), app.Size(w, h), app.MinSize(w, h), app.MaxSize(w, h))
 		s.settings = sw
 	})
@@ -124,14 +122,15 @@ func (s *State) settingsWindow() *settingsWindow {
 }
 
 // layer is the window's one layer: the window's content in the platform's
-// colours, again each time the appearance changes.
-func (sw *settingsWindow) layer() rx.Observable[layout.Widget] {
+// colours at the latest Value of values. The window draws again each time
+// the appearance or the text size changes.
+func (sw *settingsWindow) layer(values rx.Observable[Value]) rx.Observable[layout.Widget] {
 	colors := rx.SwitchMap(settingsTheme(), func(t theme.Theme) rx.Observable[tokens.PlatformColors] {
 		return t.Platform
 	})
-	return rx.Map(colors, func(p tokens.PlatformColors) layout.Widget {
+	return rx.Map(rx.CombineLatest2(colors, values), func(c rx.Tuple2[tokens.PlatformColors, Value]) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
-			return layoutSettings(gtx, tokens.DefaultTypography.Shaper(), sw.slider, p)
+			return layoutSettings(gtx, tokens.DefaultTypography.Shaper(), sw.slider, c.First, c.Second)
 		}
 	})
 }
@@ -139,9 +138,9 @@ func (sw *settingsWindow) layer() rx.Observable[layout.Widget] {
 // layoutSettings draws the Settings window's content in the colour set p,
 // its text with sh: the window's fill, one group's box, and in the box
 // the label beside the slider at the start and the slider at the end. Nothing in
-// it follows the text size: the knob's place shows the text size, or the
+// it follows the text size: the knob's place shows the text size of v, or the
 // text size of the slider's Message that the update has not taken.
-func layoutSettings(gtx layout.Context, sh *text.Shaper, sl *Slider, p tokens.PlatformColors) layout.Dimensions {
+func layoutSettings(gtx layout.Context, sh *text.Shaper, sl *Slider, p tokens.PlatformColors, v Value) layout.Dimensions {
 	size := gtx.Constraints.Max
 	paint.FillShape(gtx.Ops, p.WindowBackground, clip.Rect{Max: size}.Op())
 
@@ -165,7 +164,7 @@ func layoutSettings(gtx layout.Context, sh *text.Shaper, sl *Slider, p tokens.Pl
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsSliderWidth), gtx.Dp(sliderHeight)))
-				return sl.Layout(gtx, SliderStyle{Platform: p, Surface: p.CardFill, Shaper: sh})
+				return sl.Layout(gtx, SliderStyle{Platform: p, Surface: p.CardFill, Shaper: sh}, v)
 			}),
 		)
 	})

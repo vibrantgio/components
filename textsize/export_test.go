@@ -9,17 +9,17 @@ import (
 	"github.com/reactivego/rx"
 
 	"github.com/vibrantgio/mvu"
+	"github.com/vibrantgio/theme/theme"
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// CountFrames replaces the new frame of a window with a count, until the
-// returned func is called.
-func CountFrames() (frames map[*mvu.Window]int, restore func()) {
-	frames = make(map[*mvu.Window]int)
-	old := invalidate
-	invalidate = func(w *mvu.Window) { frames[w]++ }
-	return frames, func() { invalidate = old }
-}
+// Current returns the Value that s holds, as the stream gave it last. Only
+// the goroutine that calls Update calls it.
+func (s *State) Current() Value { return s.value }
+
+// Held returns the text size that s holds. Only the goroutine that calls
+// Update calls it.
+func (s *State) Held() tokens.TextSize { return s.value.size }
 
 // FakeSettings replaces the Settings window's drawing with a run that
 // draws nothing and waits until closeWindow is called for its window. opened
@@ -114,6 +114,24 @@ func KeyMessages(gtx layout.Context) []Message { return keyMessages(gtx) }
 // goroutine that lays sl out calls it.
 func (sl *Slider) Knob() float32 { return sl.knob.Value }
 
+// StaticSettingsTheme draws the Settings window from the default theme in
+// place of the platform's live theme, until the returned func is called.
+func StaticSettingsTheme() (restore func()) {
+	old := settingsTheme
+	settingsTheme = func() rx.Observable[theme.Theme] { return rx.Of(theme.Default()) }
+	return func() { settingsTheme = old }
+}
+
+// SettingsLayer returns the Settings window's layer, which the window
+// renders.
+func (s *State) SettingsLayer() rx.Observable[layout.Widget] {
+	return s.settingsWindow().layer(s.values)
+}
+
+// SettingsTextSize returns the text size of the Value that the Settings
+// window's last frame drew. Only the Settings window's goroutine calls it.
+func (s *State) SettingsTextSize() tokens.TextSize { return s.settingsWindow().slider.last.size }
+
 // SettingsKnob returns the place of the Settings window's knob, in steps
 // from the low end. Only the Settings window's goroutine calls it.
 func (s *State) SettingsKnob() float32 { return s.settingsWindow().slider.knob.Value }
@@ -122,7 +140,8 @@ func (s *State) SettingsKnob() float32 { return s.settingsWindow().slider.knob.V
 func (s *State) SettingsWindow() *mvu.Window { return s.settingsWindow().one.Window() }
 
 // LayoutSettings draws the Settings window's content with sh in the colour
-// set p.
+// set p, at the text size that s holds. Only the goroutine that calls
+// Update calls it.
 func (s *State) LayoutSettings(gtx layout.Context, sh *text.Shaper, p tokens.PlatformColors) layout.Dimensions {
-	return layoutSettings(gtx, sh, s.settingsWindow().slider, p)
+	return layoutSettings(gtx, sh, s.settingsWindow().slider, p, s.value)
 }

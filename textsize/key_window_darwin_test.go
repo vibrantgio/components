@@ -66,10 +66,11 @@ func TestMain(m *testing.M) {
 	app.Main()
 }
 
-// keyChild opens a real window whose content calls State.Frame once each
-// frame, as an application's content does. The application's update gives
-// each textsize.Message to State.Update. The window's one layer does not
-// follow the model, so only State.Update asks the window to draw again.
+// keyChild opens a real window whose layer combines the State's stream of
+// Values, and whose content calls Frame once each frame, as an
+// application's does. The application's update gives each textsize.Message
+// to State.Update. The window's one layer does not follow the model, so
+// only a new Value from State.Update gives the window a new frame.
 //
 // The child delivers Cmd-= as a Gio key event in a frame of the real
 // window, through an input.Router of the test's own. A key that AppKit
@@ -77,7 +78,10 @@ func TestMain(m *testing.M) {
 // can reach.
 func keyChild() {
 	w := mvu.NewWindow(app.Title("text size key test"), app.Size(unit.Dp(360), unit.Dp(200)))
-	size := textsize.New(w)
+	size := textsize.New()
+	// drew is the text size of the window's last frame, for the failure's
+	// report.
+	var drew atomic.Int32
 
 	var updated atomic.Int32
 	update := func(n int, msg mvu.Message) (int, mvu.Command) {
@@ -100,26 +104,30 @@ func keyChild() {
 	keyOps := new(op.Ops)
 	var pressNext atomic.Bool
 	var pressed atomic.Bool
-	var readKey atomic.Int32 // the text size that the frame which read the key returned
+	var readKey atomic.Int32 // the text size that the frame which read the key drew
 	drewNew := make(chan struct{})
 	var drewOnce sync.Once
-	layer := rx.Of[layout.Widget](func(gtx layout.Context) layout.Dimensions {
-		press := pressNext.CompareAndSwap(true, false)
-		if press {
-			keys.Queue(key.Event{Name: "=", Modifiers: key.ModShortcut, State: key.Press})
+	layer := rx.Map(size.Values(), func(v textsize.Value) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			press := pressNext.CompareAndSwap(true, false)
+			if press {
+				keys.Queue(key.Event{Name: "=", Modifiers: key.ModShortcut, State: key.Press})
+			}
+			kgtx := gtx
+			kgtx.Source = keys.Source()
+			textsize.Frame(kgtx)
+			ts := v.TextSize()
+			drew.Store(int32(ts))
+			keyOps.Reset()
+			keys.Frame(keyOps)
+			if press {
+				readKey.Store(int32(ts))
+				pressed.Store(true)
+			} else if pressed.Load() && ts == 1 {
+				drewOnce.Do(func() { close(drewNew) })
+			}
+			return layout.Dimensions{Size: gtx.Constraints.Max}
 		}
-		kgtx := gtx
-		kgtx.Source = keys.Source()
-		ts := size.Frame(kgtx)
-		keyOps.Reset()
-		keys.Frame(keyOps)
-		if press {
-			readKey.Store(int32(ts))
-			pressed.Store(true)
-		} else if pressed.Load() && ts == 1 {
-			drewOnce.Do(func() { close(drewNew) })
-		}
-		return layout.Dimensions{Size: gtx.Constraints.Max}
 	})
 
 	drawn := make(chan struct{})
@@ -148,12 +156,12 @@ func keyChild() {
 	select {
 	case <-drewNew:
 	case <-time.After(keyChildAction):
-		fmt.Printf("the window did not draw text size 1: the update took %d Messages, the text size is %d, pressed=%v\n",
-			updated.Load(), size.TextSize(), pressed.Load())
+		fmt.Printf("the window did not draw text size 1: the update took %d Messages, the last frame drew text size %d, pressed=%v\n",
+			updated.Load(), drew.Load(), pressed.Load())
 		os.Exit(keyChildStuck)
 	}
 	if got := tokens.TextSize(readKey.Load()); got != 0 {
-		fmt.Printf("the frame that read the key returned text size %d, want 0\n", got)
+		fmt.Printf("the frame that read the key drew text size %d, want 0\n", got)
 		os.Exit(keyChildChanged)
 	}
 	if got := updated.Load(); got != 1 {
@@ -167,8 +175,9 @@ func keyChild() {
 // A key that reaches a real window changes the text size through the
 // application's update, and the window draws the new text size. Frame adds
 // the key's Message to the window's frame. Render gives it to the loop, the
-// update gives it to State.Update, and State.Update asks the window to draw
-// again. Nothing replaces the redraw.
+// update gives it to State.Update, and State.Update gives a new Value to the
+// stream. The window's layer gets the Value, and Render gives the window a
+// new frame. Nothing replaces the redraw.
 //
 // The test does not cover AppKit's delivery of a native key to Gio's router:
 // it queues the Gio key event on a router of its own, in a frame of the real

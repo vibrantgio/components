@@ -22,7 +22,7 @@ import (
 func bound(t *testing.T) (*textsize.State, *desktop.MenuBar) {
 	t.Helper()
 	w := mvu.NewWindow(app.Title("text size test"))
-	s := textsize.New(w)
+	s := textsize.New()
 	own := []desktop.MenuItem{{Menu: "File", Title: "New Note", Key: "n", Msg: struct{}{}}}
 	bar := desktop.NewMenuBar(w, append(own, s.MenuItems()...)...)
 	s.Bind(bar, len(own))
@@ -47,7 +47,7 @@ func states(bar *desktop.MenuBar) [3]bool {
 // The items have the titles, keys and order of Safari's View menu file,
 // and at the platform's text size only "Actual Size" is disabled.
 func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
-	items := textsize.New(nil).MenuItems()
+	items := textsize.New().MenuItems()
 	want := []desktop.MenuItem{
 		{Menu: "View", Title: "Actual Size", Key: "0", Disabled: true},
 		{Menu: "View", Title: "Make Text Bigger", Key: "+"},
@@ -82,27 +82,27 @@ func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
 	for range 10 {
 		bigger()
 	}
-	if got := s.TextSize(); got != tokens.TextSizeLargest {
+	if got := s.Held(); got != tokens.TextSizeLargest {
 		t.Fatalf("after ten steps bigger the text size is %d, want the largest, %d", got, tokens.TextSizeLargest)
 	}
 	if got, want := states(bar), [3]bool{false, true, false}; got != want {
 		t.Errorf("at the largest text size the items' disabled states are %v, want %v", got, want)
 	}
 	actual()
-	if got := s.TextSize(); got != 0 {
+	if got := s.Held(); got != 0 {
 		t.Fatalf("after Actual Size the text size is %d, want the platform's, 0", got)
 	}
 	for range 10 {
 		smaller()
 	}
-	if got := s.TextSize(); got != tokens.TextSizeSmallest {
+	if got := s.Held(); got != tokens.TextSizeSmallest {
 		t.Fatalf("after ten steps smaller the text size is %d, want the smallest, %d", got, tokens.TextSizeSmallest)
 	}
 	if got, want := states(bar), [3]bool{false, false, true}; got != want {
 		t.Errorf("at the smallest text size the items' disabled states are %v, want %v", got, want)
 	}
 	bigger()
-	if got, want := s.TextSize(), tokens.TextSizeSmallest+1; got != want {
+	if got, want := s.Held(), tokens.TextSizeSmallest+1; got != want {
 		t.Errorf("one step bigger from the smallest gives %d, want %d", got, want)
 	}
 	if got, want := states(bar), [3]bool{false, false, false}; got != want {
@@ -115,7 +115,7 @@ func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
 func TestTheZeroMessageDoesNothing(t *testing.T) {
 	s, bar := bound(t)
 	s.Update(textsize.Message{})
-	if got := s.TextSize(); got != 0 {
+	if got := s.Held(); got != 0 {
 		t.Errorf("the zero Message gives text size %d, want the platform's, 0", got)
 	}
 	if got, want := states(bar), [3]bool{true, false, false}; got != want {
@@ -128,13 +128,13 @@ func TestTheZeroMessageDoesNothing(t *testing.T) {
 func TestSetToMovesTheItemsWithTheTextSize(t *testing.T) {
 	s, bar := bound(t)
 	s.Update(textsize.SetTo(tokens.TextSizeLargest + 4))
-	if got := s.TextSize(); got != tokens.TextSizeLargest {
+	if got := s.Held(); got != tokens.TextSizeLargest {
 		t.Fatalf("SetTo beyond the largest gives %d, want %d", got, tokens.TextSizeLargest)
 	}
 	if got, want := states(bar), [3]bool{false, true, false}; got != want {
 		t.Errorf("after SetTo the largest the items' disabled states are %v, want %v", got, want)
 	}
-	if got := textsize.New(nil).MenuItems(); got[0].Disabled != true {
+	if got := textsize.New().MenuItems(); got[0].Disabled != true {
 		t.Error("a new State's Actual Size is enabled, want it disabled at the platform's text size")
 	}
 	if got := s.MenuItems(); !got[1].Disabled || got[0].Disabled {
@@ -145,7 +145,7 @@ func TestSetToMovesTheItemsWithTheTextSize(t *testing.T) {
 // The stream of the Settings window's Messages never waits: with no reader
 // it holds the latest Message and drops the older ones.
 func TestTheSettingsStreamHoldsTheLatestMessage(t *testing.T) {
-	s := textsize.New(nil)
+	s := textsize.New()
 	if _, ok := s.Pending(); ok {
 		t.Fatal("a new State's stream holds a Message")
 	}
@@ -174,7 +174,7 @@ func TestTheSettingsStreamHoldsTheLatestMessage(t *testing.T) {
 // The stream drops only an older Message that sets a whole text size. Every
 // other Message stays, in its order.
 func TestTheSettingsStreamKeepsEveryOtherMessage(t *testing.T) {
-	s := textsize.New(nil)
+	s := textsize.New()
 	other := s.SettingsItem().Msg
 	s.Post(other)
 	s.Post(textsize.SetTo(tokens.TextSizeSmallest))
@@ -196,7 +196,7 @@ func TestTheSettingsStreamKeepsEveryOtherMessage(t *testing.T) {
 // The application's loop reads the stream in the order of the posts, with
 // the older Message that sets a text size dropped.
 func TestTheSettingsStreamGivesItsMessagesToTheLoop(t *testing.T) {
-	s := textsize.New(nil)
+	s := textsize.New()
 	other := s.SettingsItem().Msg
 	s.Post(textsize.SetTo(tokens.TextSizeSmallest))
 	s.Post(other)
@@ -230,7 +230,7 @@ func TestTheSettingsStreamGivesItsMessagesToTheLoop(t *testing.T) {
 // queue, so a newer Message that sets a text size replaces an older one
 // there.
 func TestTheSettingsStreamDropsWhileTheUpdateRuns(t *testing.T) {
-	s := textsize.New(nil)
+	s := textsize.New()
 	got := make(chan any, 8)
 	busy := make(chan struct{})
 	first := true
@@ -288,7 +288,7 @@ func (w *window) frame() tokens.TextSize {
 		w.s.Update(msg)
 	}
 	w.r.Frame(w.ops)
-	return w.s.TextSize()
+	return w.s.Held()
 }
 
 func (w *window) press(name key.Name, mods key.Modifiers) tokens.TextSize {
@@ -303,7 +303,7 @@ func (w *window) press(name key.Name, mods key.Modifiers) tokens.TextSize {
 // end of the range a key changes nothing, as on macOS the disabled item's
 // key reaches the window and changes nothing there.
 func TestTheWindowReadsTheThreeKeys(t *testing.T) {
-	w := &window{s: textsize.New(nil), r: new(gioinput.Router), ops: new(op.Ops)}
+	w := &window{s: textsize.New(), r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
 	option := key.ModShortcut | key.ModAlt
 	cmd := key.ModShortcut
@@ -334,27 +334,5 @@ func TestTheWindowReadsTheThreeKeys(t *testing.T) {
 		if got := w.press(p.name, p.mods); got != p.want {
 			t.Errorf("%v-%s: the text size is %d, want %d", p.mods, p.name, got, p.want)
 		}
-	}
-}
-
-// Frame changes no text size: the frame that reads a key returns the text
-// size from before it. The key's Message changes the text size in the
-// application's update.
-func TestFrameChangesNoTextSize(t *testing.T) {
-	s := textsize.New(nil)
-	r, ops := new(gioinput.Router), new(op.Ops)
-	frame := func() tokens.TextSize {
-		ops.Reset()
-		size := s.Frame(layout.Context{Ops: ops, Source: r.Source()})
-		r.Frame(ops)
-		return size
-	}
-	frame()
-	r.Queue(key.Event{Name: "=", Modifiers: key.ModShortcut, State: key.Press})
-	if got := frame(); got != 0 {
-		t.Errorf("the frame that reads Cmd-= returns text size %d, want the platform's, 0", got)
-	}
-	if got := s.TextSize(); got != 0 {
-		t.Errorf("after the frame that reads Cmd-= the text size is %d, want the platform's, 0", got)
 	}
 }

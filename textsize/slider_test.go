@@ -48,7 +48,7 @@ func (g *sliderRig) frame() {
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Source:      g.r.Source(),
 	}
-	g.sl.Layout(gtx, g.style)
+	g.sl.Layout(gtx, g.style, g.s.Current())
 	g.r.Frame(&g.ops)
 }
 
@@ -115,12 +115,12 @@ func TestTheSliderHasOneStepForEachTextSize(t *testing.T) {
 func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 	s, bar := bound(t)
 	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
-	g := &sliderRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider(s), style: style}
+	g := &sliderRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider(), style: style}
 	g.frame()
 	cs := knobCentres(t, style)
 
 	g.click(cs[tokens.TextSizeSteps-1])
-	if got := s.TextSize(); got != tokens.TextSizeLargest {
+	if got := s.Held(); got != tokens.TextSizeLargest {
 		t.Fatalf("a click at the slider's high end gives text size %d, want %d", got, tokens.TextSizeLargest)
 	}
 	if got, want := states(bar), [3]bool{false, true, false}; got != want {
@@ -132,7 +132,7 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 	}
 	// Between two tick marks the knob stops at the nearer one.
 	g.click(cs[1]*0.3 + cs[2]*0.7)
-	if got := s.TextSize(); got != tokens.TextSizeAt(2) {
+	if got := s.Held(); got != tokens.TextSizeAt(2) {
 		t.Errorf("a click nearer the third tick mark gives text size %d, want %d", got, tokens.TextSizeAt(2))
 	}
 
@@ -149,7 +149,7 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 		choose(s, bar.Item(c.item))
 		g.frame()
 		img := golden.Capture(t, image.Pt(sliderWidth, 16), func(gtx layout.Context) layout.Dimensions {
-			return g.sl.Layout(gtx, style)
+			return g.sl.Layout(gtx, style, s.Current())
 		})
 		// The filled part reaches the knob's centre: the accent shows just
 		// before the knob and the track's rest just after it.
@@ -168,9 +168,9 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 // A move of the knob changes no text size by itself: the slider adds one
 // Message that names the new text size, and only the update changes it.
 func TestASliderMoveChangesNoTextSizeByItself(t *testing.T) {
-	s := textsize.New(nil)
+	s := textsize.New()
 	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
-	sl := textsize.NewSlider(s)
+	sl := textsize.NewSlider()
 	cs := knobCentres(t, style)
 	r := new(gioinput.Router)
 	var ops op.Ops
@@ -183,14 +183,14 @@ func TestASliderMoveChangesNoTextSizeByItself(t *testing.T) {
 			Constraints: layout.Exact(image.Pt(sliderWidth, 16)),
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 			Source:      r.Source(),
-		}, style)
+		}, style, s.Current())
 		r.Frame(&ops)
 	}
 	frame()
 	x := cs[tokens.TextSizeSteps-1]
 	r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, 8)})
 	frame()
-	if got := s.TextSize(); got != 0 {
+	if got := s.Held(); got != 0 {
 		t.Errorf("after a press at the high end the text size is %d, want the platform's, 0", got)
 	}
 	if len(*msgs) != 1 {
@@ -222,7 +222,7 @@ func (g *lagRig) frame() {
 		Constraints: layout.Exact(image.Pt(sliderWidth, 16)),
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Source:      g.r.Source(),
-	}, g.style)
+	}, g.style, g.s.Current())
 	g.r.Frame(&g.ops)
 	g.held = append(g.held, *msgs...)
 }
@@ -238,9 +238,9 @@ func (g *lagRig) take() {
 
 func newLagRig(t *testing.T) (*lagRig, [tokens.TextSizeSteps]float32) {
 	t.Helper()
-	s := textsize.New(nil)
+	s := textsize.New()
 	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
-	g := &lagRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider(s), style: style}
+	g := &lagRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider(), style: style}
 	g.frame()
 	return g, knobCentres(t, style)
 }
@@ -270,7 +270,7 @@ func TestTheKnobDoesNotGoBackWhileTheUpdateRuns(t *testing.T) {
 	if got := g.sl.Knob(); got != last {
 		t.Fatalf("the frame of the release draws the knob at %v, want %v", got, last)
 	}
-	if got := g.s.TextSize(); got != 0 {
+	if got := g.s.Held(); got != 0 {
 		t.Fatalf("before the update the text size is %d, want the platform's, 0", got)
 	}
 	// The update takes the first Message only. The knob stays at the place
@@ -286,7 +286,7 @@ func TestTheKnobDoesNotGoBackWhileTheUpdateRuns(t *testing.T) {
 	}
 	g.take()
 	g.frame()
-	if got := g.s.TextSize(); got != tokens.TextSizeLargest {
+	if got := g.s.Held(); got != tokens.TextSizeLargest {
 		t.Errorf("after the update the text size is %d, want %d", got, tokens.TextSizeLargest)
 	}
 	if got := g.sl.Knob(); got != last {
@@ -316,7 +316,7 @@ func TestTwoArrowKeysBeforeTheUpdateGiveTwoSteps(t *testing.T) {
 	}
 	g.take()
 	g.frame()
-	if got, want := g.s.TextSize(), tokens.TextSizeAt(plat+2); got != want {
+	if got, want := g.s.Held(), tokens.TextSizeAt(plat+2); got != want {
 		t.Errorf("after the update the text size is %d, want two steps up, %d", got, want)
 	}
 }
