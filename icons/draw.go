@@ -11,14 +11,12 @@ import (
 	svgdriver "github.com/vibrantgio/svg/driver"
 )
 
-// drawing returns the ops for one mark at one pixel size, building them on
-// first ask and replaying the recorded macro afterwards. The recorded ops
-// carry geometry and per-path opacity only; the painter supplies the colour
-// outside them, which is why the size and the widening are the whole key.
+// The recorded ops carry geometry and per-path opacity only. The painter
+// supplies the colour outside them, so the size and the widening are the
+// whole key.
 //
-// widen is how much wider than the grid's 1.4 units the band is drawn here,
-// in device pixels, keyed in thousandths so that two frames at one size build
-// one drawing.
+// widen is in thousandths of a device pixel, so that two frames at one size
+// build one drawing.
 func (s *Set) drawing(entry string, px, widen int) op.CallOp {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -28,16 +26,20 @@ func (s *Set) drawing(entry string, px, widen int) op.CallOp {
 		return call
 	}
 
-	// The parsed drawing is resized in place, so it is only ever touched
-	// under this lock and never handed out: one mark drawn at two sizes in
-	// the same frame would otherwise fight over the transform.
+	// A build resizes the parsed drawing in place, and the goroutines of
+	// several windows build from one set. So a build touches the drawing
+	// only under this lock, and the set never gives the drawing out.
 	parsed, _ := s.reg.Icon(entry)
 	mark := parsed.SVG()
 
-	macro := op.Record(s.ops)
+	// Each drawing records into ops of its own. Gio reads a replayed
+	// drawing's ops without this lock, so the set never writes to ops after
+	// it gives out a call into them.
+	ops := new(op.Ops)
+	macro := op.Record(ops)
 	mark.SetTarget(mark.ViewBox.AspectMeet(float64(px), float64(px), 0.5, 0.5))
 	rec := &recorder{
-		ops:   s.ops,
+		ops:   ops,
 		widen: float64(widen) / 1000,
 		band:  bandUnitsAt24 * float64(px) / gridUnits,
 		clear: clearancePx(px),
@@ -90,7 +92,6 @@ type held struct {
 	stroked bool
 }
 
-// assert interface conformance
 var _ svgdriver.DrawerNG = (*recorder)(nil)
 
 func (r *recorder) Clear() {
@@ -126,15 +127,13 @@ func (r *recorder) Stroke(col svg.Pattern, opacity float64) {
 	r.hold(held{stroke: r.stroke, alpha: coverage(col, opacity), stroked: true})
 }
 
-// hold keeps one path of the walk, copied because the buffer is reused.
+// The walk reuses its path buffer, so hold copies the path.
 func (r *recorder) hold(h held) {
 	h.path = append([]svg.Operation(nil), r.path...)
 	r.held = append(r.held, h)
 }
 
-// flush lays down every path the walk handed over, in the order it drew them.
-//
-// It is one step rather than a path at a time because the widening is spent
+// flush is one step rather than a path at a time because the widening is spent
 // against the WHOLE drawing: a path that takes the widening is held clear of
 // every path that takes none, and the one it is held clear of may not have
 // been walked yet when it is itself laid down.
@@ -166,8 +165,7 @@ func (r *recorder) flush() {
 	}
 }
 
-// cover paints the shape with whatever colour is selected at replay time,
-// under an opacity layer when the path asked to be fainter than the rest.
+// cover adds no colour: the painter selects it at replay time.
 func (r *recorder) cover(shape clip.Op, alpha float32) {
 	if alpha <= 0 {
 		return
@@ -210,9 +208,8 @@ func (r *recorder) spec(path []svg.Operation, cs, knockouts []contour, banded bo
 	return r.replay(path)
 }
 
-// replay builds a fresh clip.Path from the operations as the file draws them,
-// which is what the single-use clip.PathSpec forces: a path filled and
-// stroked is built twice.
+// A clip.PathSpec is single-use, so replay builds a fresh clip.Path each
+// time: a path filled and stroked is built twice.
 func (r *recorder) replay(path []svg.Operation) clip.PathSpec {
 	var p clip.Path
 	p.Begin(r.ops)
@@ -233,8 +230,8 @@ func (r *recorder) replay(path []svg.Operation) clip.PathSpec {
 	return p.End()
 }
 
-// flatSpec fills the flattened contours as one path, so the coverage a render
-// reads is that geometry's own and not two shapes composited over each other.
+// flatSpec fills the contours as one path, so the coverage a render reads is
+// that geometry's own and not two shapes composited over each other.
 func (r *recorder) flatSpec(cs []contour) clip.PathSpec {
 	var p clip.Path
 	p.Begin(r.ops)

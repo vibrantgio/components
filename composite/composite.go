@@ -31,10 +31,10 @@
 // over an interrupted page.
 //
 // Reading the pixels beneath an overlay needs to know where the overlay
-// stands in the frame, and a [layout.Context] does not carry that: Gio
-// offers no way to ask for the transform in force. So the frame's owner —
-// the application's event loop, or a test's renderer — declares its plane
-// with [Frame], and [Flatten] composites only for an overlay that covers
+// stands in the frame, and Gio offers no way to ask for the transform in
+// force. So the frame's owner — the window's root layout, or a test's
+// renderer — declares its plane on the context with [WithFrame], and
+// [Flatten] composites only for an overlay that covers
 // exactly that plane, which is what a full-window scrim is. Every other
 // overlay, and every frame that declared no plane, falls back to a coverage
 // fitted to Gio's blend ([github.com/vibrantgio/theme/color.LinearCoverage]),
@@ -44,6 +44,7 @@ package composite
 import (
 	"image"
 	"image/color"
+	"maps"
 	"sync"
 
 	"gioui.org/gpu/headless"
@@ -55,102 +56,120 @@ import (
 	vgcolor "github.com/vibrantgio/theme/color"
 )
 
-// Frame declares gtx's constraints as the plane this frame draws, so that an
-// overlay covering it can be composited against what is beneath. Whatever
-// lays out the root of a window calls it as its first act, where the
-// constraints are the window's own plane and nothing has been offset yet; so
-// does a renderer that drives Gio itself, such as a golden harness.
+// planeKey is the key the declared plane is set under in
+// layout.Context.Values. This file is the one place that names it.
+const planeKey = "github.com/vibrantgio/components/composite.Plane"
+
+// plane is the frame one window declared. ops identifies the frame: an
+// overlay laid out into other ops, such as an offscreen cache's, is not
+// in the plane even when its rectangle matches.
+type plane struct {
+	ops  *op.Ops
+	size image.Point
+}
+
+// WithFrame returns gtx with its constraints declared as the plane this
+// frame draws, so that an overlay laid out under the returned context that
+// covers the plane is composited against what is beneath. Whatever lays
+// out the root of a window calls it first, where the constraints are the
+// window's own plane and nothing is offset yet. A renderer that drives Gio
+// itself, such as a golden harness, calls it too.
 //
-// Declaring nothing is safe: every overlay then falls back to the fitted
-// coverage.
-func Frame(gtx layout.Context) {
-	plane.mu.Lock()
-	defer plane.mu.Unlock()
-	plane.ops, plane.size = gtx.Ops, gtx.Constraints.Max
+// The plane travels in the context because each window lays out on its
+// own goroutine. gtx.Values is cloned rather than written, so the caller's
+// context keeps what it had.
+//
+// A context with no declared plane is safe: every overlay then falls back
+// to the fitted coverage.
+func WithFrame(gtx layout.Context) layout.Context {
+	values := maps.Clone(gtx.Values)
+	if values == nil {
+		values = make(map[string]any, 1)
+	}
+	values[planeKey] = plane{ops: gtx.Ops, size: gtx.Constraints.Max}
+	gtx.Values = values
+	return gtx
 }
 
 // Flatten paints overlay over rect, in encoded sRGB.
 //
-// When rect is the plane [Frame] declared for gtx.Ops, it reads what the
-// frame has drawn there and lands the platform's byte on every pixel. When
-// it is not — a specimen tile holding a scrim of its own, a frame that
-// declared no plane, an offscreen renderer the platform cannot give — it
-// fills rect at the coverage fitted to Gio's blend instead. Either way the
-// rect is painted.
-//
-// One frame is composited at a time: the offscreen window and the plane it
-// was declared for are one per process, which is what a renderer is.
+// When rect is the plane [WithFrame] declared on gtx, for gtx.Ops, it reads
+// what the frame has drawn there and lands the platform's byte on every
+// pixel. Otherwise it fills rect at the coverage fitted to Gio's blend: a
+// specimen tile that holds a scrim of its own, a frame that declared no
+// plane, or a platform with no offscreen renderer. Either way the rect is
+// painted.
 func Flatten(gtx layout.Context, rect image.Rectangle, overlay color.NRGBA) {
 	if overlay.A == 0 || overlay.A == 0xff || rect.Empty() {
 		paint.FillShape(gtx.Ops, overlay, clip.Rect(rect).Op())
 		return
 	}
-	if flattened := flattenedFrame(gtx.Ops, rect, overlay); flattened != nil {
-		iop := paint.NewImageOp(flattened)
-		iop.Filter = paint.FilterNearest
-		iop.Add(gtx.Ops)
-		defer clip.Rect(rect).Push(gtx.Ops).Pop()
-		paint.PaintOp{}.Add(gtx.Ops)
-		return
+	if p, ok := gtx.Values[planeKey].(plane); ok && p.ops == gtx.Ops && rect == (image.Rectangle{Max: p.size}) {
+		if flattened := offscreen.flatten(gtx.Ops, p.size, overlay); flattened != nil {
+			iop := paint.NewImageOp(flattened)
+			iop.Filter = paint.FilterNearest
+			iop.Add(gtx.Ops)
+			defer clip.Rect(rect).Push(gtx.Ops).Pop()
+			paint.PaintOp{}.Add(gtx.Ops)
+			return
+		}
 	}
 	fitted := overlay
 	fitted.A = vgcolor.LinearCoverage(overlay.A)
 	paint.FillShape(gtx.Ops, fitted, clip.Rect(rect).Op())
 }
 
-// flattenedFrame renders ops into the offscreen window, lays overlay over
-// every pixel of what it drew, and returns the result — or nil when rect is
-// not the declared plane, or the platform has no offscreen renderer to give.
-func flattenedFrame(ops *op.Ops, rect image.Rectangle, overlay color.NRGBA) *image.RGBA {
-	plane.mu.Lock()
-	defer plane.mu.Unlock()
-	if plane.denied || ops == nil || ops != plane.ops || rect != (image.Rectangle{Max: plane.size}) {
+// offscreen is package state because its window is a GPU context, which
+// costs more to make than the composite. The goroutines of several windows
+// render through it, so its lock serialises them. Two windows of different
+// sizes rebuild it at each call. It holds no application state, and each
+// flatten returns a new image.
+var offscreen renderer
+
+type renderer struct {
+	mu     sync.Mutex
+	denied bool
+	window *headless.Window
+	size   image.Point
+	shot   *image.RGBA
+}
+
+// flatten returns nil when the platform has no offscreen renderer to give.
+func (r *renderer) flatten(ops *op.Ops, size image.Point, overlay color.NRGBA) *image.RGBA {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.denied {
 		return nil
 	}
-	if plane.offscreen == nil || plane.offscreenSize != plane.size {
-		plane.release()
-		w, err := headless.NewWindow(plane.size.X, plane.size.Y)
+	if r.window == nil || r.size != size {
+		r.release()
+		w, err := headless.NewWindow(size.X, size.Y)
 		if err != nil {
 			// No offscreen renderer here, and none next frame either.
-			plane.denied = true
+			r.denied = true
 			return nil
 		}
-		plane.offscreen, plane.offscreenSize = w, plane.size
-		plane.shot = image.NewRGBA(image.Rectangle{Max: plane.size})
+		r.window, r.size = w, size
+		r.shot = image.NewRGBA(image.Rectangle{Max: size})
 	}
-	if err := plane.offscreen.Frame(ops); err != nil {
-		plane.release()
+	if err := r.window.Frame(ops); err != nil {
+		r.release()
 		return nil
 	}
-	if err := plane.offscreen.Screenshot(plane.shot); err != nil {
-		plane.release()
+	if err := r.window.Screenshot(r.shot); err != nil {
+		r.release()
 		return nil
 	}
-	return over(overlay, plane.shot)
+	return over(overlay, r.shot)
 }
 
-// plane holds the declared frame and the offscreen window that renders it.
-// It is package state because the window is a GPU context: one per size,
-// kept between frames, rebuilt only when the plane changes shape.
-var plane framePlane
-
-type framePlane struct {
-	mu            sync.Mutex
-	denied        bool
-	ops           *op.Ops
-	size          image.Point
-	offscreen     *headless.Window
-	offscreenSize image.Point
-	shot          *image.RGBA
-}
-
-// release drops the offscreen window, so that the next frame builds a fresh
-// one. The caller holds the lock.
-func (p *framePlane) release() {
-	if p.offscreen != nil {
-		p.offscreen.Release()
+// release lets the next frame build a fresh window. The caller holds the
+// lock.
+func (r *renderer) release() {
+	if r.window != nil {
+		r.window.Release()
 	}
-	p.offscreen, p.offscreenSize, p.shot = nil, image.Point{}, nil
+	r.window, r.size, r.shot = nil, image.Point{}, nil
 }
 
 // over lays overlay over every pixel of beneath in encoded sRGB and returns

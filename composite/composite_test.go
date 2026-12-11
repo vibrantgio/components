@@ -84,3 +84,28 @@ func TestFlattenFallsBackToTheFittedCoverage(t *testing.T) {
 		t.Errorf("the fallback landed the flattened byte exactly; this tile is not the declared plane and cannot")
 	}
 }
+
+// TestEachWindowCompositesOverItsOwnPlane draws two windows of different
+// sizes at once, as two windows of one application do on their own
+// goroutines. Each window declares its own plane, and each scrim must land
+// the flattened byte over its own window's page.
+func TestEachWindowCompositesOverItsOwnPlane(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(64, 32), image.Pt(48, 40)} {
+		t.Run(size.String(), func(t *testing.T) {
+			t.Parallel()
+			for range 20 {
+				img := golden.Capture(t, size, func(gtx layout.Context) layout.Dimensions {
+					page(gtx, size)
+					composite.Flatten(gtx, image.Rectangle{Max: size}, scrim)
+					return layout.Dimensions{Size: size}
+				})
+				if got, want := at(img, 2, size.Y/2), vgcolor.Flatten(scrim, white); got != want {
+					t.Fatalf("white half: got %v, want %v", got, want)
+				}
+				if got, want := at(img, size.X-2, size.Y/2), vgcolor.Flatten(scrim, accent); got != want {
+					t.Fatalf("accent half: got %v, want %v", got, want)
+				}
+			}
+		})
+	}
+}

@@ -25,7 +25,6 @@ import (
 //go:embed marks/*.svg
 var marksFS embed.FS
 
-// markDir is the directory inside marksFS the marks live in.
 const markDir = "marks"
 
 // platformSep joins a mark's name to the operating system it is drawn for,
@@ -359,8 +358,10 @@ type Set struct {
 	reg   *icon.Registry
 	names []Name
 
+	// mu guards cache and the parsed drawings in reg, because the
+	// goroutines of several windows draw from one Set. It is a cache of
+	// derived values and holds no application state.
 	mu    sync.Mutex
-	ops   *op.Ops
 	cache map[cacheKey]op.CallOp
 }
 
@@ -385,7 +386,6 @@ func New(goos string) *Set {
 	s := &Set{
 		goos:  goos,
 		reg:   icon.New(),
-		ops:   new(op.Ops),
 		cache: make(map[cacheKey]op.CallOp),
 	}
 	marks := mustLoadMarks()
@@ -456,7 +456,6 @@ func (s *Set) Mark(name Name) Painter {
 	}
 }
 
-// carries reports whether the set holds a drawing under the registry key.
 func (s *Set) carries(key string) bool {
 	_, ok := s.reg.Icon(key)
 	return ok
@@ -467,8 +466,8 @@ var (
 	hostSet  *Set
 )
 
-// host is the set as the running process's operating system sees it, built on
-// first use so that importing this package parses nothing.
+// host builds the set on first use, so that importing this package parses
+// nothing.
 func host() *Set {
 	hostOnce.Do(func() { hostSet = New(runtime.GOOS) })
 	return hostSet
@@ -488,7 +487,6 @@ func Names() []Name { return host().Names() }
 // system. See Set.Resolve.
 func Resolve(name Name) (key string, ok bool) { return host().Resolve(name) }
 
-// markSet is the parsed source keyed by registry key.
 type markSet map[string]*svg.Icon
 
 // keys returns the set's registry keys in order.
@@ -501,9 +499,8 @@ func (m markSet) keys() []string {
 	return out
 }
 
-// loadMarks parses every embedded mark into a fresh set of icons keyed by
-// registry key. Each call parses again: the drawings are mutated while their
-// ops are built, so two owners must not share one.
+// loadMarks parses again at each call: a build resizes a parsed drawing in
+// place, so two owners must not share one.
 func loadMarks() (markSet, error) {
 	entries, err := marksFS.ReadDir(markDir)
 	if err != nil {
@@ -545,8 +542,6 @@ func mustLoadMarks() markSet {
 	return set
 }
 
-// registryKey turns a mark's file name into its registry key: "sidebar-left.svg"
-// into "sidebar-left", "sidebar-left.darwin.svg" into "sidebar-left@darwin".
 func registryKey(file string) (string, error) {
 	base := strings.TrimSuffix(file, ".svg")
 	name, goos, hasVariant := strings.Cut(base, ".")
@@ -562,7 +557,6 @@ func registryKey(file string) (string, error) {
 	return name + platformSep + goos, nil
 }
 
-// checkName enforces the naming rule: lowercase ASCII words joined by "-".
 func checkName(name string) error {
 	if name == "" {
 		return fmt.Errorf("empty mark name")

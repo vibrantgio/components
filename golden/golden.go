@@ -174,9 +174,9 @@ func Capture(t *testing.T, size image.Point, draw layout.Widget) *image.RGBA {
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Ops:         &ops,
 	}
-	// The plane this frame draws, so that an overlay covering it composites
-	// against what is beneath rather than against Gio's blend.
-	composite.Frame(gtx)
+	// An overlay that covers the frame composites against what is beneath
+	// rather than against Gio's blend.
+	gtx = composite.WithFrame(gtx)
 	draw(gtx)
 
 	if err := w.Frame(&ops); err != nil {
