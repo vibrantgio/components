@@ -18,7 +18,7 @@ go 1.25.1
 require (
 	gioui.org v0.10.2
 	github.com/reactivego/rx v0.3.0
-	github.com/vibrantgio/components v1.7.3-0.20261211214858-822fa8f740e3
+	github.com/vibrantgio/components v1.7.3-0.20261211220811-782e4e477330
 	github.com/vibrantgio/effects v0.5.2
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
 	github.com/vibrantgio/markdown v0.9.2
