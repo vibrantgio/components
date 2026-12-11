@@ -235,8 +235,10 @@ type stored struct {
 // slider that changes nothing, and nothing reports it.
 //
 // The Settings window holds only the slider, and each slider Message sets
-// a whole text size. So the stream keeps only the newest Message: a
-// Message that the loop has not read when a newer one comes is replaced.
+// a whole text size. So the stream keeps only the newest Message: a newer
+// Message replaces a Message that the stream has not given out. The merge
+// of the application's loop can hold one Message that it took from the
+// stream. Then the loop reads that older Message before the newest one.
 // The Settings window never waits for the application's loop. When the
 // application does not merge the stream, the Settings window keeps
 // drawing, and the text size does not change. The knob stays where the
