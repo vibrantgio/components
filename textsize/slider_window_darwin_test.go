@@ -326,24 +326,18 @@ func sliderChild(scenario string) {
 		}
 		// The forward from the window to the stream runs on a goroutine of its
 		// own, so the last Message can arrive after the frame. The check
-		// looks at the queue without taking from it, and waits past an older
-		// Message until the deadline. Each Message sets a text size, so the
-		// queue holds one Message at each look.
+		// waits past an older Message until the deadline.
 		deadline := time.Now().Add(keyChildAction)
 		for {
-			q := size.Queued()
-			if len(q) > 1 {
-				fmt.Printf("the stream holds %d Messages %v, want one: an older Message that sets a text size stays\n", len(q), q)
-				os.Exit(sliderChildStuck)
-			}
-			if len(q) == 1 {
-				if got, sets := textsize.SetsTo(q[0]); sets && got == tokens.TextSizeLargest {
+			m, ok := size.Posted()
+			if ok {
+				if got, sets := textsize.SetsTo(m); sets && got == tokens.TextSizeLargest {
 					break
 				}
 			}
 			if time.Now().After(deadline) {
-				fmt.Printf("by the deadline the stream holds %v, want the last click's Message, which sets %d\n",
-					q, tokens.TextSizeLargest)
+				fmt.Printf("by the deadline the stream holds %v (%v), want the last click's Message, which sets %d\n",
+					m, ok, tokens.TextSizeLargest)
 				os.Exit(sliderChildStuck)
 			}
 			time.Sleep(10 * time.Millisecond)

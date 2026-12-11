@@ -99,25 +99,26 @@ func (s *State) SettingsItem() desktop.MenuItem {
 // settingsWindow returns the State's one Settings window, and makes it on
 // the first call.
 func (s *State) settingsWindow() *settingsWindow {
-	s.settingsOnce.Do(func() {
+	if s.settings == nil {
 		sw := &settingsWindow{slider: NewSlider()}
 		w, h := unit.Dp(SettingsSize.X), unit.Dp(SettingsSize.Y)
 		sw.one = mvu.NewOneWindow(func(win *mvu.Window) error {
 			// The window's frame loop waits when its one-Message channel
-			// is full. This subscription reads the channel always, and
-			// post never waits for the application's loop. post drops
-			// only an older Message that sets a whole text size. The
-			// window holds only the slider, so no other Message collects.
+			// is full. This subscription reads the channel always, and a
+			// write to post never waits for the application's loop. The
+			// stream keeps only the newest Message, and Update ignores a
+			// replayed one, only while each Message is a slider's: so the
+			// forward passes on no other Message.
 			sub := win.Messages().Subscribe(rx.GoroutineContext(), func(m mvu.Message, _ error, done bool) {
-				if !done {
-					s.post(m)
+				if msg, ok := m.(Message); ok && !done && msg.action == setTextSize && msg.from != 0 {
+					s.post.Next(msg)
 				}
 			})
 			defer sub.Unsubscribe()
 			return renderSettings(win, sw.layer(s.values))
 		}, app.Title(SettingsTitle), app.Size(w, h), app.MinSize(w, h), app.MaxSize(w, h))
 		s.settings = sw
-	})
+	}
 	return s.settings
 }
 

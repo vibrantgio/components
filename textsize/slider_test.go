@@ -369,3 +369,23 @@ func same(a color.RGBA, b color.NRGBA) bool {
 	d := func(x, y uint8) bool { return int(x)-int(y) <= 3 && int(y)-int(x) <= 3 }
 	return d(a.R, b.R) && d(a.G, b.G) && d(a.B, b.B)
 }
+
+// A slider that has made no Message stands at the text size of the Value
+// it draws, also at a Value that no change made, such as the kept text
+// size's at launch.
+func TestANewSliderStandsAtTheValueItDraws(t *testing.T) {
+	for _, size := range []tokens.TextSize{tokens.TextSizeSmallest, tokens.TextSizeLargest} {
+		sl := textsize.NewSlider()
+		var ops op.Ops
+		gtx := layout.Context{
+			Ops:         &ops,
+			Constraints: layout.Exact(image.Pt(sliderWidth, 16)),
+			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
+			Source:      new(gioinput.Router).Source(),
+		}
+		sl.Layout(gtx, textsize.SliderStyle{Platform: tokens.PlatformLight}, textsize.ValueOf(size))
+		if got, want := sl.Knob(), float32(size.Position()); got != want {
+			t.Errorf("a new slider at the Value of text size %d stands at step %v, want %v", size, got, want)
+		}
+	}
+}

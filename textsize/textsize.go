@@ -113,7 +113,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 
 	"gioui.org/io/event"
@@ -163,15 +162,20 @@ type State struct {
 	first  int
 	path   string
 
-	// mu guards the queue of the Settings window's Messages, which that
-	// window's forward writes and the loop's reader takes. ready holds one
-	// signal while queue is not empty. See [State.Messages].
-	mu    sync.Mutex
-	queue []mvu.Message
-	ready chan struct{}
+	// The Settings window's forward writes post, on a goroutine of its own,
+	// and the application's loop reads posted. See [State.Messages].
+	post   rx.Observer[Message]
+	posted rx.Observable[Message]
 
-	settingsOnce sync.Once
-	settings     *settingsWindow
+	// took holds the seq of the last Message of each slider that Update
+	// took. A new subscription to [State.Messages] gives the last Message
+	// again, and Update must not apply it after a newer change.
+	took map[uint64]uint64
+
+	// Update makes the window on the goroutine of the application's update
+	// function. The window's goroutine starts after that write, so its
+	// reads need no lock.
+	settings *settingsWindow
 }
 
 // Value is one text size that [State.Update] gave to the stream of
@@ -201,8 +205,9 @@ func ValueOf(size tokens.TextSize) Value { return Value{size: size.Clamp()} }
 
 // New returns a State at the platform's text size.
 func New() *State {
-	s := &State{ready: make(chan struct{}, 1)}
+	s := &State{took: make(map[uint64]uint64)}
 	s.send, s.values = stream.Value(s.value)
+	s.post, s.posted = stream.Value(Message{})
 	return s
 }
 
@@ -229,53 +234,18 @@ type stored struct {
 // [State.Update]. An application that does not merge the stream gets a
 // slider that changes nothing, and nothing reports it.
 //
-// The Settings window never waits for the application's loop. A Message
-// that sets a whole text size replaces an older one of its kind that the
-// loop has not read. The stream keeps every other Message. When the
+// The Settings window holds only the slider, and each slider Message sets
+// a whole text size. So the stream keeps only the newest Message: a
+// Message that the loop has not read when a newer one comes is replaced.
+// The Settings window never waits for the application's loop. When the
 // application does not merge the stream, the Settings window keeps
 // drawing, and the text size does not change. The knob stays where the
 // user put it until another change of the text size comes.
 //
-// The stream takes the queue's Messages out as one batch, and only after
-// the loop has taken the batch before it. So a Message that sets a text
-// size replaces an older one while the application's update runs.
+// A new subscriber gets the last Message again, and Update ignores a
+// slider Message that it took before.
 func (s *State) Messages() rx.Observable[mvu.Message] {
-	return rx.ConcatMap(rx.Recv(s.ready), func(struct{}) rx.Observable[mvu.Message] {
-		return rx.Defer(func() rx.Observable[mvu.Message] {
-			s.mu.Lock()
-			msgs := s.queue
-			s.queue = nil
-			s.mu.Unlock()
-			return rx.From(msgs...)
-		})
-	})
-}
-
-// post gives msg to the stream of [State.Messages] without waiting. A
-// Message that sets a whole text size replaces the older one of its kind
-// that the loop has not read. post drops no other Message.
-func (s *State) post(msg mvu.Message) {
-	s.mu.Lock()
-	if setsSize(msg) {
-		for i, old := range s.queue {
-			if setsSize(old) {
-				s.queue = append(s.queue[:i], s.queue[i+1:]...)
-				break
-			}
-		}
-	}
-	s.queue = append(s.queue, msg)
-	s.mu.Unlock()
-	select {
-	case s.ready <- struct{}{}:
-	default:
-	}
-}
-
-// setsSize reports whether msg sets a whole text size.
-func setsSize(msg mvu.Message) bool {
-	m, ok := msg.(Message)
-	return ok && m.action == setTextSize
+	return rx.Map(s.posted.Filter(func(m Message) bool { return m.action != 0 }), func(m Message) mvu.Message { return m })
 }
 
 // Keep gives s the text size that the application appName kept, and keeps
@@ -399,7 +369,9 @@ const (
 // "Make Text Smaller" change the text size as their titles say, and the
 // Message of [SetTo] or of a slider gives the text size it names. Each change is kept for
 // the next launch, and gives a new [Value] to the stream of
-// [State.Values]. A Message that changes nothing gives no Value. Settings opens the application's one Settings window, or brings it
+// [State.Values]. A Message that changes nothing gives no Value. A
+// slider's Message that is not newer than the last one of that slider that
+// Update took changes nothing. Settings opens the application's one Settings window, or brings it
 // to the front when it is open. Update never blocks. The application calls
 // it from its update function, never from a platform callback. Before its
 // loop starts, the application may give it SetTo's Message to set the
@@ -413,6 +385,12 @@ func (s *State) Update(msg Message) {
 	case makeTextSmaller:
 		s.choose(tokens.TextSize.Smaller, Message{})
 	case setTextSize:
+		if msg.from != 0 {
+			if seq, ok := s.took[msg.from]; ok && msg.seq <= seq {
+				return
+			}
+			s.took[msg.from] = msg.seq
+		}
 		s.choose(func(tokens.TextSize) tokens.TextSize { return msg.size.Clamp() }, msg)
 	case openSettings:
 		s.settingsWindow().one.Show()

@@ -70,29 +70,21 @@ func CollectSliderMessages() (msgs *[]Message, restore func()) {
 	return msgs, func() { addMessage = old }
 }
 
-// Post gives msg to the stream of Messages, as the Settings window gives
-// each Message of its frames.
-func (s *State) Post(msg mvu.Message) { s.post(msg) }
+// Post gives msg to the stream of Messages, as the Settings window's
+// forward gives each Message of its frames.
+func (s *State) Post(msg Message) { s.post.Next(msg) }
 
-// Queued returns the Messages that the stream of Messages holds, and
-// leaves them there.
-func (s *State) Queued() []mvu.Message {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]mvu.Message(nil), s.queue...)
+// Posted returns the Message that the stream of Messages holds, and false
+// when it holds none.
+func (s *State) Posted() (Message, bool) {
+	m, err := s.posted.First()
+	return m, err == nil && m.action != 0
 }
 
-// Pending returns the first Message that the stream of Messages holds, if
-// any, and takes it out.
-func (s *State) Pending() (mvu.Message, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.queue) == 0 {
-		return nil, false
-	}
-	m := s.queue[0]
-	s.queue = s.queue[1:]
-	return m, true
+// SliderMessage returns the Message that the slider with id from makes as
+// its Message number seq, which sets size.
+func SliderMessage(from, seq uint64, size tokens.TextSize) Message {
+	return Message{action: setTextSize, size: size, from: from, seq: seq}
 }
 
 // RenderSettingsThrough makes each Settings window draw wrap(layer) in
