@@ -1,15 +1,10 @@
 package textsize
 
 import (
-	"sync"
-
 	"gioui.org/layout"
 	"gioui.org/text"
 
-	"github.com/reactivego/rx"
-
 	"github.com/vibrantgio/mvu"
-	"github.com/vibrantgio/theme/theme"
 	"github.com/vibrantgio/theme/tokens"
 )
 
@@ -20,34 +15,6 @@ func (s *State) Current() Value { return s.value }
 // Held returns the text size that s holds. Only the goroutine that calls
 // Update calls it.
 func (s *State) Held() tokens.TextSize { return s.value.size }
-
-// FakeSettings replaces the Settings window's drawing with a run that
-// draws nothing and waits until closeWindow is called for its window. opened
-// gets each window whose run starts. No native window opens.
-func FakeSettings() (opened chan *mvu.Window, closeWindow func(*mvu.Window), restore func()) {
-	opened = make(chan *mvu.Window, 4)
-	var mu sync.Mutex
-	closes := make(map[*mvu.Window]chan struct{})
-	old := renderSettings
-	renderSettings = func(w *mvu.Window, _ rx.Observable[layout.Widget]) error {
-		c := make(chan struct{})
-		mu.Lock()
-		closes[w] = c
-		mu.Unlock()
-		opened <- w
-		<-c
-		return nil
-	}
-	closeWindow = func(w *mvu.Window) {
-		mu.Lock()
-		c := closes[w]
-		mu.Unlock()
-		if c != nil {
-			close(c)
-		}
-	}
-	return opened, closeWindow, func() { renderSettings = old }
-}
 
 // SetsTo reports the text size that m sets, and whether m sets one. A
 // slider's Message and SetTo's Message for one text size set the same.
@@ -70,34 +37,6 @@ func CollectSliderMessages() (msgs *[]Message, restore func()) {
 	return msgs, func() { addMessage = old }
 }
 
-// Post gives msg to the stream of Messages, as the Settings window's
-// forward gives each Message of its frames.
-func (s *State) Post(msg Message) { s.post.Next(msg) }
-
-// Posted returns the Message that the stream of Messages holds, and false
-// when it holds none.
-func (s *State) Posted() (Message, bool) {
-	m, err := s.posted.First()
-	return m, err == nil && m.action != 0
-}
-
-// SliderMessage returns the Message that the slider with id from makes as
-// its Message number seq, which sets size.
-func SliderMessage(from, seq uint64, size tokens.TextSize) Message {
-	return Message{action: setTextSize, size: size, from: from, seq: seq}
-}
-
-// RenderSettingsThrough makes each Settings window draw wrap(layer) in
-// place of its own layer, in its real window, until the returned func is
-// called. The window, its frames and its Messages stay the platform's.
-func RenderSettingsThrough(wrap func(layer rx.Observable[layout.Widget]) rx.Observable[layout.Widget]) (restore func()) {
-	old := renderSettings
-	renderSettings = func(w *mvu.Window, layer rx.Observable[layout.Widget]) error {
-		return old(w, wrap(layer))
-	}
-	return func() { renderSettings = old }
-}
-
 // KeyMessages reads the frame's presses of the three keys and returns the
 // Message of each, as Frame adds them to the frame.
 func KeyMessages(gtx layout.Context) []Message { return keyMessages(gtx) }
@@ -106,34 +45,9 @@ func KeyMessages(gtx layout.Context) []Message { return keyMessages(gtx) }
 // goroutine that lays sl out calls it.
 func (sl *Slider) Knob() float32 { return sl.knob.Value }
 
-// StaticSettingsTheme draws the Settings window from the default theme in
-// place of the platform's live theme, until the returned func is called.
-func StaticSettingsTheme() (restore func()) {
-	old := settingsTheme
-	settingsTheme = func() rx.Observable[theme.Theme] { return rx.Of(theme.Default()) }
-	return func() { settingsTheme = old }
-}
-
-// SettingsLayer returns the Settings window's layer, which the window
-// renders.
-func (s *State) SettingsLayer() rx.Observable[layout.Widget] {
-	return s.settingsWindow().layer(s.values)
-}
-
-// SettingsTextSize returns the text size of the Value that the Settings
-// window's last frame drew. Only the Settings window's goroutine calls it.
-func (s *State) SettingsTextSize() tokens.TextSize { return s.settingsWindow().slider.last.size }
-
-// SettingsKnob returns the place of the Settings window's knob, in steps
-// from the low end. Only the Settings window's goroutine calls it.
-func (s *State) SettingsKnob() float32 { return s.settingsWindow().slider.knob.Value }
-
-// SettingsWindow returns the open Settings window, or nil.
-func (s *State) SettingsWindow() *mvu.Window { return s.settingsWindow().one.Window() }
-
-// LayoutSettings draws the Settings window's content with sh in the colour
-// set p, at the text size that s holds. Only the goroutine that calls
-// Update calls it.
-func (s *State) LayoutSettings(gtx layout.Context, sh *text.Shaper, p tokens.PlatformColors) layout.Dimensions {
-	return layoutSettings(gtx, sh, s.settingsWindow().slider, p, s.value)
+// LayoutRow draws the text size's row with sl and sh, in the colour set p
+// and the default typography's Body role, at the Value that s holds. Only
+// the goroutine that calls Update calls it.
+func (s *State) LayoutRow(gtx layout.Context, sl *Slider, sh *text.Shaper, p tokens.PlatformColors) layout.Dimensions {
+	return layoutRow(gtx, sl, rowLook{colors: p, shaper: sh, body: tokens.DefaultTypography.Body}, s.value)
 }

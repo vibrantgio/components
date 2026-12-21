@@ -85,7 +85,7 @@ func knobCentres(t *testing.T, style textsize.SliderStyle) [tokens.TextSizeSteps
 // and its symbols: a small A at the low end and a large A at the high end,
 // each the Body role's capital at the text size its end chooses.
 func TestTheSliderHasOneStepForEachTextSize(t *testing.T) {
-	st := textsize.SliderStyle{Platform: tokens.PlatformLight}.Style()
+	st := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}.Style()
 	if st.Min != 0 || st.Max != float32(tokens.TextSizeSteps-1) || st.Steps != tokens.TextSizeSteps {
 		t.Errorf("range %v to %v with %d steps, want 0 to %d with %d", st.Min, st.Max, st.Steps, tokens.TextSizeSteps-1, tokens.TextSizeSteps)
 	}
@@ -383,9 +383,57 @@ func TestANewSliderStandsAtTheValueItDraws(t *testing.T) {
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 			Source:      new(gioinput.Router).Source(),
 		}
-		sl.Layout(gtx, textsize.SliderStyle{Platform: tokens.PlatformLight}, textsize.ValueOf(size))
+		sl.Layout(gtx, textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}, textsize.ValueOf(size))
 		if got, want := sl.Knob(), float32(size.Position()); got != want {
 			t.Errorf("a new slider at the Value of text size %d stands at step %v, want %v", size, got, want)
 		}
 	}
+}
+
+// A menu item's Message and the slider's Message meet in the application's
+// merge, and the update takes them in the order that the merge gives. When
+// the menu's comes first, the frame between the two updates draws the knob
+// at the menu's text size: the State holds that text size then. The frame
+// after the slider's Message draws the knob where the user put it again.
+// The last Message that the update takes sets the text size.
+func TestAMenuItemAndTheSliderCloseTogether(t *testing.T) {
+	last := float32(tokens.TextSizeSteps - 1)
+	bigger := float32(tokens.TextSize(0).Bigger().Position())
+
+	t.Run("the menu's Message first", func(t *testing.T) {
+		g, cs := newLagRig(t)
+		g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)},
+			pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)})
+		g.frame()
+		g.s.Update(g.s.MenuItems()[textsize.MakeTextBigger].Msg.(textsize.Message))
+		g.frame()
+		if got := g.sl.Knob(); got != bigger {
+			t.Errorf("between the two updates the knob is at %v, want the menu's step %v", got, bigger)
+		}
+		g.take()
+		g.frame()
+		if got := g.sl.Knob(); got != last {
+			t.Errorf("after the slider's Message the knob is at %v, want %v", got, last)
+		}
+		if got := g.s.Held(); got != tokens.TextSizeLargest {
+			t.Errorf("the text size is %d, want the slider's, %d", got, tokens.TextSizeLargest)
+		}
+	})
+
+	t.Run("the slider's Message first", func(t *testing.T) {
+		g, cs := newLagRig(t)
+		g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)},
+			pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)})
+		g.frame()
+		g.take()
+		g.frame()
+		if got := g.sl.Knob(); got != last {
+			t.Errorf("between the two updates the knob is at %v, want %v", got, last)
+		}
+		g.s.Update(g.s.MenuItems()[textsize.MakeTextSmaller].Msg.(textsize.Message))
+		g.frame()
+		if got, want := g.sl.Knob(), last-1; got != want {
+			t.Errorf("after the menu's Message the knob is at %v, want the menu's step %v", got, want)
+		}
+	})
 }

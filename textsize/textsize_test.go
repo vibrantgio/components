@@ -2,14 +2,12 @@ package textsize_test
 
 import (
 	"testing"
-	"time"
 
 	"gioui.org/app"
 	gioinput "gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"github.com/reactivego/rx"
 
 	"github.com/vibrantgio/components/textsize"
 	"github.com/vibrantgio/mvu"
@@ -139,146 +137,6 @@ func TestSetToMovesTheItemsWithTheTextSize(t *testing.T) {
 	}
 	if got := s.MenuItems(); !got[1].Disabled || got[0].Disabled {
 		t.Errorf("MenuItems at the largest text size: Make Text Bigger disabled=%v, Actual Size disabled=%v; want true, false", got[1].Disabled, got[0].Disabled)
-	}
-}
-
-// The stream of the Settings window's Messages never waits: with no reader
-// it holds the latest Message and drops the older ones.
-func TestTheSettingsStreamHoldsTheLatestMessage(t *testing.T) {
-	s := textsize.New()
-	if m, ok := s.Posted(); ok {
-		t.Fatalf("a new State's stream holds the Message %v", m)
-	}
-	done := make(chan struct{})
-	go func() {
-		for i := range 100 {
-			s.Post(textsize.SetTo(tokens.TextSizeAt(i % tokens.TextSizeSteps)))
-		}
-		s.Post(textsize.SetTo(tokens.TextSizeLargest))
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("101 Messages with no reader did not return within five seconds")
-	}
-	if m, ok := s.Posted(); !ok || m != textsize.SetTo(tokens.TextSizeLargest) {
-		t.Errorf("the stream holds %v (%v), want the last Message, %v", m, ok, textsize.SetTo(tokens.TextSizeLargest))
-	}
-}
-
-// subscribe gives each Message of s's stream to got, as the application's
-// loop reads it.
-func subscribe(s *textsize.State, got chan<- textsize.Message) rx.Subscription {
-	return s.Messages().Subscribe(rx.GoroutineContext(), func(m mvu.Message, _ error, done bool) {
-		if !done {
-			got <- m.(textsize.Message)
-		}
-	})
-}
-
-// read takes the next Message of got, and fails when none comes within
-// five seconds.
-func read(t *testing.T, got <-chan textsize.Message, what string) textsize.Message {
-	t.Helper()
-	select {
-	case m := <-got:
-		return m
-	case <-time.After(5 * time.Second):
-		t.Fatalf("the loop read no %s within five seconds", what)
-		return textsize.Message{}
-	}
-}
-
-// none fails when got gives a Message within 200 ms.
-func none(t *testing.T, got <-chan textsize.Message, why string) {
-	t.Helper()
-	select {
-	case m := <-got:
-		t.Errorf("the loop read %v, want no Message: %s", m, why)
-	case <-time.After(200 * time.Millisecond):
-	}
-}
-
-// The application's loop reads each Message that the stream holds when the
-// loop is free, and nothing from a new State.
-func TestTheSettingsStreamGivesItsMessagesToTheLoop(t *testing.T) {
-	s := textsize.New()
-	got := make(chan textsize.Message, 8)
-	sub := subscribe(s, got)
-	defer sub.Unsubscribe()
-	none(t, got, "a new State's stream holds no Message")
-	s.Post(textsize.SetTo(tokens.TextSizeSmallest))
-	if m := read(t, got, "first Message"); m != textsize.SetTo(tokens.TextSizeSmallest) {
-		t.Fatalf("the loop read %v, want %v", m, textsize.SetTo(tokens.TextSizeSmallest))
-	}
-	s.Post(textsize.SetTo(tokens.TextSizeAt(1)))
-	if m := read(t, got, "second Message"); m != textsize.SetTo(tokens.TextSizeAt(1)) {
-		t.Fatalf("the loop read %v, want %v", m, textsize.SetTo(tokens.TextSizeAt(1)))
-	}
-}
-
-// While the loop's update runs, a newer Message replaces the one that the
-// loop has not read, so the loop reads two Messages only.
-func TestTheSettingsStreamDropsWhileTheUpdateRuns(t *testing.T) {
-	s := textsize.New()
-	got := make(chan textsize.Message, 8)
-	busy := make(chan struct{})
-	first := true
-	sub := s.Messages().Subscribe(rx.GoroutineContext(), func(m mvu.Message, _ error, done bool) {
-		if done {
-			return
-		}
-		got <- m.(textsize.Message)
-		if first {
-			first = false
-			<-busy
-		}
-	})
-	defer sub.Unsubscribe()
-	s.Post(textsize.SetTo(tokens.TextSizeSmallest))
-	read(t, got, "first Message")
-	// The update holds the first Message. Three more arrive.
-	s.Post(textsize.SetTo(tokens.TextSizeAt(1)))
-	s.Post(textsize.SetTo(tokens.TextSizeAt(2)))
-	time.Sleep(50 * time.Millisecond)
-	s.Post(textsize.SetTo(tokens.TextSizeLargest))
-	close(busy)
-	if m := read(t, got, "second Message"); m != textsize.SetTo(tokens.TextSizeLargest) {
-		t.Fatalf("after the update the loop read %v, want the latest Message, %v", m, textsize.SetTo(tokens.TextSizeLargest))
-	}
-	none(t, got, "the loop read two Messages already")
-}
-
-// A new subscription to the stream gives the last slider Message again.
-// The update takes it, and the text size stays where a later change put it.
-func TestANewSubscriptionChangesNoTextSize(t *testing.T) {
-	s := textsize.New()
-	slider := textsize.SliderMessage(7, 1, tokens.TextSizeLargest)
-	s.Post(slider)
-	got := make(chan textsize.Message, 8)
-	first := subscribe(s, got)
-	s.Update(read(t, got, "slider Message"))
-	first.Unsubscribe()
-	if s.Held() != tokens.TextSizeLargest {
-		t.Fatalf("after the slider Message the text size is %d, want %d", s.Held(), tokens.TextSizeLargest)
-	}
-	values := s.Current()
-
-	again := subscribe(s, got)
-	s.Update(read(t, got, "slider Message again"))
-	if s.Current() != values {
-		t.Errorf("the slider Message again made the Value %+v, want no new Value after %+v", s.Current(), values)
-	}
-
-	s.Update(s.MenuItems()[textsize.MakeTextSmaller].Msg.(textsize.Message))
-	smaller := s.Held()
-	again.Unsubscribe()
-	third := subscribe(s, got)
-	defer third.Unsubscribe()
-	s.Update(read(t, got, "slider Message after the menu"))
-	if s.Held() != smaller {
-		t.Errorf("the slider Message again after the menu gave the text size %d, want the menu's, %d", s.Held(), smaller)
 	}
 }
 

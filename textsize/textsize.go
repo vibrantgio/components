@@ -10,7 +10,7 @@
 //	own := MenuItems()
 //	menu := desktop.NewMenuBar(w, append(own, size.MenuItems()...)...)
 //	size.Bind(menu, len(own))
-//	models, runner := mvu.Loop(rx.Merge(w.Messages(), menu.Messages(), size.Messages()), init, update)
+//	models, runner := mvu.Loop(rx.Merge(w.Messages(), menu.Messages()), init, update)
 //
 //	// In the update function:
 //	case textsize.Message:
@@ -53,26 +53,24 @@
 // and asks no window to draw again: each window draws again because its
 // layer combines the stream.
 //
-// The package also ships the text size slider of Settings. Its layout
-// takes the Value of the frame. A move of its knob adds a Message to the
-// frame, as a key does, and the same case gives it to [State.Update]:
+// The package also ships the content of the text size's group in the
+// library's Settings window: [State.SettingsContent]. The application gives
+// the content to the window with its own groups, in its own order, and
+// merges the window's messages into its loop. The slider's Messages then
+// reach the same case of the update.
+//
+// A window of the application's own can draw the slider. Its layout takes
+// the Value of the frame. A move of its knob adds a Message to the frame,
+// as a key does:
 //
 //	sl := textsize.NewSlider()
 //
-//	// In the layout of Settings, once each frame, with the frame's Value v:
-//	sl.Layout(gtx, textsize.SliderStyle{Platform: p}, v)
+//	// In the layout, once each frame, with the frame's Value v and the
+//	// shaper sh of the window's theme:
+//	sl.Layout(gtx, textsize.SliderStyle{Platform: p, Shaper: sh}, v)
 //
 // An application that has a text size control of its own, or a text size
 // from a store of its own, gives [SetTo]'s Message to [State.Update].
-//
-// The package also ships the application's one Settings window, which
-// shows the slider with its label. The application adds the application
-// menu's Settings item, whose Message the same case gives to
-// [State.Update]. It composes [mvu.Loop] and merges [State.Messages], the
-// Settings window's Messages, into it, as the line above shows. It writes
-// no other code for the window:
-//
-//	desktop.NewMenuBar(w, append(append(own, size.MenuItems()...), size.SettingsItem())...)
 //
 // Each item moves the text size by one step, and "Actual Size" sets the
 // platform's text size. An item is disabled where it changes nothing: "Make
@@ -161,21 +159,6 @@ type State struct {
 	bar    *desktop.MenuBar
 	first  int
 	path   string
-
-	// The Settings window's forward writes post, on a goroutine of its own,
-	// and the application's loop reads posted. See [State.Messages].
-	post   rx.Observer[Message]
-	posted rx.Observable[Message]
-
-	// took holds the seq of the last Message of each slider that Update
-	// took. A new subscription to [State.Messages] gives the last Message
-	// again, and Update must not apply it after a newer change.
-	took map[uint64]uint64
-
-	// Update makes the window on the goroutine of the application's update
-	// function. The window's goroutine starts after that write, so its
-	// reads need no lock.
-	settings *settingsWindow
 }
 
 // Value is one text size that [State.Update] gave to the stream of
@@ -205,9 +188,8 @@ func ValueOf(size tokens.TextSize) Value { return Value{size: size.Clamp()} }
 
 // New returns a State at the platform's text size.
 func New() *State {
-	s := &State{took: make(map[uint64]uint64)}
+	s := &State{}
 	s.send, s.values = stream.Value(s.value)
-	s.post, s.posted = stream.Value(Message{})
 	return s
 }
 
@@ -225,29 +207,6 @@ const fileName = "textsize.json"
 // stored is the content of the file.
 type stored struct {
 	TextSize tokens.TextSize `json:"textSize"`
-}
-
-// Messages returns the Messages of the application's one Settings window,
-// for each window that the Settings item opens. The application composes
-// [mvu.Loop], merges the stream into it once, as it merges
-// [mvu.Window.Messages], and the one case of [Message] gives each to
-// [State.Update]. An application that does not merge the stream gets a
-// slider that changes nothing, and nothing reports it.
-//
-// The Settings window holds only the slider, and each slider Message sets
-// a whole text size. So the stream keeps only the newest Message: a newer
-// Message replaces a Message that the stream has not given out. The merge
-// of the application's loop can hold one Message that it took from the
-// stream. Then the loop reads that older Message before the newest one.
-// The Settings window never waits for the application's loop. When the
-// application does not merge the stream, the Settings window keeps
-// drawing, and the text size does not change. The knob stays where the
-// user put it until another change of the text size comes.
-//
-// A new subscriber gets the last Message again, and Update ignores a
-// slider Message that it took before.
-func (s *State) Messages() rx.Observable[mvu.Message] {
-	return rx.Map(s.posted.Filter(func(m Message) bool { return m.action != 0 }), func(m Message) mvu.Message { return m })
 }
 
 // Keep gives s the text size that the application appName kept, and keeps
@@ -327,8 +286,8 @@ func (s *State) MenuItems() []desktop.MenuItem {
 	}
 }
 
-// Message is what the text size's menu items, its Settings item, its keys
-// in [Frame] and its [Slider] post, and what [SetTo] returns.
+// Message is what the text size's menu items, its keys in [Frame] and its
+// [Slider] post, and what [SetTo] returns.
 // The application's update function gives each Message to [State.Update]
 // with one case:
 //
@@ -363,7 +322,6 @@ const (
 	actualSize
 	makeTextBigger
 	makeTextSmaller
-	openSettings
 	setTextSize
 )
 
@@ -371,10 +329,8 @@ const (
 // "Make Text Smaller" change the text size as their titles say, and the
 // Message of [SetTo] or of a slider gives the text size it names. Each change is kept for
 // the next launch, and gives a new [Value] to the stream of
-// [State.Values]. A Message that changes nothing gives no Value. A
-// slider's Message that is not newer than the last one of that slider that
-// Update took changes nothing. Settings opens the application's one Settings window, or brings it
-// to the front when it is open. Update never blocks. The application calls
+// [State.Values]. A Message that changes nothing gives no Value. Update
+// never blocks. The application calls
 // it from its update function, never from a platform callback. Before its
 // loop starts, the application may give it SetTo's Message to set the
 // first text size.
@@ -387,15 +343,7 @@ func (s *State) Update(msg Message) {
 	case makeTextSmaller:
 		s.choose(tokens.TextSize.Smaller, Message{})
 	case setTextSize:
-		if msg.from != 0 {
-			if seq, ok := s.took[msg.from]; ok && msg.seq <= seq {
-				return
-			}
-			s.took[msg.from] = msg.seq
-		}
 		s.choose(func(tokens.TextSize) tokens.TextSize { return msg.size.Clamp() }, msg)
-	case openSettings:
-		s.settingsWindow().one.Show()
 	}
 }
 
@@ -510,12 +458,10 @@ type Slider struct {
 	// sent is the text size of the last Message that the slider made, seq
 	// is the number of Messages that it made, and sentAt is the count of
 	// changes of the Value that the frame drew when the slider made the
-	// last one. last is the Value of the slider's last frame: a test reads
-	// it to know which Value the Settings window drew.
+	// last one.
 	sent   tokens.TextSize
 	seq    uint64
 	sentAt uint64
-	last   Value
 }
 
 // NewSlider returns a text size slider.
@@ -539,10 +485,8 @@ type SliderStyle struct {
 	// Disabled draws the slider disabled. It then takes no input.
 	Disabled bool
 
-	// Shaper draws the symbols. The zero value is
-	// tokens.DefaultTypography.Shaper(). Gio's shaper is not safe on two
-	// goroutines, so a slider in a second window takes the shaper of that
-	// window's theme.
+	// Shaper draws the symbols. It is required: Gio's shaper is not safe on
+	// two goroutines, so each window gives the shaper of its own theme.
 	Shaper *text.Shaper
 
 	// Body is the role the symbols are drawn in, at the platform's text
@@ -556,7 +500,7 @@ type SliderStyle struct {
 func (st SliderStyle) Style() slider.Style {
 	sh := st.Shaper
 	if sh == nil {
-		sh = tokens.DefaultTypography.Shaper()
+		panic("textsize: SliderStyle needs a Shaper")
 	}
 	body := st.Body
 	if body.Size == 0 {
@@ -590,7 +534,6 @@ func (st SliderStyle) Style() slider.Style {
 // the text size, the knob stays where the user put it.
 func (sl *Slider) Layout(gtx layout.Context, style SliderStyle, v Value) layout.Dimensions {
 	st := style.Style()
-	sl.last = v
 	sl.knob.Value = float32(sl.shown(v).Position())
 	if st.Update(gtx, &sl.knob) {
 		sl.sent = tokens.TextSizeAt(int(math.Round(float64(sl.knob.Value))))
