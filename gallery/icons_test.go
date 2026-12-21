@@ -18,34 +18,28 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The icon sheet's own measurements. Every number here belongs to the sheet
-// rather than to a mark: the set says what a mark is drawn like, the sheet
-// says how the set is laid out to be read.
+// These numbers belong to the sheet rather than to a mark: the set says what a
+// mark is drawn like, the sheet says how the set is laid out to be read.
 const (
 	iconSheetW            = 420 // the capture's width in px, at 1 px per dp
 	iconSheetPadX unit.Dp = 16  // air the sheet holds left and right
 	iconSheetPadY unit.Dp = 12  // air the sheet holds above and below
 	iconNameW     unit.Dp = 120 // the column a mark's name is set in
 	iconCellW     unit.Dp = 56  // the column one size is drawn in
-	iconRowH      unit.Dp = 32  // the height every row is drawn at
-	iconSizes             = 3   // how many sizes a row shows
+	iconRowH      unit.Dp = 32
+	iconSizes             = 3 // how many sizes a row shows
 	iconGOOS      string  = "darwin"
 )
 
-// iconPixels are the sizes every mark is shown at: the three a control in
-// this library asks for. A mark is drawn to a grid and lands differently at
-// each of them, so one specimen cannot answer for the set.
+// These are the three sizes a control in this library asks for. A mark is
+// drawn to a grid and lands differently at each of them, so one specimen
+// cannot answer for the set.
 var iconPixels = []unit.Dp{16, 20, 24}
 
-// TestIconSheetGolden stores one image per appearance of every mark the icon
-// set carries, at every size a control draws one at, named.
-//
-// It is the image the set is reviewed against: a mark whose keyline fell off
-// the grid, or whose weight reads heavier than its neighbours, shows up here
-// beside the rest of the set and nowhere else. The set is resolved for macOS
-// rather than for whatever system runs the test, so the stored image is the
-// same everywhere and a mark with a drawing of its own for this platform is
-// the drawing the sheet shows.
+// A mark whose keyline fell off the grid, or whose weight reads heavier than
+// its neighbours, shows up here beside the rest of the set and nowhere else.
+// The set is resolved for macOS rather than for whatever system runs the test,
+// so the stored image is the same everywhere.
 func TestIconSheetGolden(t *testing.T) {
 	for _, sc := range schemes() {
 		sheet := iconSheet(t, sc.colors)
@@ -54,9 +48,8 @@ func TestIconSheetGolden(t *testing.T) {
 	}
 }
 
-// TestTheIconSheetShowsEveryMark holds the sheet to the set: every name the
-// set carries has a row. A mark added to the set and left out of the sheet is
-// a mark no review is ever handed.
+// A mark added to the set and left out of the sheet is a mark no review is
+// ever handed.
 func TestTheIconSheetShowsEveryMark(t *testing.T) {
 	set := icons.New(iconGOOS)
 	names := set.Names()
@@ -70,8 +63,7 @@ func TestTheIconSheetShowsEveryMark(t *testing.T) {
 	}
 }
 
-// iconSheet builds the sheet: one row per mark, its name in a column of its
-// own and the mark beside it at each size, so a reader compares one mark
+// The mark's name has a column of its own, so a reader compares one mark
 // across three sizes along a row and one size across the set down a column.
 func iconSheet(t *testing.T, c tokens.PlatformColors) layout.Widget {
 	t.Helper()
@@ -89,8 +81,7 @@ func iconSheet(t *testing.T, c tokens.PlatformColors) layout.Widget {
 	return inventory.Column(rows)
 }
 
-// iconHeader names the columns, since three marks of different sizes side by
-// side do not say which size each is.
+// Three marks of different sizes side by side do not say which size each is.
 func iconHeader(c tokens.PlatformColors, shaper *text.Shaper) layout.Widget {
 	muted := vgcolor.Flatten(c.SecondaryLabel, c.WindowBackground)
 	return func(gtx layout.Context) layout.Dimensions {
@@ -102,9 +93,8 @@ func iconHeader(c tokens.PlatformColors, shaper *text.Shaper) layout.Widget {
 	}
 }
 
-// iconRow is one mark: its name, then the mark itself at each size, each
-// centred in a column of the same width so the sizes are read against each
-// other rather than against the ragged edge of a name.
+// Each size is centred in a column of the same width, so the sizes are read
+// against each other rather than against the ragged edge of a name.
 func iconRow(c tokens.PlatformColors, shaper *text.Shaper, set *icons.Set, name icons.Name) layout.Widget {
 	label := vgcolor.Flatten(c.Label, c.WindowBackground)
 	muted := vgcolor.Flatten(c.SecondaryLabel, c.WindowBackground)
@@ -118,7 +108,6 @@ func iconRow(c tokens.PlatformColors, shaper *text.Shaper, set *icons.Set, name 
 	}
 }
 
-// iconCell draws one mark at one size, centred in a cell of the row's height.
 func iconCell(mark icons.Painter, col stdcolor.NRGBA, px unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cell := image.Pt(gtx.Dp(iconCellW), gtx.Dp(iconRowH))
@@ -132,7 +121,6 @@ func iconCell(mark icons.Painter, col stdcolor.NRGBA, px unit.Dp) layout.Widget 
 	}
 }
 
-// iconCaption sets one label in a column of its own width.
 func iconCaption(shaper *text.Shaper, s string, col stdcolor.NRGBA, w unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Dp(w)
@@ -141,7 +129,6 @@ func iconCaption(shaper *text.Shaper, s string, col stdcolor.NRGBA, w unit.Dp) l
 	}
 }
 
-// dpLabel names a size the way the library states one.
 func dpLabel(px unit.Dp) string {
 	return itoa(int(px)) + " dp"
 }

@@ -19,12 +19,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// dragPageSize is the size the page is captured at. It holds the banner
-// and the two lists with the page's margin around them.
+// The size holds the banner and the two lists with the page's margin around
+// them.
 var dragPageSize = image.Pt(680, 460)
 
-// dragWindow drives the drag and drop page through a router, as a window
-// does.
 type dragWindow struct {
 	r   input.Router
 	g   *gallery
@@ -45,8 +43,7 @@ func (d *dragWindow) frame() {
 	d.r.Frame(gtx.Ops)
 }
 
-// pointer queues one pointer event and lays out a frame. A Drag is a
-// Move with the button down, as a window delivers it.
+// A Drag is a Move with the button down, as a window delivers it.
 func (d *dragWindow) pointer(kind pointer.Kind, p image.Point) {
 	e := pointer.Event{Kind: kind, Source: pointer.Mouse, Position: f32.Pt(float32(p.X), float32(p.Y))}
 	if kind == pointer.Press || kind == pointer.Drag {
@@ -59,8 +56,7 @@ func (d *dragWindow) pointer(kind pointer.Kind, p image.Point) {
 	d.frame()
 }
 
-// dragRowsOrigin returns the top left corner of the first row of the
-// first list, in the page's frame.
+// The point is in the page's frame.
 func dragRowsOrigin(g *gallery, c tokens.PlatformColors) image.Point {
 	gtx := layout.Context{
 		Ops:         new(op.Ops),
@@ -73,8 +69,7 @@ func dragRowsOrigin(g *gallery, c tokens.PlatformColors) image.Point {
 	return image.Pt(inset, banner+inset+title+gtx.Dp(dragTitleGap)+gtx.Dp(dragBoxPad))
 }
 
-// strongest returns the largest distance of a pixel in r from fill, as
-// the sum of the three channel differences.
+// The distance is the sum of the three channel differences.
 func strongest(img *image.RGBA, r image.Rectangle, fill color.NRGBA) int {
 	best := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -91,11 +86,6 @@ func sameRGB(a color.RGBA, b color.NRGBA) bool {
 	return a.R == b.R && a.G == b.G && a.B == b.B
 }
 
-// TestDragBetweenListsGoldens drags the second row of the first list
-// over the second list, and stores the page while the drag is in
-// progress: the row's image follows the pointer over the second list's
-// rows, and the line marks the place between its two rows. The release
-// then moves the row there.
 func TestDragBetweenListsGoldens(t *testing.T) {
 	for _, sc := range schemes() {
 		t.Run(sc.name, func(t *testing.T) {
@@ -132,7 +122,6 @@ func TestDragBetweenListsGoldens(t *testing.T) {
 			}
 
 			img := golden.Capture(t, dragPageSize, d.w)
-			// The line is in the accent fill.
 			line := sc.colors.AccentFill
 			if got := dragdrop.FromTokens(sc.colors).Line; got != line {
 				t.Errorf("style line = %v, want the accent fill %v", got, line)

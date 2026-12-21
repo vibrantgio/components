@@ -15,16 +15,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// textSizeNames name the goldens of the text sizes the page shows.
+// These name the goldens, in the order of textSizeShown.
 var textSizeNames = [len(textSizeShown)]string{"smallest", "platform", "largest"}
 
-// textSizePageSize is the size the whole page is written out at for a look
-// with fresh eyes: the banner and the three lists with the page's margin.
+// The size holds the banner and the three lists with the page's margin.
 var textSizePageSize = image.Pt(920, 500)
 
-// TestContentListTextSizeGoldens stores the content list at the smallest, the
-// platform's and the largest text size, in both schemes. Every row has one
-// height at each text size, and the selected row's fill spans that height.
 func TestContentListTextSizeGoldens(t *testing.T) {
 	for _, sc := range schemes() {
 		for i, size := range textSizeShown {
@@ -61,7 +57,6 @@ func TestContentListTextSizeGoldens(t *testing.T) {
 	}
 }
 
-// TestTextSizePageDump writes the whole page out for a look with fresh eyes.
 // It skips unless -gallery.dump names a directory.
 func TestTextSizePageDump(t *testing.T) {
 	if *dumpDir == "" {

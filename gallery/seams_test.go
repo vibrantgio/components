@@ -13,58 +13,44 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The seam is the run of the page's own fill between what one section draws
-// and the heading of the next. It is the section's own margin at both ends —
-// the same number above the family and below it — so a column of three dozen
-// families reads as one column rather than as three dozen boxes of assorted
-// padding.
+// The seam is the section's own margin at both ends, the same number above the
+// family and below it, so a column of three dozen families reads as one column
+// rather than as three dozen boxes of assorted padding.
 //
-// A shadow or an antialiased edge lands a few pixels into that run, which is
-// what a shadow is for; seamBleed is how much of it may go that way before the
-// section is touching what is next to it rather than sitting clear of it.
-//
-// It is five because the platform's floating shadow reaches 24 px and the
-// margin is 20: a section whose body floats — the notifications column, the
-// popover — spends the difference on its shadow, and does so at every
-// coverage the ramp can still be told from the page at.
+// A shadow or an antialiased edge lands a few pixels into the seam. seamBleed
+// is five because the platform's floating shadow reaches 24 px and the margin
+// is 20: a section whose body floats spends the difference on its shadow.
 const (
 	seamGap   = int(inventory.SectionPadY)
 	seamBleed = 5
 )
 
-// seamProbe is the run of the page's own fill laid out under a section so that
-// anything the body draws past its own slot has somewhere to land and be
-// counted.
+// The probe gives anything the body draws past its own slot somewhere to land
+// and be counted.
 const seamProbe = 96
 
-// seamTolerance is how far a pixel has to sit from the page's own fill before it
-// counts as something drawn. One level is dithering and rounding; three is a
-// mark.
+// A pixel counts as something drawn when it sits this far from the page's own
+// fill. One level is dithering and rounding; three is a mark.
 const seamTolerance = 3
 
-// seamMeasure is one section's seams, in pixels of the captured page.
+// The values are in pixels of the captured page.
 type seamMeasure struct {
 	name string
-	// top is the distance from the heading's rule to the first row the body
-	// draws in; bottom is the distance from the last row it draws in to the
-	// heading of the section below. Zero or less is one section drawn over
-	// the next.
+	// top runs from the heading's rule to the first row the body draws in;
+	// bottom runs from the last row it draws in to the heading of the section
+	// below. Zero or less is one section drawn over the next.
 	top, bottom int
-	// left is the first column the body draws in, measured from the page's
-	// own edge.
+	// left is measured from the page's own edge.
 	left int
 	// `drawn` is how tall what the body draws measures, and slot is the run the
 	// section asked for.
 	drawn, slot int
 }
 
-// TestSectionSeams measures every seam on the everything page, in both
-// schemes, and holds each one to the section margin. It is the standing check
-// that no family runs into the heading under it and that none of them sits in
-// a hole of its own: both are a slot that disagrees with what the body draws,
-// and both are invisible to a test that only asks whether the page renders.
-//
-// Run it with -v to read the numbers.
+// A family that runs into the heading under it and a family that sits in a
+// hole of its own are both a slot that disagrees with what the body draws, and
+// both are invisible to a test that only asks whether the page renders. Run it
+// with -v to read the numbers.
 func TestSectionSeams(t *testing.T) {
 	for _, sc := range schemes() {
 		inv := testInventory(t)
@@ -93,9 +79,7 @@ func TestSectionSeams(t *testing.T) {
 	}
 }
 
-// measureSeam captures one section on its own — the group banner the column
-// puts above it, its heading, its slot, and a run of the bare page under it —
-// and reads the seams off the pixels rather than off what the layout claimed.
+// It reads the seams off the pixels rather than off what the layout claimed.
 func measureSeam(t *testing.T, inv *inventory.Inventory, c tokens.PlatformColors, s inventory.Section) seamMeasure {
 	t.Helper()
 	items := inv.GroupItems(c, inventory.Group{Name: "Probe", Sections: []inventory.Section{s}})
@@ -155,11 +139,9 @@ func absDiff(a, b uint8) int {
 	return int(b - a)
 }
 
-// naturalHeight is what a section's body measures when nothing bounds it: the
-// height its slot has to be for the body to be laid out unsqueezed. A body
-// that expands into whatever it is handed returns the bound itself, which is
-// how such a body is told apart from one that has a height of its own. The
-// body is told the section surface of c, the fill it stands on.
+// A body that expands into whatever it is handed returns the bound itself,
+// which is how such a body is told apart from one that has a height of its
+// own.
 func naturalHeight(c tokens.PlatformColors, s inventory.Section) int {
 	var ops op.Ops
 	gtx := layout.Context{

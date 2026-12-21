@@ -11,17 +11,12 @@ import (
 	"github.com/vibrantgio/components/golden"
 )
 
-// sliderGridSize holds the slider page's grid with its margin.
+// The size holds the slider page's grid with its margin.
 var sliderGridSize = image.Pt(904, 176)
 
-// sliderPageSize is the size the whole page is written out at for a look
-// with fresh eyes: the banner and the grid.
+// The size holds the banner and the grid.
 var sliderPageSize = image.Pt(920, 300)
 
-// TestSliderGoldens stores the slider page's grid in both schemes: a slider
-// without steps, a slider with steps and the text size slider with its
-// symbols, enabled and disabled, with the knob at the high end and in the
-// middle. The middle of the text size slider is the platform's text size.
 func TestSliderGoldens(t *testing.T) {
 	for _, sc := range schemes() {
 		name := "slider-" + sc.name
@@ -40,7 +35,6 @@ func TestSliderGoldens(t *testing.T) {
 	}
 }
 
-// TestSliderPageDump writes the whole page out for a look with fresh eyes.
 // It skips unless -gallery.dump names a directory.
 func TestSliderPageDump(t *testing.T) {
 	if *dumpDir == "" {

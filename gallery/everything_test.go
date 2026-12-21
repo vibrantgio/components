@@ -21,45 +21,32 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// dumpDir, when set, makes TestEverythingDump write the whole page out as
-// PNG tiles instead of skipping. It is a diagnostic and never a comparison:
-// the page is far taller than a stored golden should be, and looking at it
-// whole is a review step, not a test.
-//
-//	go test . -gallery.dump=/tmp/everything
+// The dump is a diagnostic and never a comparison: the page is far taller than
+// a stored golden should be, and looking at it whole is a review step, not a
+// test.
 var dumpDir = flag.String("gallery.dump", "", "write the everything page to this directory as PNG tiles")
 
-// pageWidth is the width every stored section image is measured at — wide
-// enough that the shell's three columns and the pricing tiers are not
-// squeezed into a shape no window would show them in.
+// The width is wide enough that the shell's three columns and the pricing
+// tiers are not squeezed into a shape no window would show them in.
 const pageWidth = 900
 
-// tileHeight bounds one captured image. The whole page is several times a
-// screen tall and past what a headless window will allocate in one piece, so
-// the dump comes out in tiles.
-//
-// It is set well clear of every group rather than close to one. A group that
-// crosses the bound is stored as two files instead of one, so a group sitting
-// a few pixels under it has its whole stored image renamed and re-cut the day
-// a section grows by a row — a diff that says nothing about what changed. The
-// tallest group measures 4319 px at [pageWidth]; 8000 leaves every group in
-// one tile with most of a tile to spare, and stays far under what a headless
-// window will allocate in one piece.
+// The whole page is past what a headless window will allocate in one piece, so
+// the dump comes out in tiles. The bound is set well clear of every group: a
+// group that crosses it is stored as two files, and a group a few pixels under
+// it is re-cut the day a section grows by a row.
 const tileHeight = 8000
 
-// testInventory builds the inventory a test draws from.
-//
-// Two things differ from the running gallery, both so that the same bytes
-// come out on any machine: the shaper resolves no system fonts, and the icon
-// set is pinned to one platform rather than taken from the host.
+// Two things differ from the running gallery, both so that the same bytes come
+// out on any machine: the shaper resolves no system fonts, and the icon set is
+// pinned to one platform rather than taken from the host.
 func testInventory(t *testing.T) *inventory.Inventory {
 	t.Helper()
 	return inventory.NewForOS(tokens.DefaultTypography.DeterministicShaper(), "darwin")
 }
 
-// testGallery builds the window's state without a window behind it: enough for
-// the inventory pages and the sidebar, and nothing for the per-family pages,
-// whose live components newGallery builds against a real one.
+// The state has no window behind it: it is enough for the inventory pages and
+// the sidebar, and nothing for the per-family pages, whose live components
+// newGallery builds against a real window.
 func testGallery(t *testing.T) *gallery {
 	t.Helper()
 	g := &gallery{shaper: tokens.DefaultTypography.DeterministicShaper(), drag: newDragDemo(), textSizeLists: newTextSizeLists(), sliders: newSliderDemo()}
@@ -84,11 +71,8 @@ func schemes() []scheme {
 	}
 }
 
-// TestGroupGoldens stores one image per group per scheme. A group is the unit
-// because the question these images answer is the everything page's own —
-// is every family present, labelled, and drawn — and a family that stopped
-// rendering shows up in its group's image whether or not anyone thought to
-// name it in a test.
+// A group is the unit because a family that stopped rendering shows up in its
+// group's image whether or not anyone thought to name it in a test.
 func TestGroupGoldens(t *testing.T) {
 	for _, sc := range schemes() {
 		sc := sc
@@ -115,11 +99,8 @@ func TestGroupGoldens(t *testing.T) {
 	}
 }
 
-// TestEverythingRenders lays the whole page out at once, in both schemes,
-// and asserts that it comes out taller than the sum of its parts is short.
-// It is the cheap standing check that the page still assembles — the stored
-// images say what it looks like, this says it exists at all — and it runs
-// where no GPU does.
+// This test is the cheap standing check that the page still assembles, and it
+// runs where no GPU does.
 func TestEverythingRenders(t *testing.T) {
 	for _, sc := range schemes() {
 		inv := testInventory(t)
@@ -146,15 +127,11 @@ func TestEverythingRenders(t *testing.T) {
 	}
 }
 
-// TestFrameDraws lays the sidebar out with every page selected, and the whole
-// window out on each inventory page, in both schemes and with no window
-// behind it. It is the check that the entries added to the sidebar are
-// answered everywhere they are indexed — a nav slot that outran its slice, or
-// a page constant that no longer names the page it used to, is a panic here
-// and not a crash on someone's first click.
-//
-// The per-family pages are left out because their state belongs to the live
-// components newGallery builds against a window, which a test has none of.
+// A nav slot that outran its slice, or a page constant that no longer names
+// the page it used to, is a panic here and not a crash on someone's first
+// click. The per-family pages are left out because their state belongs to the
+// live components newGallery builds against a window, which a test has none
+// of.
 func TestFrameDraws(t *testing.T) {
 	g := testGallery(t)
 
@@ -182,8 +159,8 @@ func TestFrameDraws(t *testing.T) {
 	}
 }
 
-// TestSectionNamesUnique guards the stored images: two sections sharing a
-// name would share a file, and the second would silently overwrite the first.
+// Two sections sharing a name would share a file, and the second would
+// silently overwrite the first.
 func TestSectionNamesUnique(t *testing.T) {
 	inv := testInventory(t)
 	seen := map[string]bool{}
@@ -203,8 +180,7 @@ func TestSectionNamesUnique(t *testing.T) {
 	}
 }
 
-// TestEverythingDump writes the page out for a look with fresh eyes. It skips
-// unless -gallery.dump names a directory.
+// It skips unless -gallery.dump names a directory.
 func TestEverythingDump(t *testing.T) {
 	if *dumpDir == "" {
 		t.Skip("gallery: pass -gallery.dump=DIR to write the page out")
@@ -236,11 +212,8 @@ func TestEverythingDump(t *testing.T) {
 	}
 }
 
-// ── Test-side layout helpers ──────────────────────────────────────────────────
-
-// `onBackground` paints the appearance's own window plane under w, so a
-// captured image shows what the page shows rather than whatever the
-// framebuffer held. The text w draws is told that it stands on that plane.
+// The window plane goes under w, so a captured image shows what the page shows
+// rather than whatever the framebuffer held.
 func onBackground(c tokens.PlatformColors, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, c.WindowBackground, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -248,8 +221,6 @@ func onBackground(c tokens.PlatformColors, w layout.Widget) layout.Widget {
 	}
 }
 
-// shiftUp draws w with its top dy pixels above the viewport, clipped to it.
-// It is how a page taller than one capture comes out in pieces.
 func shiftUp(w layout.Widget, dy int) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
@@ -261,9 +232,8 @@ func shiftUp(w layout.Widget, dy int) layout.Widget {
 	}
 }
 
-// measure lays w out off-screen at width on the window background of c and
-// reports the size to capture it at, capped at maxHeight. The text is told the
-// fill the capture paints, so it measures at the stem weight it draws at.
+// The text is told the fill the capture paints, so it measures at the stem
+// weight it draws at.
 func measure(c tokens.PlatformColors, w layout.Widget, width, maxHeight int) image.Point {
 	var ops op.Ops
 	gtx := layout.Context{

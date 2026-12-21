@@ -1,6 +1,3 @@
-// The text size page: one content list at the smallest, the platform's and
-// the largest text size, side by side.
-
 package main
 
 import (
@@ -21,28 +18,25 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The page's own measurements. The circle's size, its inset and its ring
-// are Reminders' completion circle, measured in "What a control inside a
-// row measures" in organisation/reference/macos/controls.md. The circle,
-// its ring and the gap after it follow the text size through
-// list.State.BesideText. The circle's inset keeps its measured size.
+// MEASURED: the circle's size, its inset and its ring are Reminders'
+// completion circle, in "What a control inside a row measures" in
+// organisation/reference/macos/controls.md. The circle, its ring and the gap
+// after it follow the text size through list.State.BesideText; the circle's
+// inset keeps its measured size.
 const (
-	textSizePageInset unit.Dp = 24  // the margin around the three lists
-	textSizeListW     unit.Dp = 260 // the width of one list
-	textSizeListGap   unit.Dp = 24  // the space between two lists
-	textSizeTitleGap  unit.Dp = 8   // the space between a list's title and the list
-	circleInset       unit.Dp = 15  // the space before the completion circle
-	circleSize        unit.Dp = 18  // the completion circle's diameter
-	circleRing        unit.Dp = 1   // the completion circle's ring width
-	circleTextGap     unit.Dp = 10  // the space between the circle and the text, at the platform's text size
-	// contentListRows is the number of rows a list holds. The list's height
-	// holds them at the largest text size.
-	contentListRows = 8
-	// contentListSelected is the row the lists show selected.
+	textSizePageInset unit.Dp = 24 // the margin around the three lists
+	textSizeListW     unit.Dp = 260
+	textSizeListGap   unit.Dp = 24
+	textSizeTitleGap  unit.Dp = 8  // the space between a list's title and the list
+	circleInset       unit.Dp = 15 // the space before the completion circle
+	circleSize        unit.Dp = 18 // the completion circle's diameter
+	circleRing        unit.Dp = 1  // the completion circle's ring width
+	circleTextGap     unit.Dp = 10 // the space between the circle and the text, at the platform's text size
+	// The list's height holds this many rows at the largest text size.
+	contentListRows     = 8
 	contentListSelected = 1
 )
 
-// contentListItems are the rows' text.
 var contentListItems = [contentListRows]string{
 	"Write the release notes",
 	"Answer the support mail",
@@ -54,11 +48,9 @@ var contentListItems = [contentListRows]string{
 	"Water the plants",
 }
 
-// textSizeShown are the text sizes the page shows, in the order it lays
-// them out.
+// The page lays them out in this order; 0 is the platform's text size.
 var textSizeShown = [3]tokens.TextSize{tokens.TextSizeSmallest, 0, tokens.TextSizeLargest}
 
-// newTextSizeLists returns a list state for each text size the page shows.
 func newTextSizeLists() [len(textSizeShown)]*list.State {
 	var sts [len(textSizeShown)]*list.State
 	for i := range sts {
@@ -67,15 +59,12 @@ func newTextSizeLists() [len(textSizeShown)]*list.State {
 	return sts
 }
 
-// contentListHeight is the height of a list: its rows at the largest text
-// size.
 func contentListHeight(gtx layout.Context) int {
 	s := list.NewState()
 	s.SetContentRows(tokens.Comfortable, tokens.TextSizeLargest)
 	return contentListRows * s.ContentRowHeight(gtx.Metric)
 }
 
-// pageTextSize lays out the page in the current scheme.
 func (g *gallery) pageTextSize(gtx layout.Context) layout.Dimensions {
 	c := g.colors()
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -96,8 +85,6 @@ func (g *gallery) pageTextSize(gtx layout.Context) layout.Dimensions {
 	)
 }
 
-// titledContentList lays out the content list at size under a title that
-// names the text size.
 func (g *gallery) titledContentList(c tokens.PlatformColors, i int, size tokens.TextSize) layout.Widget {
 	title := fmt.Sprintf("%g pt", size.Points())
 	if size.IsPlatform() {
@@ -117,10 +104,6 @@ func (g *gallery) titledContentList(c tokens.PlatformColors, i int, size tokens.
 	}
 }
 
-// contentList lays out the page's content list in st at the text size size,
-// across the constraints' maximum, on the window's plane. Row
-// contentListSelected is selected. Each row holds the completion circle and
-// one line of text in the Body role at the text size.
 func (g *gallery) contentList(gtx layout.Context, c tokens.PlatformColors, st *list.State, size tokens.TextSize) layout.Dimensions {
 	plane := c.WindowBackground
 	paint.FillShape(gtx.Ops, plane, clip.Rect{Max: gtx.Constraints.Max}.Op())

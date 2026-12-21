@@ -8,9 +8,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestInputsPageShowsTheBorderlessField asserts that the inputs page holds
-// the borderless text field in each state its goldens hold, and that every
-// row draws.
 func TestInputsPageShowsTheBorderlessField(t *testing.T) {
 	g := testGallery(t)
 	rows := g.borderlessFieldRows()

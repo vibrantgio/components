@@ -25,9 +25,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The focused-specimens sheet's own measurements. Every number here belongs to
-// the sheet rather than to a component: a specimen pads itself and nothing
-// around it.
+// These numbers belong to the sheet rather than to a component: a specimen
+// pads itself and nothing around it.
 const (
 	focusSheetW           = 800 // the capture's width in px, at 1 px per dp
 	focusPanePadX unit.Dp = 16  // air a surface pane holds left and right
@@ -39,24 +38,19 @@ const (
 	focusTriggerW unit.Dp = 150 // the width the dropdown trigger is bounded to
 )
 
-// surface is one row of the sheet: a fill and what the platform calls it.
 type surface struct {
 	name string
 	fill stdcolor.NRGBA
 }
 
-// focusSurfaces are the fills the sheet shows a focused control on. Three
-// rather than one because the claim under review is that the ring does not
-// move with the surface, and a specimen on one fill cannot carry a claim
-// about three. The focus ring carries a coverage rather than a colour, so
-// every cell has to say what it is composited onto or the ring lands on the
-// window's surface whatever the pane under it is painted in.
-//
-// Two of them can BE one fill: the card and the chrome material both read
-// #f7f7f7 in the light appearance, measured apart off different windows and
-// landed together. A row drawn twice at one fill is one test drawn twice and
-// says nothing the first row did not, so coinciding fills are shown as the one
-// row they are, named for both surfaces.
+// Three fills rather than one, because the claim under review is that the ring
+// does not move with the surface. The focus ring carries a coverage rather
+// than a colour, so every cell has to say what it is composited onto or the
+// ring lands on the window's surface whatever the pane under it is painted in.
+// A row drawn twice at one fill is one test drawn twice and says nothing the
+// first row did not, so coinciding fills, such as the card and the
+// chrome material in the light appearance, are shown as the one row they are,
+// named for both surfaces.
 func focusSurfaces(c tokens.PlatformColors) []surface {
 	var rows []surface
 	for _, s := range []surface{
@@ -73,16 +67,6 @@ func focusSurfaces(c tokens.PlatformColors) []surface {
 	return rows
 }
 
-// TestFocusedSpecimensGolden stores one image per appearance of every
-// focusable family in this library, focused, standing side by side on each of
-// three surfaces. It is the image the single-colour rule is reviewed against:
-// fifteen cells whose rings either agree or visibly do not.
-//
-// The ring is the platform's own keyboardFocusIndicator, which carries a
-// coverage, so each cell flattens it onto the fill it stands on; what the
-// sheet shows is that one name lands consistently on three fills rather than
-// three names being chosen.
-//
 // One image per appearance rather than one per surface, because the claim is
 // about what the rows share; a per-surface image would show each row agreeing
 // with itself and say nothing about the next.
@@ -94,8 +78,6 @@ func TestFocusedSpecimensGolden(t *testing.T) {
 	}
 }
 
-// focusSheet builds the sheet: one surface pane per row, each carrying its own
-// name and one focused specimen of every family that can take the keyboard.
 func focusSheet(t *testing.T, c tokens.PlatformColors) layout.Widget {
 	t.Helper()
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -107,10 +89,9 @@ func focusSheet(t *testing.T, c tokens.PlatformColors) layout.Widget {
 	return inventory.Column(rows)
 }
 
-// focusPane is one surface's row: that fill behind a caption and the
-// specimens standing on it. The caption stands inside the pane rather than
-// beside it — a label naming a surface while sitting on a different one is a
-// label about the row and not about the surface.
+// The caption stands inside the pane rather than beside it: a label naming a
+// surface while sitting on a different one is a label about the row and not
+// about the surface.
 func focusPane(c tokens.PlatformColors, name string, fill stdcolor.NRGBA, shaper *text.Shaper) layout.Widget {
 	specimens := []layout.Widget{
 		fixedWidth(focusButtonW, button.Render(shaper, "Button", c, tokens.Spacing, tokens.Radius,
@@ -144,7 +125,6 @@ func focusPane(c tokens.PlatformColors, name string, fill stdcolor.NRGBA, shaper
 	return paneOn(fill, inset(focusPanePadX, focusPanePadY, body))
 }
 
-// paneOn paints fill behind w, sized to what w draws.
 func paneOn(fill stdcolor.NRGBA, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		m := op.Record(gtx.Ops)
@@ -168,8 +148,8 @@ func hspace(d unit.Dp) layout.Widget {
 	}
 }
 
-// bounded caps what w may lay itself out to without demanding it: a chip is
-// sized to its own content and would report a banner's width if handed one.
+// The bound is a cap and not a demand: a chip is sized to its own content and
+// would report a banner's width if handed one.
 func bounded(d unit.Dp, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = 0

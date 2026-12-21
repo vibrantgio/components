@@ -1,6 +1,3 @@
-// The drag and drop page: two lists side by side, and a row moves to
-// another place in its own list or into the other list by drag and drop.
-
 package main
 
 import (
@@ -20,29 +17,23 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The page's own measurements. They belong to the page, not to a
-// component.
+// These measurements belong to the page, not to a component.
 const (
-	dragPageInset unit.Dp = 24  // the margin around the two lists
-	dragListW     unit.Dp = 280 // the width of one list
-	dragListGap   unit.Dp = 24  // the space between the two lists
-	dragTitleGap  unit.Dp = 8   // the space between a list's title and its box
-	dragBoxPad    unit.Dp = 4   // the space inside a box above the first row
-	dragRowInsetX unit.Dp = 10  // the space before a row's text
-	// dragBoxRows is the number of rows a box is tall. It is one more
-	// than the items of both lists, so the place after the last item
-	// always has a row of its own.
+	dragPageInset unit.Dp = 24 // the margin around the two lists
+	dragListW     unit.Dp = 280
+	dragListGap   unit.Dp = 24
+	dragTitleGap  unit.Dp = 8  // the space between a list's title and its box
+	dragBoxPad    unit.Dp = 4  // the space inside a box above the first row
+	dragRowInsetX unit.Dp = 10 // the space before a row's text
+	// A box is one row taller than the items of both lists, so the place after
+	// the last item always has a row of its own.
 	dragBoxRows = 9
 )
 
-// dragRowH is the height of one row: the platform's content list row.
 var dragRowH = unit.Dp(tokens.Comfortable.ContentListRowHeight)
 
-// dragTitles are the titles of the two lists, in sequence order.
 var dragTitles = [2]string{"Inbox", "Today"}
 
-// dragDemo is the page's state: the drag area and the two lists it moves
-// rows between.
 type dragDemo struct {
 	st    dragdrop.State
 	lists [2][]string
@@ -65,8 +56,6 @@ func newDragDemo() *dragDemo {
 	}}
 }
 
-// apply moves the row of m: it removes the row at From and inserts it in
-// the destination list at the index the row has after the move.
 func (d *dragDemo) apply(m dragdrop.Move) {
 	from := d.lists[m.From.Sequence]
 	row := from[m.From.Index]
@@ -75,7 +64,6 @@ func (d *dragDemo) apply(m dragdrop.Move) {
 	d.lists[m.To.Sequence] = slices.Insert(to, m.Index(), row)
 }
 
-// pageDragDrop lays out the page in the current scheme.
 func (g *gallery) pageDragDrop(gtx layout.Context) layout.Dimensions {
 	c := g.colors()
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -87,8 +75,6 @@ func (g *gallery) pageDragDrop(gtx layout.Context) layout.Dimensions {
 	)
 }
 
-// dragLists lays out the two lists inside one drag area, and applies the
-// moves of the rows that landed.
 func (g *gallery) dragLists(c tokens.PlatformColors) layout.Widget {
 	d := g.drag
 	style := dragdrop.FromTokens(c)
@@ -119,7 +105,6 @@ func (g *gallery) dragLists(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// dragTitleHeight is the height of a list's title line.
 func (g *gallery) dragTitleHeight(gtx layout.Context, c tokens.PlatformColors) int {
 	m := op.Record(gtx.Ops)
 	h := g.label(gtx, dragTitles[0], vgcolor.Flatten(c.Label, c.WindowBackground), bold(roles.Body)).Size.Y
@@ -127,8 +112,6 @@ func (g *gallery) dragTitleHeight(gtx layout.Context, c tokens.PlatformColors) i
 	return h
 }
 
-// dragList lays out list seq: its title over a box of rows on the
-// content fill.
 func (g *gallery) dragList(gtx layout.Context, c tokens.PlatformColors, seq, w, titleH, boxH int) {
 	d := g.drag
 	g.label(gtx, dragTitles[seq], vgcolor.Flatten(c.Label, c.WindowBackground), bold(roles.Body))
@@ -171,7 +154,6 @@ func (g *gallery) dragList(gtx layout.Context, c tokens.PlatformColors, seq, w, 
 	off.Pop()
 }
 
-// dragRow draws one row's text, centred in the row's height.
 func (g *gallery) dragRow(gtx layout.Context, c tokens.PlatformColors, s string) layout.Dimensions {
 	size := gtx.Constraints.Min
 	// The label measures its own line box, so that the text is centred.
@@ -185,9 +167,8 @@ func (g *gallery) dragRow(gtx layout.Context, c tokens.PlatformColors, s string)
 	return layout.Dimensions{Size: size}
 }
 
-// dragImage draws the dragged row as it is in its list: the row's text
-// with no fill of its own, as the platform draws the image of a dragged
-// list row.
+// The image has no fill of its own, as the platform draws the image of a
+// dragged list row.
 func (g *gallery) dragImage(c tokens.PlatformColors) dragdrop.Image {
 	return func(gtx layout.Context, from dragdrop.Place) layout.Dimensions {
 		return g.dragRow(gtx, c, g.drag.lists[from.Sequence][from.Index])

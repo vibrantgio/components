@@ -1,7 +1,3 @@
-// Package main is the Components gallery — one page per Phase 1 component.
-// Every variant and every a11y mode is visible; interactions are live.
-//
-// Run: go run github.com/vibrantgio/components/gallery
 package main
 
 import (
@@ -47,9 +43,8 @@ import (
 	ivgraster "github.com/vibrantgio/ivg/raster/gio"
 )
 
-// pageNames is the sidebar, in order. Everything comes first because it is the
-// page the whole surface is judged on; the per-family pages that follow are
-// for close-up work on one component at a time.
+// Everything comes first because it is the page the whole surface is judged
+// on.
 var pageNames = []string{
 	"Everything",
 	"Button", "Chip", "Inputs", "List", "Paragraph", "Icon", "Layout", "A11y", "Initial", "Stream",
@@ -76,7 +71,8 @@ const (
 	pageMarkdown
 )
 
-// The halves of the scheme control, in the order they are laid out.
+// The order of these constants is the order in which the halves of the scheme
+// control are laid out.
 const (
 	schemeLightSegment = iota
 	schemeDarkSegment
@@ -88,17 +84,12 @@ type gallery struct {
 	page   int
 	nav    []widget.Clickable
 
-	// The whole published surface, built once from static state. The
-	// everything page and the two inventory pages draw it; the per-family
-	// pages do not.
 	inv  *inventory.Inventory
 	dark bool
-	// One per segment of the scheme control, indexed by schemeLightSegment
-	// and schemeDarkSegment: each half is its own target, so a press names
-	// the scheme under it.
+	// Indexed by schemeLightSegment and schemeDarkSegment. Each half is its
+	// own target, so a press names the scheme under it.
 	schemeBtn [2]widget.Clickable
 
-	// Interactive components obtained via rx.First()
 	btnLive       layout.Widget
 	btnCompare    layout.Widget
 	springBtnLive layout.Widget
@@ -109,64 +100,51 @@ type gallery struct {
 	rbBLive       layout.Widget
 	ddLive        layout.Widget
 
-	// Chip page: one live chip per surface.
 	chipLive   []layout.Widget
 	chipClicks []int
 
-	// Button page
 	btnClicks        int
 	btnCompareClicks int
 	springBtnClicks  int
 
-	// Scroll state — one per page, allocated once so scroll position survives frames.
+	// One per page, allocated once so the scroll position survives frames.
 	scrollSt []*list.State
 
-	// List page: one state per LayoutScrollbar variant so the two lists
-	// scroll independently.
+	// One state per LayoutScrollbar variant, so the two lists scroll
+	// independently.
 	listSt        *list.State
 	listOverlaySt *list.State
 	listItems     []string
 
-	// Scrollbar demo (List page): a tall fake-content column laid out with a
-	// raw layout.List (its Position is readable, unlike list.State's) plus a
-	// standalone scrollbar driven by FromListPosition fractions.
+	// The scrollbar demo uses a raw layout.List because its Position is
+	// readable, unlike list.State's.
 	sbList  layout.List
 	sbState *scrollbar.State
 	sbItems []string
 
-	// Paragraph page: persistent link-interaction state plus the themed style
-	// whose OnLinkClick records the last activated URL.
 	paraState   *paragraph.State
 	paraStyle   paragraph.Style
 	paraLastURL string
 	paraClicks  int
 
-	// Icon page
 	iconReg   *icon.Registry
 	ivgWidget layout.Widget
 
-	// A11y page
 	a11ySub rx.Subscription
 	prefsMu sync.Mutex
 	prefs   a11y.A11yPrefs
 
-	// Initial page
 	initVal initial.Value[time.Time]
 
-	// Stream page
 	streamObserver rx.Observer[string]
 	streamSub      rx.Subscription
 	streamMu       sync.Mutex
 	streamMsg      string
 	streamSend     widget.Clickable
 
-	// Drag and drop page
-	drag *dragDemo
-	// textSizeLists are the states of the text size page's lists, one per
-	// text size it shows.
+	drag          *dragDemo
 	textSizeLists [len(textSizeShown)]*list.State
-	// sliders are the slider page's sliders.
-	sliders *sliderDemo
+	sliders       *sliderDemo
 }
 
 func main() {
@@ -185,8 +163,6 @@ func main() {
 }
 
 func run(w *app.Window) error {
-	// The theme's cached Roboto shaper (theme tokens.DefaultTypography),
-	// shared by every static Render* variant and label on the pages.
 	shaper := tokens.DefaultTypography.Shaper()
 	g := newGallery(w, shaper)
 	defer g.cleanup()
@@ -213,15 +189,15 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		g.scrollSt[i] = list.NewState()
 	}
 	g.inv = inventory.New(shaper)
-	// The platform's Show scroll bars setting, read once where the window is
-	// composed. The inventory's fences and tables draw their bars with it.
+	// The platform's Show scroll bars setting is read once, where the window
+	// is composed.
 	bar := scrollbar.FromTokens(tokens.PlatformLight, pagePlane)
 	if desktop.ScrollBars() == desktop.ScrollBarsAlways {
 		bar = bar.Always()
 	}
 	g.inv.SetScrollbar(bar)
 
-	// Static theme observable — emits once synchronously, so First() returns immediately.
+	// rx.Of emits once synchronously, so First() returns immediately.
 	th := rx.Of(theme.Default())
 
 	var err error
@@ -249,9 +225,9 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		log.Printf("springbutton: %v", err)
 	}
 
-	// One live chip per surface. Each is a real component with its own
-	// clickable, so the page answers the pointer and the Tab key rather than
-	// showing a drawing of a chip that does.
+	// Each is a real component with its own clickable, so the page answers the
+	// pointer and the Tab key rather than showing a drawing of a chip that
+	// does.
 	g.chipLive = make([]layout.Widget, len(chipSpecimens))
 	g.chipClicks = make([]int, len(chipSpecimens))
 	for i, lv := range chipSpecimens {
@@ -314,7 +290,6 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		log.Printf("dropdown: %v", err)
 	}
 
-	// List demo.
 	g.listSt = list.NewState()
 	g.listOverlaySt = list.NewState()
 	g.listItems = make([]string, 50)
@@ -322,7 +297,6 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		g.listItems[i] = fmt.Sprintf("Item %d — virtual scrolling: only visible rows are laid out", i+1)
 	}
 
-	// Scrollbar demo: tall fake content plus a standalone bar.
 	g.sbList = layout.List{Axis: layout.Vertical}
 	g.sbState = scrollbar.NewState()
 	g.sbItems = make([]string, 100)
@@ -330,7 +304,6 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		g.sbItems[i] = fmt.Sprintf("Fake content row %d of %d", i+1, len(g.sbItems))
 	}
 
-	// Paragraph: live link state; OnLinkClick carries gtx.
 	g.paraState = paragraph.NewState()
 	g.paraStyle = paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, pagePlane)
 	g.paraStyle.OnLinkClick = func(_ layout.Context, url string) {
@@ -339,8 +312,6 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		w.Invalidate()
 	}
 
-	// Icon registry — register the IVG icon and obtain a render layout.Widget
-	// from it.
 	g.iconReg = icon.New()
 	g.iconReg.Register("info", icon.FromIVG(inventory.ActionInfoIVG))
 	if ic, ok := g.iconReg.Icon("info"); ok {
@@ -355,7 +326,6 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		}
 	}
 
-	// A11y: live OS preference polling on Goroutine scheduler.
 	g.a11ySub = a11y.Live(2*time.Second).Subscribe(rx.GoroutineContext(), func(p a11y.A11yPrefs, err error, done bool) {
 		if !done {
 			g.prefsMu.Lock()
@@ -365,7 +335,6 @@ func newGallery(w *app.Window, shaper *text.Shaper) *gallery {
 		}
 	})
 
-	// Stream: mvu/stream.Value[string] for the producer/consumer demo.
 	var streamObs rx.Observable[string]
 	g.streamObserver, streamObs = stream.Value("")
 	g.streamSub = streamObs.Subscribe(rx.GoroutineContext(), func(msg string, err error, done bool) {
@@ -389,8 +358,6 @@ func (g *gallery) cleanup() {
 	}
 }
 
-// ── Frame layout ──────────────────────────────────────────────────────────────
-
 func (g *gallery) frame(gtx layout.Context) layout.Dimensions {
 	paint.FillShape(gtx.Ops, g.chrome().WindowBackground, clip.Rect{Max: gtx.Constraints.Max}.Op())
 	gtx = typeset.WithFill(gtx, g.chrome().WindowBackground)
@@ -406,9 +373,8 @@ func (g *gallery) sidebar(gtx layout.Context) layout.Dimensions {
 	gtx.Constraints = layout.Exact(image.Pt(w, gtx.Constraints.Max.Y))
 	c := g.chrome()
 
-	// The gallery's own rail is a sidebar, so it is drawn in the
-	// chrome material — which in the light appearance is the window's own plane
-	// exactly, and is told apart from it by the seam alone.
+	// The gallery's own rail is a sidebar, so it is drawn in the chrome
+	// material.
 	paint.FillShape(gtx.Ops, c.SidebarMaterial, clip.Rect{Max: gtx.Constraints.Max}.Op())
 	paint.FillShape(gtx.Ops, vgcolor.Flatten(c.Separator, c.SidebarMaterial),
 		clip.Rect(image.Rect(w-1, 0, w, gtx.Constraints.Max.Y)).Op())
@@ -436,8 +402,6 @@ func (g *gallery) sidebar(gtx layout.Context) layout.Dimensions {
 			}
 			return g.nav[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				sz := image.Pt(gtx.Constraints.Max.X, gtx.Dp(unit.Dp(40)))
-				// Only the selected entry carries a fill of its own, so an
-				// unselected entry lets the rail's own fill show through.
 				if active {
 					paint.FillShape(gtx.Ops, c.SelectedContentBackground, clip.Rect{Max: sz}.Op())
 					gtx = typeset.WithFill(gtx, c.SelectedContentBackground)
@@ -490,8 +454,6 @@ func (g *gallery) content(gtx layout.Context) layout.Dimensions {
 	}
 	return layout.Dimensions{}
 }
-
-// ── Button page ───────────────────────────────────────────────────────────────
 
 func (g *gallery) pageButton(gtx layout.Context) layout.Dimensions {
 	return g.scrollPage(gtx, g.scrollSt[pageButton], func(gtx layout.Context) layout.Dimensions {
@@ -610,16 +572,9 @@ func (g *gallery) buttonVariantRows() []layout.FlexChild {
 	return cs
 }
 
-// ── Chip page ─────────────────────────────────────────────────────────────────
-
-// chipSpecimens are the fills the chip page puts a live chip on: the content
-// plane, the platform's grouped box, and the chrome material. The chip's rim,
-// its focus ring and its press tint each carry a coverage rather than a
-// colour, so each lands as whatever it is composited onto and one specimen on
-// one fill demonstrates nothing about the component. Three do. The title on
-// each is a summary rather than a verb, which is the whole of what separates a
-// chip from a button: what a pane is showing, what a list is filtered by,
-// which model a conversation is on.
+// The chip's rim, its focus ring and its press tint each carry a coverage
+// rather than a colour, so each lands as whatever it is composited onto and
+// one specimen on one fill demonstrates nothing about the component.
 var chipSpecimens = []struct {
 	title   string
 	desc    string
@@ -678,9 +633,8 @@ func (g *gallery) pageChip(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// surfacePane draws content over a fill of its own, sized to what the
-// content measured — the fill goes down after the content is recorded,
-// because the pane's size is the content's and nothing knows it sooner.
+// The fill goes down after the content is recorded, because the pane's size is
+// the content's and nothing knows it sooner.
 func (g *gallery) surfacePane(fill color.NRGBA, content layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		m := op.Record(gtx.Ops)
@@ -691,8 +645,6 @@ func (g *gallery) surfacePane(fill color.NRGBA, content layout.Widget) layout.Wi
 		return dims
 	}
 }
-
-// ── Inputs page ───────────────────────────────────────────────────────────────
 
 func (g *gallery) pageInputs(gtx layout.Context) layout.Dimensions {
 	return g.scrollPage(gtx, g.scrollSt[pageInputs], func(gtx layout.Context) layout.Dimensions {
@@ -812,9 +764,6 @@ func (g *gallery) textFieldVariantRows() []layout.FlexChild {
 	return cs
 }
 
-// borderlessFieldRows are the borderless text field's static states, each
-// on the content fill: the placeholder while the field holds the keyboard,
-// a title, a title that wraps, and a selected run.
 func (g *gallery) borderlessFieldRows() []layout.FlexChild {
 	const (
 		short = "Write the release notes"
@@ -961,8 +910,6 @@ func (g *gallery) dropdownVariantRows() []layout.FlexChild {
 	return cs
 }
 
-// ── List page ─────────────────────────────────────────────────────────────────
-
 func (g *gallery) pageList(gtx layout.Context) layout.Dimensions {
 	return g.scrollPage(gtx, g.scrollSt[pageList], func(gtx layout.Context) layout.Dimensions {
 		cs := []layout.FlexChild{
@@ -989,11 +936,6 @@ func (g *gallery) pageList(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// listScrollbarDemo lays out the 50-item list twice, side by side, via
-// list.LayoutScrollbar: the left column anchors the bar with Occupy (a
-// reserved gutter narrows the rows), the right with Overlay (the bar floats
-// over full-width rows). Each column has its own list.State so they scroll
-// independently.
 func (g *gallery) listScrollbarDemo(gtx layout.Context) layout.Dimensions {
 	return complayout.InsetXY(24, 12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(unit.Dp(400))
@@ -1026,10 +968,6 @@ func (g *gallery) listScrollbarDemo(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// scrollbarDemo lays out a 300dp-tall fake-content column with a standalone
-// scrollbar beside it. The bar's fractions come from FromListPosition over the
-// raw layout.List position, and scrollbar drags and track clicks are fed back
-// into the list via ScrollDistance.
 func (g *gallery) scrollbarDemo(gtx layout.Context) layout.Dimensions {
 	return complayout.InsetXY(24, 12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(unit.Dp(300))
@@ -1062,10 +1000,6 @@ func (g *gallery) scrollbarDemo(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// ── Paragraph page ────────────────────────────────────────────────────────────
-
-// paragraphSpans is the demo paragraph exercising the span model: regular,
-// bold, italic, monospace, explicit colour, explicit size, and two links.
 func paragraphSpans() []paragraph.SpanStyle {
 	return []paragraph.SpanStyle{
 		{Content: "Paragraph lays out "},
@@ -1162,8 +1096,6 @@ func (g *gallery) pageParagraph(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// ── Icon page ─────────────────────────────────────────────────────────────────
-
 func (g *gallery) pageIcon(gtx layout.Context) layout.Dimensions {
 	return g.scrollPage(gtx, g.scrollSt[pageIcon], func(gtx layout.Context) layout.Dimensions {
 		cs := []layout.FlexChild{
@@ -1204,8 +1136,6 @@ func (g *gallery) pageIcon(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, cs...)
 	})
 }
-
-// ── Layout page ───────────────────────────────────────────────────────────────
 
 func (g *gallery) pageLayout(gtx layout.Context) layout.Dimensions {
 	red := color.NRGBA{R: 0xef, G: 0x44, B: 0x44, A: 0xff}
@@ -1267,8 +1197,6 @@ func (g *gallery) pageLayout(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// ── A11y page ─────────────────────────────────────────────────────────────────
-
 func (g *gallery) pageA11y(gtx layout.Context) layout.Dimensions {
 	g.prefsMu.Lock()
 	prefs := g.prefs
@@ -1329,8 +1257,6 @@ func (g *gallery) prefRow(gtx layout.Context, name string, value bool) layout.Di
 	)
 }
 
-// ── Initial page ──────────────────────────────────────────────────────────────
-
 func (g *gallery) pageInitial(gtx layout.Context) layout.Dimensions {
 	firstFrame := g.initVal.GetOrSet(time.Now)
 
@@ -1369,8 +1295,6 @@ func (g *gallery) pageInitial(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, cs...)
 	})
 }
-
-// ── Stream page ─────────────────────────────────────────────────────────
 
 func (g *gallery) pageStream(gtx layout.Context) layout.Dimensions {
 	if g.streamSend.Clicked(gtx) {
@@ -1420,8 +1344,6 @@ func (g *gallery) pageStream(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// ── Shared helpers ────────────────────────────────────────────────────────────
-
 func (g *gallery) scrollPage(gtx layout.Context, st *list.State, body func(layout.Context) layout.Dimensions) layout.Dimensions {
 	items := []layout.Widget{body}
 	return list.Layout(gtx, st, items, func(gtx layout.Context, w layout.Widget) layout.Dimensions {
@@ -1460,9 +1382,8 @@ func (g *gallery) variantRow(gtx layout.Context, lbl string, bg, fg color.NRGBA,
 	})
 }
 
-// The fill the per-family pages stand on and the two foregrounds they write
-// in. Those pages draw the light appearance whatever the everything page's
-// control says, so the surface is one value and the platform's label
+// The per-family pages draw the light appearance whatever the everything
+// page's control says, so the surface is one value and the platform's label
 // coverages are flattened onto it once rather than per frame.
 var (
 	pagePlane = tokens.PlatformLight.ControlBackground
@@ -1470,18 +1391,14 @@ var (
 	pageMuted = vgcolor.Flatten(tokens.PlatformLight.SecondaryLabel, pagePlane)
 )
 
-// roles is the type set the gallery's own labels are set in.
 var roles = tokens.DefaultTypography
 
-// bold answers style at the bold weight.
 func bold(style tokens.TextStyle) tokens.TextStyle {
 	style.Weight = tokens.WeightBold
 	return style
 }
 
-// label draws s on one line in a typography role. The role gives the size,
-// the typeface and the weight, and col against the fill gtx carries gives the
-// stem weight. The line box is the text's own.
+// The stem weight comes from col against the fill gtx carries.
 func (g *gallery) label(gtx layout.Context, s string, col color.NRGBA, style tokens.TextStyle) layout.Dimensions {
 	m := op.Record(gtx.Ops)
 	paint.ColorOp{Color: col}.Add(gtx.Ops)

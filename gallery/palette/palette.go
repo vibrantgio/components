@@ -1,21 +1,3 @@
-// Package palette draws the platform's colour set: every name in the set, in
-// the order the set carries them, with the value each name has in both
-// appearances.
-//
-// There is no derivation to show. The set is a recording — read off the
-// platform under the aqua and darkAqua appearances, with the fills the
-// platform paints but gives no name to measured off stored captures — so the
-// only thing a page about it can say is what each name is, what it is worth
-// in each appearance, and where it carries a coverage rather than a colour.
-// That last is the reason a swatch alone will not do: a label, a seam, an
-// overlay and the focus ring are black or white at a coverage, and a page
-// that showed them as opaque chips would be showing colours the platform
-// never paints.
-//
-// Every function is a pure function of the [tokens.PlatformColors] handed in,
-// plus the chrome colours and type roles a caller states in [Chrome] and
-// [Type]; nothing reads a default set, so the same code draws either
-// appearance and a test can capture it without a window.
 package palette
 
 import (
@@ -37,27 +19,23 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Chrome is the story's own frame: the four colours it draws with that are
-// not the set it is describing. Stated by the caller rather than derived
-// here, since a heading band belongs to the page the story sits in.
+// The caller states these colours, since a heading band belongs to the page
+// the story sits in.
 type Chrome struct {
-	// Surface is the fill a section's heading band carries.
+	// A section's heading band carries this fill.
 	Surface stdcolor.NRGBA
-	// Seam is the rule under a heading band and between two rows.
+	// Drawn as the rule under a heading band and between two rows.
 	Seam stdcolor.NRGBA
-	// Text is the reading foreground: section labels, their captions, and
-	// every name and value on the board.
+	// Drawn for section labels, their captions, and every name and value on
+	// the board.
 	Text stdcolor.NRGBA
-	// Muted is the least pronounced of the four: the column heads over the
-	// board.
+	// Drawn for the column heads over the board.
 	Muted stdcolor.NRGBA
 }
 
-// Type is the story's view of the theme's typography: the roles it draws
-// directly, as textdraw styles, plus the shaper it draws them with. The
-// shaper is a field rather than read off a [tokens.Typography] here, since
-// callers may need either the theme's cached shaper or a deterministic one
-// for reproducible captures.
+// The shaper is a field rather than read off a [tokens.Typography] here, since
+// callers may need either the theme's cached shaper or a deterministic one for
+// reproducible captures.
 type Type struct {
 	Shaper *text.Shaper
 	Head   textdraw.TextStyle // column heads over the board
@@ -66,28 +44,23 @@ type Type struct {
 	Small  textdraw.TextStyle // values and captions
 }
 
-// The frame measurements the story shares with the pages it stands in.
+// The story shares these frame measurements with the pages it stands in.
 const (
-	// captionGap is what a section's caption stands off the title beside it.
+	// A section's caption stands this far off the title beside it.
 	captionGap unit.Dp = 14
-	// hairline is a resting outline: the rule under a heading band, the frame
-	// round a swatch.
+	// The width of the rule under a heading band and of the frame round a
+	// swatch.
 	hairline unit.Dp = 1
-	// ellipsis is the mark a run of text is drawn with when it was cut short. One
-	// mark, so a reader meets one sign for one fact wherever a line stopped
-	// early.
+	// There is one mark, so a reader meets one sign for one fact wherever a
+	// line stopped early.
 	ellipsis = "…"
 )
 
-// The section's dimensions.
-//
-// The heading rows are the column's own frame at the column's own sizes:
-// this story stands among a page of labelled sections, and a heading a few
-// points off the ones around it reads as a heading from somewhere else.
-// Everything inside them is measured to what it holds.
+// The heading rows are the column's own frame at the column's own sizes: this
+// story stands among a page of labelled sections, and a heading a few points
+// off the ones around it reads as a heading from somewhere else.
 const (
-	// SectionHeadH is a section heading, at the height a page of labelled
-	// sections gives its own.
+	// The height a page of labelled sections gives its own section heading.
 	SectionHeadH unit.Dp = 32
 
 	// SetNameW is the column the platform names stand in, SetValueW the
@@ -97,26 +70,22 @@ const (
 	SetValueW  unit.Dp = 132
 	SetSwatchW unit.Dp = 26
 	SetRowH    unit.Dp = 22
-	// SetColGap is the air between two columns of the board.
+	// The space between two columns of the board.
 	SetColGap unit.Dp = 14
 )
 
-// The section's label and caption.
 const (
 	SetLabel = "The platform's colour set"
 	SetHint  = "in the order the set carries them · a coverage is written after the value it is a coverage of"
-	// HintSep joins one caption clause to the next and is the seam [FitHint]
-	// truncates at.
-	HintSep = " · "
-	// LightHead and DarkHead name the two appearance columns.
+	// FitHint truncates a caption at this separator.
+	HintSep   = " · "
 	LightHead = "Light"
 	DarkHead  = "Dark"
-	// NameHead names the column the names stand in.
-	NameHead = "Name"
+	NameHead  = "Name"
 )
 
-// Rows is the story as rows of a page's column: the set under its own
-// heading.
+// Nothing in this package reads a default set, so the same code draws either
+// appearance and a test can capture it without a window.
 func Rows(p Chrome, c tokens.PlatformColors, ty Type) []layout.Widget {
 	return []layout.Widget{
 		Heading(p, c, ty, SetLabel, SetHint),
@@ -124,9 +93,6 @@ func Rows(p Chrome, c tokens.PlatformColors, ty Type) []layout.Widget {
 	}
 }
 
-// Heading labels one section, with what it is at the leading edge and how to
-// read it at the trailing one — the two-part label a page of labelled sections
-// carries, on the surface that page's headings stand on.
 func Heading(p Chrome, c tokens.PlatformColors, ty Type, title, hint string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SectionHeadH))
@@ -150,11 +116,10 @@ func Heading(p Chrome, c tokens.PlatformColors, ty Type, title, hint string) lay
 	}
 }
 
-// FitHint is a section's caption cut to the room it has: whole clauses
-// dropped from the tail (never a mid-word cut), and nothing marks the cut —
-// clauses are written tail-droppable on purpose, in an order that keeps the
-// load-bearing ones first. With room for not even the leading clause, the
-// caption is dropped whole rather than shown as a fragment.
+// Nothing marks the cut: clauses are written tail-droppable on purpose, in an
+// order that keeps the load-bearing ones first. With room for not even the
+// leading clause, the caption is dropped whole rather than shown as a
+// fragment.
 func FitHint(gtx layout.Context, ty Type, hint string, room int) string {
 	if natural(gtx, ty.Shaper, ty.Small, hint) <= room {
 		return hint
@@ -167,14 +132,11 @@ func FitHint(gtx layout.Context, ty Type, hint string, room int) string {
 	return longestHead(gtx, ty.Shaper, ty.Small, heads, "", room)
 }
 
-// FitLine is one line of the board cut to the room its column has, never at a
-// mid-word boundary. It tries a clause cut first (at the comma inside a line,
-// the slash between two names, or [HintSep]), which leaves a shorter true
-// sentence rather than an interrupted one. Failing that it falls back to a
-// word boundary with a trailing ellipsis, since a mid-sentence cut must say
-// that it stopped. With room for not even the first word, the line is handed
-// to the shaper whole and is drawn with whatever truncation it gives: a dropped line
-// would leave a cell with a colour and no name at all.
+// A clause cut leaves a shorter true sentence rather than an interrupted one.
+// A word cut carries a trailing ellipsis, since a mid-sentence cut must say
+// that it stopped. With room for not even the first word, the shaper gets the
+// line whole: a dropped line would leave a cell with a colour and no name at
+// all.
 func FitLine(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, line string, room int) string {
 	if room <= 0 || natural(gtx, shaper, style, line) <= room {
 		return line
@@ -188,11 +150,10 @@ func FitLine(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, 
 	return line
 }
 
-// LineHeads is every head this line can be cut down to, longest first: the
-// head at each of its clause boundaries when clauses is set, and the head at
-// each of its word boundaries when it is not. A boundary is a space; a clause
-// boundary is a space preceded by the line's own punctuation, which is
-// trimmed off the head so it never ends in a dangling separator.
+// The heads come longest first, cut at clause boundaries when clauses is set
+// and at word boundaries when it is not. A clause boundary is a space preceded
+// by the line's own punctuation, which is trimmed off the head so it never
+// ends in a dangling separator.
 func LineHeads(line string, clauses bool) []string {
 	var heads []string
 	for i := len(line) - 1; i > 0; i-- {
@@ -210,9 +171,8 @@ func LineHeads(line string, clauses bool) []string {
 	return heads
 }
 
-// longestHead is the first of these heads that fits the room with the tail on
-// the end of it, and "" when none of them does. The heads arrive longest first,
-// so the first that fits is the most of the line that could be kept.
+// The heads arrive longest first, so the first that fits is the most of the
+// line that could be kept. The result is "" when none of them fits.
 func longestHead(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, heads []string, tail string, room int) string {
 	for _, head := range heads {
 		if natural(gtx, shaper, style, head+tail) <= room {
@@ -222,19 +182,15 @@ func longestHead(gtx layout.Context, shaper *text.Shaper, style textdraw.TextSty
 	return ""
 }
 
-// fillText is [textdraw.FillText] at the stem weight of fg against the fill
-// gtx carries.
+// The stem weight comes from fg against the fill gtx carries.
 func fillText(gtx layout.Context, sh *text.Shaper, style textdraw.TextStyle, box image.Rectangle, ax, ay float32, fg stdcolor.NRGBA, s string) {
 	style.Font = typeset.StemFontOn(gtx, style.Font, float32(style.Size), fg)
 	textdraw.FillText(gtx, sh, style, box, ax, ay, fg, s)
 }
 
-// Body lays one section's content out on the content plane, inside the margin
-// every other body in that column keeps.
-//
 // The content is drawn before the fill is painted and replayed over it: the
-// height is the content's own, so the fill cannot be painted until the
-// content is measured.
+// height is the content's own, so the fill cannot be painted until the content
+// is measured.
 func Body(c tokens.PlatformColors, body func(gtx layout.Context, width int) int) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		padX, padY := gtx.Dp(inventory.SectionPadX), gtx.Dp(inventory.SectionPadY)
@@ -250,16 +206,11 @@ func Body(c tokens.PlatformColors, body func(gtx layout.Context, width int) int)
 	}
 }
 
-// setBoard draws the set as a table: the column heads once, then a row per
-// field — its platform name at the leading edge, and its light and dark
-// values beside it, each as a swatch and the value written out.
-//
 // A coverage is composited onto ITS OWN appearance's content plane, not onto
 // the surface the board happens to stand on: white at 0.85 is what a dark
-// label is, and over the light page it would read as very nearly nothing. So
-// the two columns carry the same two swatches in either appearance, and the
-// value beside each is the recorded one, coverage and all — which is the only
-// place a coverage and an opaque colour can be told apart.
+// label is, and over the light page it would read as very nearly nothing. The
+// value beside each swatch is the recorded one, coverage and all, which is the
+// only place a coverage and an opaque colour can be told apart.
 func setBoard(p Chrome, c tokens.PlatformColors, ty Type) func(gtx layout.Context, width int) int {
 	rows := inventory.PlatformColorRows()
 	return func(gtx layout.Context, width int) int {
@@ -268,8 +219,6 @@ func setBoard(p Chrome, c tokens.PlatformColors, ty Type) func(gtx layout.Contex
 		nameW, valueW, swatchW := gtx.Dp(SetNameW), gtx.Dp(SetValueW), gtx.Dp(SetSwatchW)
 		line := gtx.Dp(hairline)
 
-		// The column origins, once: the name, then each appearance's swatch
-		// and the value beside it.
 		nameX := 0
 		lightSwatchX := nameX + nameW + gap
 		lightValueX := lightSwatchX + swatchW + gap
@@ -308,21 +257,13 @@ func setBoard(p Chrome, c tokens.PlatformColors, ty Type) func(gtx layout.Contex
 	}
 }
 
-// typeSection is the inventory section a page borrows to close the story: the
-// whole type stack, every typography role with its name and size.
+// The name of the inventory section that holds the whole type stack.
 const typeSection = "foundations-type"
 
-// sectionTitleSep is the seam an inventory section's title is written with:
-// what the section is, then how to read it. The story's own bands are built
-// from exactly that pair — a label at the leading edge and a caption at the
-// trailing one — so a borrowed title splits into a band with nothing reworded.
+// Inventory section titles are written with this separator, so a borrowed
+// title splits into a label and a caption with nothing reworded.
 const sectionTitleSep = " — "
 
-// TypeScaleRows is the inventory's type stack as two rows in the story's own
-// bands: the heading band the story's own sections are drawn in, over the inventory
-// section's own body. The inventory's own title words are kept, split at the
-// em dash its titles are already written with, so nothing is reworded here. A
-// title with no separator lands as the whole label with no caption.
 func TypeScaleRows(inv *inventory.Inventory, p Chrome, c tokens.PlatformColors, ty Type) []layout.Widget {
 	for _, s := range inv.Foundations(c) {
 		if s.Name != typeSection {
@@ -337,10 +278,8 @@ func TypeScaleRows(inv *inventory.Inventory, p Chrome, c tokens.PlatformColors, 
 	return nil
 }
 
-// scaleBody adapts an inventory section's body to the story body's shape: the
-// story measures its content and reports the height, while a section body is
-// laid out in a slot of the height the section states — bounded, since the
-// type stack measures nothing of its own.
+// A section body is laid out in a slot of the height the section states,
+// bounded, since the type stack measures nothing of its own.
 func scaleBody(s inventory.Section) func(gtx layout.Context, width int) int {
 	return func(gtx layout.Context, width int) int {
 		h := gtx.Dp(s.Height)
@@ -350,14 +289,12 @@ func scaleBody(s inventory.Section) func(gtx layout.Context, width int) int {
 	}
 }
 
-// natural is how wide a string wants to be, unconstrained by the room it is
-// about to be given.
 func natural(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, str string) int {
 	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<20, 1<<20)}
 	return textdraw.MeasureText(gtx, shaper, style, str).X
 }
 
-// strokeRect outlines a rectangle inside its own bounds, which is what a flat
+// The outline is inside the rectangle's own bounds, which is what a flat
 // swatch needs to be visible against a surface of nearly its own colour.
 func strokeRect(gtx layout.Context, r image.Rectangle, width int, c stdcolor.NRGBA) {
 	if width <= 0 {
@@ -369,8 +306,7 @@ func strokeRect(gtx layout.Context, r image.Rectangle, width int, c stdcolor.NRG
 	paint.FillShape(gtx.Ops, c, clip.Rect(image.Rect(r.Max.X-width, r.Min.Y, r.Max.X, r.Max.Y)).Op())
 }
 
-// at offsets the operations w records to origin, leaving the caller's
-// coordinate system untouched.
+// The caller's coordinate system stays untouched.
 func at(gtx layout.Context, origin image.Point, w func(gtx layout.Context)) {
 	defer op.Offset(origin).Push(gtx.Ops).Pop()
 	w(gtx)

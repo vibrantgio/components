@@ -1,7 +1,3 @@
-// The slider page: a slider without steps, a slider with steps and the text
-// size slider with its symbols, enabled and disabled, with the knob at the
-// high end and in the middle.
-
 package main
 
 import (
@@ -18,14 +14,13 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The page's own measurements.
 const (
 	sliderPageInset unit.Dp = 24  // the margin around the grid
 	sliderTitleW    unit.Dp = 120 // the width of the column of row titles
-	sliderW         unit.Dp = 160 // the width of one slider
-	sliderColGap    unit.Dp = 24  // the space between two columns
-	sliderRowGap    unit.Dp = 20  // the space between two rows
-	sliderHeadGap   unit.Dp = 12  // the space between the column titles and the first row
+	sliderW         unit.Dp = 160
+	sliderColGap    unit.Dp = 24
+	sliderRowGap    unit.Dp = 20
+	sliderHeadGap   unit.Dp = 12 // the space between the column titles and the first row
 )
 
 // The rows of the grid, top to bottom.
@@ -45,27 +40,20 @@ const (
 	sliderCols
 )
 
-// sliderRowTitles and sliderColTitles name the rows and the columns.
 var (
 	sliderRowTitles = [sliderRows]string{"Without steps", "With 7 steps", "Text size"}
 	sliderColTitles = [sliderCols]string{"At the end", "In the middle", "Disabled, at the end", "Disabled, in the middle"}
 )
 
-// sliderDemo holds the page's sliders: a state for each slider without the
-// text size, and a text size with its slider for each column of the text
-// size row.
 type sliderDemo struct {
 	knobs [sliderRowTextSize][sliderCols]slider.State
 	sizes [sliderCols]textsize.Value
 	text  [sliderCols]*textsize.Slider
 }
 
-// sliderAtEnd reports whether column col shows the knob at the high end.
 func sliderAtEnd(col int) bool { return col == sliderColEnd || col == sliderColDisabledEnd }
 
-// newSliderDemo returns the page's sliders with the knobs where the columns
-// say: at the high end, or in the middle. The middle of the text size slider
-// is the platform's text size.
+// The middle of the text size slider is the platform's text size.
 func newSliderDemo() *sliderDemo {
 	d := &sliderDemo{}
 	for col := range sliderCols {
@@ -83,7 +71,6 @@ func newSliderDemo() *sliderDemo {
 	return d
 }
 
-// pageSlider lays out the page in the current scheme.
 func (g *gallery) pageSlider(gtx layout.Context) layout.Dimensions {
 	c := g.colors()
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -95,8 +82,6 @@ func (g *gallery) pageSlider(gtx layout.Context) layout.Dimensions {
 	)
 }
 
-// sliderGrid lays out the page's grid with its margin in the scheme c: the
-// column titles, then a row of four sliders under a title for each kind.
 func (g *gallery) sliderGrid(gtx layout.Context, c tokens.PlatformColors) layout.Dimensions {
 	gtx = typeset.WithFill(gtx, c.WindowBackground)
 	secondary := vgcolor.Flatten(c.SecondaryLabel, c.WindowBackground)
@@ -144,7 +129,6 @@ func (g *gallery) sliderGrid(gtx layout.Context, c tokens.PlatformColors) layout
 	})
 }
 
-// slider lays out the slider of row r and column col in the scheme c.
 func (g *gallery) slider(gtx layout.Context, c tokens.PlatformColors, r, col int) layout.Dimensions {
 	disabled := col == sliderColDisabledEnd || col == sliderColDisabledMiddle
 	switch r {
