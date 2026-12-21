@@ -12,9 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// BenchmarkDropdownRender exercises the closed dropdown's `widget(gtx)` for b.N
-// synthetic frames. b.ReportAllocs is enabled so CI can gate on per-frame
-// allocation regressions (>5% threshold).
 func BenchmarkDropdownRender(b *testing.B) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	w := input.RenderDropdown(
@@ -37,8 +34,6 @@ func BenchmarkDropdownRender(b *testing.B) {
 	}
 }
 
-// BenchmarkDropdownRenderOpen benchmarks the open state which additionally
-// draws the option list below the trigger.
 func BenchmarkDropdownRenderOpen(b *testing.B) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	opts := []string{"Option A", "Option B", "Option C"}

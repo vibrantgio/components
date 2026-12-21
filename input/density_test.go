@@ -11,9 +11,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// densityTheme returns a theme whose density is d, with sharp corners for
-// golden determinism (anti-aliased rounded corners vary between GPU context
-// initialisations).
+// Sharp corners keep the goldens deterministic: anti-aliased rounded corners
+// vary between GPU context initialisations.
 func densityTheme(d tokens.Density) theme.Theme {
 	th := theme.Default()
 	th.Density = rx.Of(d)
@@ -21,8 +20,6 @@ func densityTheme(d tokens.Density) theme.Theme {
 	return th
 }
 
-// materialize subscribes to a component observable and returns the last
-// layout.Widget it emitted.
 func materialize(t *testing.T, obs rx.Observable[layout.Widget]) layout.Widget {
 	t.Helper()
 	var w layout.Widget

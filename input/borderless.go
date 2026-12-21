@@ -27,56 +27,42 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// BorderlessTextFieldProps configures a BorderlessTextField instance.
-//
-// The borderless text field is the text field with no bezel: a title edited
-// in its header, a paragraph edited in place. Its text is drawn as the text
-// it edits is drawn, in the same role and the same colour, at the same
-// origin. It keeps the role of the text it edits, and Role names that role.
-// A bordered text field sets its text in the System font role instead.
-// The text stands in the same place while it is edited and after, and
-// nothing moves when the edit begins or ends.
 type BorderlessTextFieldProps struct {
-	// Placeholder is shown while the field is empty, also while the field
-	// holds the keyboard. It leaves when the user types.
 	Placeholder string
 
-	// Description is the screen-reader label. Empty falls back to
+	// It is the screen-reader label. Empty falls back to
 	// Placeholder.
 	Description string
 
-	// Seed, when non-empty, fills the editor when the field instance is
-	// created. Later Seed values have no effect on a live instance.
+	// It fills the editor only when the field instance is created. Later Seed
+	// values have no effect on a live instance.
 	Seed string
 
-	// Role answers the text style of the text the field edits. Nil answers
-	// the Body role.
+	// Nil answers the Body role.
 	Role func(tokens.Typography) tokens.TextStyle
 
-	// Foreground answers the colour of the text the field edits, for the
-	// scheme the field is drawing in. The field flattens it onto Surface.
-	// Nil answers the platform's label colour.
+	// The field flattens it onto Surface. Nil answers the platform's label
+	// colour.
 	Foreground func(tokens.PlatformColors) color.NRGBA
 
-	// Surface answers the opaque fill the field stands on. The field has no
-	// fill of its own: its text, its placeholder and its insertion point are drawn on
-	// this fill. Nil answers the window's own plane.
+	// The field has no fill of its own: its text, its placeholder and its
+	// insertion point are drawn on this fill. Nil answers the window's own
+	// plane.
 	Surface func(tokens.PlatformColors) color.NRGBA
 
-	// FocusTag, if non-nil, is called once when the field instance is
-	// created, with the editor's focus tag.
+	// If non-nil, it is called once when the field instance is created, with
+	// the editor's focus tag.
 	FocusTag func(tag event.Tag)
 
-	// Disabled, if non-nil, disables the field when it emits true.
+	// If non-nil, it disables the field when it emits true.
 	Disabled rx.Observable[bool]
 
-	// OnChange is called with the new value on every text change.
 	OnChange func(gtx layout.Context, text string)
 
-	// OnTyping, if non-nil, is called when what the field's Undo and Redo
-	// keys act on changes. See [Typing]. The text the field is created with
-	// is no change, so a new field holds no typing. A field that loses the
-	// keyboard drops its typing and reports no typing.
+	// It is called when what the field's Undo and Redo keys act on changes.
+	// The text the field is created with is no change, so a new field holds no
+	// typing. A field that loses the keyboard drops its typing and reports no
+	// typing.
 	OnTyping func(gtx layout.Context, typing Typing)
 
 	// A field that holds no typing for an Undo or Redo key gives the key
@@ -84,63 +70,49 @@ type BorderlessTextFieldProps struct {
 	// key to the window after the user typed, until an Undo reverses a
 	// change.
 
-	// Message, if non-nil, causes the field to emit mvu.MessageOp{Message}
-	// on every text change.
+	// If non-nil, the field emits mvu.MessageOp{Message} on every text change.
 	Message any
 
 	// Submit, when true, makes Return a submit and not a line break.
 	// Shift+Return still breaks the line.
 	Submit bool
 
-	// SubmitMessage, if non-nil, is invoked on each submit, and its return
-	// value is emitted as an mvu.MessageOp on the current frame.
+	// It is invoked on each submit, and its return value is emitted as an
+	// mvu.MessageOp on the current frame.
 	SubmitMessage func(text string) any
 
-	// OnSubmit, if non-nil, is invoked on each submit with the editor's
-	// text. The field keeps its text after a submit: the caller that ends
-	// the edit removes the field or makes a new one.
+	// The field keeps its text after a submit: the caller that ends the edit
+	// removes the field or makes a new one.
 	OnSubmit func(gtx layout.Context, text string)
 
-	// Shaper overrides the theme's shaper for this field. Leave it nil in
-	// normal use.
+	// It overrides the theme's shaper. Leave it nil in normal use.
 	Shaper *text.Shaper
 }
 
-// BorderlessState is the explicit visual state of a borderless text field
-// for the static render path.
 type BorderlessState struct {
-	// Surface is the opaque fill the field stands on. The zero value is the
-	// window's own plane.
+	// The zero value is the window's own plane.
 	Surface color.NRGBA
 
-	// Foreground is the colour of the text the field edits. The zero value
-	// is the platform's label colour. It is flattened onto Surface.
+	// The zero value is the platform's label colour. It is flattened onto
+	// Surface.
 	Foreground color.NRGBA
 
-	// Text, when non-empty, is drawn in place of the placeholder.
+	// When non-empty, it is drawn in place of the placeholder.
 	Text string
 
-	// Selection is the run of Text standing selected, a half-open rune
-	// range into it.
+	// A half-open rune range into Text.
 	Selection [2]int
 
 	Focused  bool
 	Disabled bool
 }
 
-// borderlessTokens is the per-emission snapshot a borderless field draws
-// from.
 type borderlessTokens struct {
 	platform tokens.PlatformColors
 	role     tokens.TextStyle
 	shaper   *text.Shaper
 }
 
-// borderlessColors returns the fill the field stands on, the colour of its
-// text, and the colour of its placeholder. The placeholder is the
-// platform's placeholder colour, the colour the bordered field draws its
-// placeholder in. A disabled field draws its text and its placeholder in the
-// platform's disabled control text.
 func borderlessColors(p tokens.PlatformColors, s BorderlessState) (fill, fg, ph color.NRGBA) {
 	fill = surface.Or(s.Surface, p.WindowBackground)
 	fill.A = 0xff
@@ -157,16 +129,9 @@ func borderlessColors(p tokens.PlatformColors, s BorderlessState) (fill, fg, ph 
 	return fill, fg, ph
 }
 
-// BorderlessTextField returns an rx.Observable[layout.Widget] that emits a
-// new layout.Widget whenever the theme or the disabled state changes. The editor's
-// text and focus live in the rx.Defer scope and persist across emissions.
-//
-// The field draws no bezel, no fill, no height floor, no inset and no focus
-// ring. DERIVED: the platform draws no focus ring around a title it edits in
-// place, as Finder's rename and Reminders' title show, and the stored
-// reference holds no measurement of one. The field is as wide as the width
-// it is given and as tall as its text: its lines wrap where a label of the
-// same role wraps them, and the field grows with them.
+// The field draws no focus ring. DERIVED: the platform draws no focus ring
+// around a title it edits in place, as Finder's rename and Reminders' title
+// show, and the stored reference holds no measurement of one.
 func BorderlessTextField(th rx.Observable[theme.Theme], props BorderlessTextFieldProps) rx.Observable[layout.Widget] {
 	disabled := props.Disabled
 	if disabled == nil {
@@ -253,9 +218,7 @@ func BorderlessTextField(th rx.Observable[theme.Theme], props BorderlessTextFiel
 	})
 }
 
-// RenderBorderless produces a layout.Widget for a borderless text field in an
-// explicit visual state, without event processing. It is the static path for
-// golden images. role is the text style of the text the field edits.
+// role is the text style of the text the field edits.
 func RenderBorderless(shaper *text.Shaper, placeholder string, p tokens.PlatformColors, role tokens.TextStyle, s BorderlessState) layout.Widget {
 	tok := borderlessTokens{platform: p, role: role, shaper: shaper}
 	return func(gtx layout.Context) layout.Dimensions {
@@ -263,29 +226,24 @@ func RenderBorderless(shaper *text.Shaper, placeholder string, p tokens.Platform
 	}
 }
 
-// borderlessLabel is the font, the label and the size the field draws its
-// text with on gtx: the role's font at the stem weight of fg on the fill gtx
-// carries, and a label of the role with no line limit. They are the font and
-// the label typeset.Text draws the same text with.
+// The font and the label are the ones that typeset.Text draws the same text
+// with.
 func borderlessLabel(gtx layout.Context, role tokens.TextStyle, fg color.NRGBA) (font.Font, widget.Label, unit.Sp) {
 	return typeset.FontOn(gtx, role, font.Normal, fg), typeset.Label(role, 0), unit.Sp(role.Size)
 }
 
-// paintOf records a paint source of col.
 func paintOf(gtx layout.Context, col color.NRGBA) op.CallOp {
 	rec := op.Record(gtx.Ops)
 	paint.ColorOp{Color: col}.Add(gtx.Ops)
 	return rec.Stop()
 }
 
-// drawBorderlessLive draws a live borderless field around editor.
-//
 // The editor shapes its text with the font, the size and the line height
 // typeset.Text shapes it with, and at the same width, so its glyphs and its
-// line breaks are those of the label. typeset.Layout puts half the line
-// box's deficit above the glyphs, and a widget.Editor puts all of it below
-// them. The field therefore draws the editor that half lower, and the
-// editor's glyphs land on the label's pixels.
+// line breaks are those of the label. typeset.Layout puts half the line box's
+// deficit above the glyphs, and a widget.Editor puts all of it below them. The
+// field therefore draws the editor that half lower, and the editor's glyphs
+// land on the label's pixels.
 func drawBorderlessLive(gtx layout.Context, shaper *text.Shaper, editor *widget.Editor, in *insertion, placeholder, desc string, tok borderlessTokens, s BorderlessState) layout.Dimensions {
 	fill, fg, phColor := borderlessColors(tok.platform, s)
 	gtx = typeset.WithFill(gtx, fill)
@@ -298,8 +256,6 @@ func drawBorderlessLive(gtx layout.Context, shaper *text.Shaper, editor *widget.
 	inner := gtx
 	inner.Constraints = layout.Constraints{Max: image.Pt(width, gtx.Constraints.Max.Y)}
 
-	// The height is the line box of what the field shows: the value, or the
-	// placeholder while the field is empty.
 	shown, shownColor := editor.Text(), fg
 	if placeholderShows(len(shown)) {
 		shown, shownColor = placeholder, phColor
@@ -349,9 +305,6 @@ func drawBorderlessLive(gtx layout.Context, shaper *text.Shaper, editor *widget.
 	return layout.Dimensions{Size: out, Baseline: dims.Baseline}
 }
 
-// drawBorderlessStatic draws a borderless field in an explicit state: the
-// value or the placeholder through typeset.Layout, a selected run over the
-// selection's fill, and the insertion point while it is drawn as focused.
 func drawBorderlessStatic(gtx layout.Context, shaper *text.Shaper, placeholder string, tok borderlessTokens, s BorderlessState) layout.Dimensions {
 	fill, fg, phColor := borderlessColors(tok.platform, s)
 	gtx = typeset.WithFill(gtx, fill)
@@ -379,8 +332,6 @@ func drawBorderlessStatic(gtx layout.Context, shaper *text.Shaper, placeholder s
 		run.Add(gtx.Ops)
 		area.Pop()
 	}
-	// A field drawn as focused draws its insertion point after its value, or
-	// where the text begins beside the prompt. A selected run draws none.
 	if s.Focused && !s.Disabled && !selected {
 		_, lineH := lineBox(inner, shaper, lbl, f, size, shown, paintOf(gtx, shownColor))
 		textF, textLbl, _ := borderlessLabel(gtx, tok.role, fg)
@@ -390,9 +341,6 @@ func drawBorderlessStatic(gtx layout.Context, shaper *text.Shaper, placeholder s
 	return layout.Dimensions{Size: image.Pt(width, dims.Size.Y), Baseline: dims.Baseline}
 }
 
-// borderlessSelection is the box the static path's selected run stands in,
-// for a value on one line. It is [staticSelection] for the role the field
-// edits, across that role's line box.
 func borderlessSelection(gtx layout.Context, shaper *text.Shaper, tok borderlessTokens, s BorderlessState, width int) (image.Rectangle, bool) {
 	box := gtx.Sp(unit.Sp(tok.role.LineHeight))
 	rt := resolvedTokens{platform: tok.platform, body: tok.role}

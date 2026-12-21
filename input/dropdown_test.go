@@ -14,12 +14,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// ---- Golden-image tests ----
-
-// TestDropdownGolden records or diffs the canonical dropdown states. The open
-// menu is recorded in both schemes: its selected row is a per-scheme colour
-// pairing (fill and foreground together, see TestDropdownOptionRowContrast), and a
-// pairing only one scheme is pictured in is a pairing the other can lose.
+// The open menu is recorded in both schemes: its selected row is a per-scheme
+// colour pairing of fill and foreground, and a pairing only one scheme is
+// pictured in is a pairing the other can lose.
 func TestDropdownGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 
@@ -110,15 +107,9 @@ func TestDropdownGolden(t *testing.T) {
 	}
 }
 
-// ---- Accessibility tests ----
-
-// TestDropdownTriggerDrawsThePopUpsHeight checks that the deprecated forwarder
-// carries components/picker's own answer: the trigger is the platform's pop-up
-// button and draws the density's control height, MEASURED at 24 px off the
-// save panel's "File Format:" pop-up. It is not the text field's height —
-// that control measures 27 in the same capture — so the forwarder must not be
-// asserting the field's arithmetic. The drawn trigger is the pointer target,
-// and an option row is its own row, so neither claims a neighbour's pixels.
+// MEASURED at 24 px off the save panel's "File Format:" pop-up. The text field
+// measures 27 in the same capture, so the forwarder must not be asserting the
+// field's arithmetic.
 func TestDropdownTriggerDrawsThePopUpsHeight(t *testing.T) {
 	shaper := defaultShaper(t)
 	var ops op.Ops
@@ -142,8 +133,6 @@ func TestDropdownTriggerDrawsThePopUpsHeight(t *testing.T) {
 	}
 }
 
-// TestDropdownCompactGolden records or diffs the closed dropdown at
-// tokens.Compact through the live pipeline: the compact control height.
 func TestDropdownCompactGolden(t *testing.T) {
 	w := materialize(t, input.Dropdown(rx.Of(densityTheme(tokens.Compact)), input.DropdownProps{
 		Description: "choose",
@@ -155,8 +144,6 @@ func TestDropdownCompactGolden(t *testing.T) {
 	golden.Render(t, "dropdown-light-compact-closed", image.Pt(200, 44), w)
 }
 
-// TestDropdownFocusRingIsVisuallyDistinct confirms the focused state renders
-// differently from the normal state (focus ring must add pixels).
 func TestDropdownFocusRingIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	opts := []string{"Alpha", "Beta", "Gamma"}
@@ -181,8 +168,6 @@ func TestDropdownFocusRingIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestDropdownOpenStateIsVisuallyDistinct confirms the open state renders
-// differently from the closed state (option list must add pixels).
 func TestDropdownOpenStateIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	opts := []string{"Alpha", "Beta", "Gamma"}

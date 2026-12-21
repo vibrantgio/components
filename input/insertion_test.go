@@ -22,13 +22,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// insertionAccent is the colour a live field on the light default theme
-// draws its insertion point in: the measured #178bfb, the platform set's
-// TextInsertionPoint.
+// The light default theme draws the insertion point in the measured #178bfb.
 var insertionAccent = tokens.PlatformLight.TextInsertionPoint
 
-// accentBox is the smallest rectangle holding every pixel of img that reads
-// c exactly, and the number of those pixels.
 func accentBox(img *image.RGBA, c stdcolor.NRGBA) (image.Rectangle, int) {
 	var box image.Rectangle
 	n := 0
@@ -43,8 +39,8 @@ func accentBox(img *image.RGBA, c stdcolor.NRGBA) (image.Rectangle, int) {
 	return box, n
 }
 
-// liveCapture draws w once more on the router's own source, so the field
-// still holds the keyboard while it is captured.
+// It draws w once more on the router's own source, so the field still holds
+// the keyboard while it is captured.
 func liveCapture(t *testing.T, r *gioinput.Router, size image.Point, sheet stdcolor.NRGBA, w layout.Widget) *image.RGBA {
 	t.Helper()
 	return golden.Capture(t, size, onSheet(sheet, func(gtx layout.Context) layout.Dimensions {
@@ -53,10 +49,6 @@ func liveCapture(t *testing.T, r *gioinput.Router, size image.Point, sheet stdco
 	}))
 }
 
-// TestTheInsertionPointIsOneColumnInTheAccent asserts that a bordered and a
-// borderless field draw one insertion point of one width whatever they hold:
-// one column wide and as tall as the text's line, in the accent, empty, after
-// the text and inside it.
 func TestTheInsertionPointIsOneColumnInTheAccent(t *testing.T) {
 	p := tokens.PlatformLight
 	lineH := int(tokens.DefaultTypography.SystemFont.LineHeight)
@@ -120,9 +112,6 @@ func TestTheInsertionPointIsOneColumnInTheAccent(t *testing.T) {
 	}
 }
 
-// TestTheInsertionPointFollowsTheAccent asserts that the insertion point is
-// drawn in the accent row of the platform set the field is themed with, so a
-// themed accent moves it.
 func TestTheInsertionPointFollowsTheAccent(t *testing.T) {
 	if got, want := insertionAccent, (stdcolor.NRGBA{R: 0x17, G: 0x8b, B: 0xfb, A: 0xff}); got != want {
 		t.Fatalf("the light set's accent row for the insertion point is %v, want the measured %v", got, want)
@@ -133,17 +122,15 @@ func TestTheInsertionPointFollowsTheAccent(t *testing.T) {
 	}
 }
 
-// insertionSentinel is a platform set whose TextInsertionPoint is a colour
-// no other row of the set carries. A field that draws its insertion point in
-// any other row, the sidebar's selection among them, draws no pixel of it.
+// Its TextInsertionPoint is a colour no other row of the set carries. A field
+// that draws its insertion point in any other row, the sidebar's selection
+// among them, draws no pixel of it.
 func insertionSentinel() tokens.PlatformColors {
 	p := tokens.PlatformLight
 	p.TextInsertionPoint = stdcolor.NRGBA{R: 0xd0, G: 0x20, B: 0x90, A: 0xff}
 	return p
 }
 
-// insertionKind is one kind of text field, drawn live on a platform set with
-// its placeholder, and drawn static as focused in an explicit state.
 type insertionKind struct {
 	name        string
 	placeholder string
@@ -187,9 +174,6 @@ func insertionKinds() []insertionKind {
 	}
 }
 
-// liveInsertionBox draws kind live on p holding seed, gives it the keyboard
-// and puts the insertion point at the end of the value, and answers the box
-// of the pixels that read p's TextInsertionPoint and their number.
 func liveInsertionBox(t *testing.T, kind insertionKind, p tokens.PlatformColors, seed string) (image.Rectangle, int, *image.RGBA) {
 	t.Helper()
 	var tag event.Tag
@@ -209,13 +193,6 @@ func liveInsertionBox(t *testing.T, kind insertionKind, p tokens.PlatformColors,
 	return box, n, img
 }
 
-// TestEveryFieldKindDrawsTheInsertionPointInItsOwnColour asserts that the
-// bordered, the search and the borderless field draw their insertion point
-// in the platform set's TextInsertionPoint and in no other row, live and
-// static. The static field drawn as focused puts it where the live field
-// puts it with the insertion point at the end of the value: after the last
-// character, or where the text begins when the field is empty. A static
-// field drawn with its value selected draws none.
 func TestEveryFieldKindDrawsTheInsertionPointInItsOwnColour(t *testing.T) {
 	p := insertionSentinel()
 	for _, kind := range insertionKinds() {
@@ -277,8 +254,7 @@ func TestEveryFieldKindDrawsTheInsertionPointInItsOwnColour(t *testing.T) {
 	}
 }
 
-// TestNoInsertionPointBesideASelection asserts that a field holding a
-// selected run draws the run and no insertion point: the selection shows
+// A field holding a selected run draws no insertion point: the selection shows
 // where the typed text goes.
 func TestNoInsertionPointBesideASelection(t *testing.T) {
 	p := tokens.PlatformLight
@@ -303,11 +279,6 @@ func TestNoInsertionPointBesideASelection(t *testing.T) {
 	}
 }
 
-// TestAFieldFocusedByACommandSelectsItsValue asserts that a field that takes
-// the keyboard by a command or by Tab has its whole value selected, with the
-// insertion point at its end, and that the text typed then replaces the
-// value; and that a press in the field's text puts the insertion point where
-// the press is and selects nothing.
 func TestAFieldFocusedByACommandSelectsItsValue(t *testing.T) {
 	const seed = "Draft the notes"
 	n := len(seed)
@@ -407,11 +378,8 @@ func TestAFieldFocusedByACommandSelectsItsValue(t *testing.T) {
 	})
 }
 
-// TestEveryFieldKindKeepsItsPlaceholderWhileItHoldsTheKeyboard asserts that
-// the bordered, the search and the borderless field, live, empty and holding
-// the keyboard, draw their placeholder and the insertion point where the text
-// begins, as TextEdit's find field is measured. After one typed character the
-// field draws no placeholder.
+// The fields draw their placeholder and the insertion point where the text
+// begins, as TextEdit's find field is measured.
 func TestEveryFieldKindKeepsItsPlaceholderWhileItHoldsTheKeyboard(t *testing.T) {
 	p := insertionSentinel()
 	for _, kind := range insertionKinds() {
@@ -428,8 +396,6 @@ func TestEveryFieldKindKeepsItsPlaceholderWhileItHoldsTheKeyboard(t *testing.T) 
 			if n == 0 {
 				t.Fatal("the static field drew no placeholder; this measures nothing")
 			}
-			// pastColumn counts the pixels of ph right of column x where img
-			// differs from want, and where want differs from bare.
 			pastColumn := func(img, want *image.RGBA, x int) (differ, drawn int) {
 				for py := ph.Min.Y; py < ph.Max.Y; py++ {
 					for px := max(x, ph.Min.X); px < ph.Max.X; px++ {

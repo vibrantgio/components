@@ -12,9 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// BenchmarkCheckboxRender exercises the layout.Widget for b.N synthetic frames.
-// b.ReportAllocs is enabled so CI can gate on per-frame allocation
-// regressions (>5% threshold).
 func BenchmarkCheckboxRender(b *testing.B) {
 	w := input.RenderCheckbox(
 		nil,
@@ -37,8 +34,6 @@ func BenchmarkCheckboxRender(b *testing.B) {
 	}
 }
 
-// BenchmarkCheckboxRenderChecked benchmarks the checked state, which draws a
-// solid accent fill and a stroked mark instead of an edged box.
 func BenchmarkCheckboxRenderChecked(b *testing.B) {
 	w := input.RenderCheckbox(
 		nil,

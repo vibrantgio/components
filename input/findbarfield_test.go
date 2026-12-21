@@ -11,16 +11,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestFindBarFieldCountAndClearMarkAreTheMeasuredOnes reads the find bar
-// field's count and clear mark off the drawn pixels in both schemes.
-//
 // MEASURED, textedit-find-match-{light,dark}.png on the field's middle row:
 // the count "8" ends at x=391, the disc runs x 396–406 and the field's edge
-// column is at x=413. So 4 clear columns stand between the count and the disc,
-// and 6 between the disc and the edge. The disc covers 11 columns and 12 rows,
-// y 43–54: it is 11 px round, and its centre falls on a row boundary. The count and the disc are the
-// platform's placeholder text over the field's fill: #808080 on #ffffff
-// light and #9a9a9a on #1e1e1e dark, to one level.
+// column is at x=413. The disc covers 11 columns and 12 rows, y 43–54: it is
+// 11 px round, and its centre falls on a row boundary. The count and the disc
+// are the platform's placeholder text over the field's fill: #808080 on
+// #ffffff light and #9a9a9a on #1e1e1e dark, to one level.
 func TestFindBarFieldCountAndClearMarkAreTheMeasuredOnes(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 22)
@@ -41,10 +37,9 @@ func TestFindBarFieldCountAndClearMarkAreTheMeasuredOnes(t *testing.T) {
 				tokens.DefaultTypography.SystemFont, tokens.Comfortable,
 				input.RenderState{Text: "Gio", Count: "8", Variant: input.FindBar, Surface: p.col.WindowBackground},
 			)))
-			// The edge is the last column off the fill on the field's middle
-			// row. The count and the disc are the columns 20 or more levels
-			// off the fill in any row, the threshold the reference reads
-			// their bounding boxes by; the edge is fainter than that.
+			// The count and the disc are the columns 20 or more levels off the
+			// fill in any row, the threshold the reference reads their
+			// bounding boxes by; the edge is fainter than that.
 			px := func(x, y int) color.NRGBA {
 				c := img.RGBAAt(x, y)
 				return color.NRGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
@@ -101,7 +96,6 @@ func TestFindBarFieldCountAndClearMarkAreTheMeasuredOnes(t *testing.T) {
 			if gap != 4 {
 				t.Errorf("the count ends %d clear columns before the clear mark, want the measured 4", gap)
 			}
-			// The plateau is the darkest pixel light and the lightest dark.
 			plateau := func(x0, x1 int) color.NRGBA {
 				best := p.fill
 				for x := x0; x <= x1; x++ {

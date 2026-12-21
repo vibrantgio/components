@@ -15,10 +15,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestAFieldsTextIsSetInTheSystemFontRole pins the role a live field takes
-// its text from. The theme here sets the System font role's line box at 40 dp
-// and leaves Body at its own: a field set in the System font role draws 40
-// tall, over every measured floor, and one set in Body draws its floor.
+// The theme here sets the System font role's line box at 40 dp and leaves Body
+// at its own: a field set in the System font role draws 40 tall, over every
+// measured floor, and one set in Body draws its floor.
 func TestAFieldsTextIsSetInTheSystemFontRole(t *testing.T) {
 	const tall = 40
 	typ := tokens.DefaultTypography
@@ -56,9 +55,8 @@ func TestAFieldsTextIsSetInTheSystemFontRole(t *testing.T) {
 	}
 }
 
-// TestEachFieldIsItsMeasuredHeight pins each field's Comfortable height to
-// its row in organisation/reference/macos/controls.md. The System font
-// role's 16 dp line is under every floor, so each field draws its floor.
+// Each height is its row in the stored reference's controls.md. The System
+// font role's 16 dp line is under every floor, so each field draws its floor.
 func TestEachFieldIsItsMeasuredHeight(t *testing.T) {
 	gtx := func() layout.Context {
 		return layout.Context{

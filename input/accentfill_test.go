@@ -13,10 +13,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheCheckedBoxAndTheSelectedRadioAreTheMeasuredAccentFill reads the
-// fill of the checked box and of the selected radio button at the values
-// the stored captures measure, one per appearance. MEASURED,
-// keyboard-shortcuts-sheet-{light,dark}.png and
+// MEASURED, keyboard-shortcuts-sheet-{light,dark}.png and
 // system-settings-radios-{light,dark}.png: #157bf5 light and #1b81fb dark.
 // controlAccentColor reports #007aff in both appearances, and the platform
 // draws neither control in it.

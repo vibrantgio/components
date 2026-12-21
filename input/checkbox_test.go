@@ -24,9 +24,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// ---- Golden-image tests ----
-
-// TestCheckboxGolden records or diffs the four canonical checkbox states.
 func TestCheckboxGolden(t *testing.T) {
 	size := image.Pt(44, 44)
 
@@ -35,9 +32,9 @@ func TestCheckboxGolden(t *testing.T) {
 		platform tokens.PlatformColors
 		state    input.CheckboxRenderState
 	}{
-		// Every name carries the component prefix: all four inputs share one
-		// testdata/golden directory, so an unprefixed name risks one golden
-		// file silently serving two different components' renders.
+		// All four inputs share one testdata/golden directory, so an
+		// unprefixed name risks one golden file silently serving two different
+		// components' renders.
 		{"checkbox-light-unchecked", tokens.PlatformLight, input.CheckboxRenderState{}},
 		{"checkbox-dark-unchecked", tokens.PlatformDark, input.CheckboxRenderState{}},
 		{"checkbox-light-checked", tokens.PlatformLight, input.CheckboxRenderState{Checked: true}},
@@ -51,13 +48,6 @@ func TestCheckboxGolden(t *testing.T) {
 	}
 }
 
-// ---- Accessibility tests ----
-
-// TestCheckboxFootprintIsItsMeasuredRow checks the checkbox's visual
-// footprint is the density's measured checkbox row, a square with the
-// measured 16 dp symbol centred in it. That footprint is the pointer target
-// too — the checkbox's row, not its symbol — which TestCheckboxTargetIsItsRow
-// exercises.
 func TestCheckboxFootprintIsItsMeasuredRow(t *testing.T) {
 	var ops op.Ops
 	gtx := layout.Context{
@@ -80,10 +70,6 @@ func TestCheckboxFootprintIsItsMeasuredRow(t *testing.T) {
 	}
 }
 
-// TestCheckboxTargetIsItsRow checks the live checkbox's pointer target is the
-// footprint the symbol is centred in and not the 16 dp symbol: a click in the
-// footprint's corner, clear of the symbol, toggles the value, and a click
-// outside the footprint does not.
 func TestCheckboxTargetIsItsRow(t *testing.T) {
 	var toggled int
 	w := materialize(t, input.Checkbox(rx.Of(theme.Default()), input.CheckboxProps{
@@ -105,10 +91,10 @@ func TestCheckboxTargetIsItsRow(t *testing.T) {
 		r.Frame(ops)
 	}
 
-	drive() // register the input area
+	drive()
 
-	// The footprint's far corner: inside the row, outside the 16 dp symbol
-	// centred in it, which is the only place the two can be told apart.
+	// The footprint's far corner is inside the row and outside the 16 dp
+	// symbol centred in it, which is the only place the two can be told apart.
 	pos := f32.Pt(float32(tokens.Comfortable.CheckboxRowHeight)-1, float32(tokens.Comfortable.CheckboxRowHeight)-1)
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
@@ -130,9 +116,6 @@ func TestCheckboxTargetIsItsRow(t *testing.T) {
 	}
 }
 
-// TestCheckboxCompactGolden records or diffs the checkbox at tokens.Compact
-// through the live pipeline: the 16 dp symbol centred in the Compact control
-// height, which is smaller than the symbol's own row at Comfortable.
 func TestCheckboxCompactGolden(t *testing.T) {
 	w := materialize(t, input.Checkbox(rx.Of(densityTheme(tokens.Compact)), input.CheckboxProps{
 		Description: "opt-in",
@@ -141,8 +124,6 @@ func TestCheckboxCompactGolden(t *testing.T) {
 	golden.Render(t, "checkbox-light-compact-checked", image.Pt(44, 44), w)
 }
 
-// TestCheckboxCheckedIsVisuallyDistinct confirms the checked state renders
-// differently from the unchecked state.
 func TestCheckboxCheckedIsVisuallyDistinct(t *testing.T) {
 	size := image.Pt(44, 44)
 
@@ -167,16 +148,11 @@ func TestCheckboxCheckedIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestCheckboxChecksAreDrawn asserts the check mark itself is present, not
-// merely that the checked state differs in colour from the fill it is drawn
-// on — a colour-only difference reads as a swatch, or as an indeterminate
-// state, to anyone who cannot use hue. It measures how much of the checked
-// box reads as mark versus as fill, in both schemes.
-//
-// The count is a band rather than a number because a stroked figure two
-// pixels wide is mostly its own anti-aliased edge. The band's job is to fail
-// both a mark that vanished and a mark that swallowed the box, not to pin the
-// figure — that is what the goldens are for.
+// A colour-only difference reads as a swatch, or as an indeterminate state, to
+// anyone who cannot use hue. The count is a band rather than a number because
+// a stroked figure two pixels wide is mostly its own anti-aliased edge. The
+// band fails both a mark that vanished and a mark that swallowed the box; the
+// goldens pin the figure.
 func TestCheckboxChecksAreDrawn(t *testing.T) {
 	size := image.Pt(44, 44)
 	for _, scheme := range []struct {
@@ -219,8 +195,6 @@ func TestCheckboxChecksAreDrawn(t *testing.T) {
 	}
 }
 
-// TestCheckboxFocusRingIsVisuallyDistinct confirms the focused state renders
-// differently from the normal state (focus ring must add pixels).
 func TestCheckboxFocusRingIsVisuallyDistinct(t *testing.T) {
 	size := image.Pt(44, 44)
 
@@ -245,21 +219,11 @@ func TestCheckboxFocusRingIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestFocusIsVisibleOnEveryControlInEveryState asserts that the ring colour
-// is absent from every control's resting state and present in its focused
-// state, across every state each control has and in both colour schemes.
-// A colour-only signal is not enough on its own: a chosen radio is already
-// drawn in the accent, so promoting its own edge on focus would move one blue
-// to a neighbouring blue rather than adding a distinguishable mark. The
-// assertion instead counts the ring's own colour at the pixel level, in both
-// the resting and focused renders.
-//
-// It counts the colour the ring lands as rather than the value the platform
-// publishes. The keyboard focus indicator carries a coverage of its own, and
-// focus.RingColor resolves it against what lies under the band before
-// anything is painted — for a checkbox and a radio, the surface the control
-// stands on, which is the window's plane unless the caller says otherwise —
-// so what a capture holds is that opaque answer.
+// A chosen radio is already drawn in the accent, so promoting its own edge on
+// focus would move one blue to a neighbouring blue; the test counts the ring's
+// own colour instead. The keyboard focus indicator carries a coverage of its
+// own, and focus.RingColor resolves it against what lies under the band, so a
+// capture holds that opaque colour and not the published value.
 func TestFocusIsVisibleOnEveryControlInEveryState(t *testing.T) {
 	size := image.Pt(44, 44)
 	shaper := defaultShaper(t)
@@ -341,12 +305,10 @@ func TestFocusIsVisibleOnEveryControlInEveryState(t *testing.T) {
 	}
 }
 
-// nearlyEqual reports whether a captured pixel carries the given colour, to
-// within the three units per channel the GPU's own rounding moves a flat fill
-// by. Alpha is not compared: a translucent fill keeps its own coverage in the
-// capture while the colour it is checked against is the opaque composite, and
-// the colours compared here are nowhere near each other on the three channels
-// that are.
+// The tolerance is the three units per channel the GPU's own rounding moves a
+// flat fill by. Alpha is not compared: a translucent fill keeps its own
+// coverage in the capture, while the colour it is checked against is the
+// opaque composite.
 func nearlyEqual(got stdcolor.RGBA, want stdcolor.NRGBA) bool {
 	const slack = 3
 	off := func(a, b uint8) bool {
@@ -358,13 +320,9 @@ func nearlyEqual(got stdcolor.RGBA, want stdcolor.NRGBA) bool {
 	return !off(got.R, want.R) && !off(got.G, want.G) && !off(got.B, want.B)
 }
 
-// nearerTo reports whether a captured pixel lies closer to the mark than to
-// fill. An anti-aliased figure a couple of pixels wide has an interior of
-// exactly its own colour and edges of everything between the two, so counting exact
-// matches counts the interior only — one pixel, on a dark scheme's mark. The
-// question worth asking of a stroked mark is how much of the box reads as
-// mark rather than as fill, and that is this: squared distance in RGB, the
-// two ends of the blend as the only candidates.
+// An anti-aliased figure a couple of pixels wide has an interior of exactly
+// its own colour and edges of everything between the two, so counting exact
+// matches counts the interior only: one pixel, on a dark scheme's mark.
 func nearerTo(got stdcolor.RGBA, mark, fill stdcolor.NRGBA) bool {
 	d := func(c stdcolor.NRGBA) int {
 		dr := int(got.R) - int(c.R)
@@ -375,11 +333,10 @@ func nearerTo(got stdcolor.RGBA, mark, fill stdcolor.NRGBA) bool {
 	return got.A == 0xff && d(mark) < d(fill)
 }
 
-// switchedOffReadings is the stored reference's switched-off control, one row
-// per appearance. MEASURED, save-panel-untinted-light.png and
-// save-panel-untinted-dark.png: the two "Options:" checkboxes are the only
-// switched-off controls on the sheet and their 16 px boxes read #f2f2f2 and
-// #292929, on sheets of #ffffff and #1e1e1e, with no edge.
+// MEASURED, save-panel-untinted-light.png and save-panel-untinted-dark.png:
+// the two "Options:" checkboxes are the only switched-off controls on the
+// sheet, and their 16 px boxes read #f2f2f2 and #292929 on sheets of #ffffff
+// and #1e1e1e, with no edge.
 var switchedOffReadings = []struct {
 	name     string
 	platform tokens.PlatformColors
@@ -390,16 +347,6 @@ var switchedOffReadings = []struct {
 	{"dark", tokens.PlatformDark, stdcolor.NRGBA{0x1e, 0x1e, 0x1e, 0xff}, stdcolor.NRGBA{0x29, 0x29, 0x29, 0xff}},
 }
 
-// TestTheSwitchedOffBoxIsOneFillAndNoEdge reads the switched-off checkbox off
-// a capture of the component, in both appearances, and against the stored
-// reference's pixels.
-//
-// Two things are read. The fill: the platform's switched-off box, the
-// reference's #f2f2f2 and #292929, on the sheet and on the grouped box alike,
-// never a fill faded over the surface. And the edge: the platform's
-// switched-off box draws no edge column at all, so every row and column of
-// the box carries the interior's own colour.
-//
 // Every row and column is read at the box's own middle, where the measured
 // corner cannot reach and the drawing is flat fill or flat edge.
 func TestTheSwitchedOffBoxIsOneFillAndNoEdge(t *testing.T) {
@@ -464,17 +411,12 @@ func TestTheSwitchedOffBoxIsOneFillAndNoEdge(t *testing.T) {
 	}
 }
 
-// uncheckedReadings is the stored reference's enabled unchecked box, one row
-// per reading. MEASURED, the find bar's Replace box in
-// textedit-find-empty-light.png, textedit-find-untinted-dark.png and
-// textedit-find-empty-dark.png: a 14 px square whose flat interior reads
-// #e6e6e6 on the bar's #ffffff, #343434 on the untinted #1e1e1e and #393e42
-// on the tinted #23292e, with no edge column. MEASURED, the Keyboard
-// Shortcuts sheet's list in keyboard-shortcuts-sheet-{light,dark}.png: a 16 px
-// box reading #d8d8d8 on the row's #efefef light and #4a4d50 on #363a3d dark.
-// MEASURED, keyboard-shortcuts-row-selected-{light,dark}.png: the same box on
-// the selected row in the accent fill, #4086e5 on #1068de light and #3e7dd8
-// on #0e5dce dark.
+// MEASURED, the find bar's Replace box in textedit-find-empty-light.png,
+// textedit-find-untinted-dark.png and textedit-find-empty-dark.png: a 14 px
+// square with no edge column. MEASURED, the Keyboard Shortcuts sheet's list in
+// keyboard-shortcuts-sheet-{light,dark}.png: a 16 px box. MEASURED,
+// keyboard-shortcuts-row-selected-{light,dark}.png: the same box on the
+// selected row in the accent fill.
 var uncheckedReadings = []struct {
 	name      string
 	platform  tokens.PlatformColors
@@ -491,16 +433,6 @@ var uncheckedReadings = []struct {
 	{"dark accent selection", tokens.PlatformDark, stdcolor.NRGBA{0x0e, 0x5d, 0xce, 0xff}, stdcolor.NRGBA{0x3e, 0x7d, 0xd8, 0xff}, true},
 }
 
-// TestTheUncheckedBoxIsAStepApartWithNoEdge reads the enabled unchecked
-// checkbox off a capture of the component and against the stored reference.
-//
-// The step: the platform's separator flattened onto the surface lands on each
-// measured box to the byte, and the box fills with that. On a selected row in
-// the accent fill, white at 51/255 replaces the separator. The edge: the
-// platform's box draws no edge column, so every row and column of the box,
-// read at the box's middle, carries the interior's own colour, and the pixel
-// just outside each side is the surface unblended. Light, the box is darker
-// than its surface; dark, and on the accent selection, it is lighter.
 func TestTheUncheckedBoxIsAStepApartWithNoEdge(t *testing.T) {
 	const size = 44
 	const box = 16
@@ -571,15 +503,8 @@ func TestTheUncheckedBoxIsAStepApartWithNoEdge(t *testing.T) {
 	}
 }
 
-// TestTheSwitchedOffBoxKeepsItsMark asserts that a switched-off box and radio
-// still say whether a value is set, and say it in the colour the switched-off
-// title beside them is drawn in rather than in the accent the platform draws
-// on no switched-off control at all.
-//
 // No stored capture holds a switched-off checked box or a switched-off
-// selected radio, so what is pinned here is the rule and not a pixel: the
-// fill does not move between set and unset, the mark does, and it is the
-// platform's tertiary label over that fill.
+// selected radio, so the test pins the rule and not a pixel.
 func TestTheSwitchedOffBoxKeepsItsMark(t *testing.T) {
 	const size = 44
 
@@ -631,21 +556,12 @@ func TestTheSwitchedOffBoxKeepsItsMark(t *testing.T) {
 	}
 }
 
-// TestTheCheckMarkIsThePlatformsMeasuredShape reads the checked box's mark by
-// the method the reference reads the platform's, in both schemes: its extent
-// and inset, its stroke weight and its long arm's angle.
-//
-// The reading is a coverage per pixel from the accent to the mark's white.
 // Gio blends in linear light, so the test converts each pixel and both end
 // colours from sRGB to linear first and reads the coverage there on the red
-// channel, the channel with the widest range. The platform blends the
-// encoded values, so the reference reads its coverage on those. Both
-// readings are the shape's geometric coverage.
-//
-// Rows 5 to 7 of the box cross the long arm alone. Their coverage centroids
-// give the arm's run across per row down, and so its angle. A row cuts the
-// arm over the weight ÷ sin(angle), so the mean coverage of rows 5 and 6
-// times sin(angle) is the stroke weight.
+// channel, the channel with the widest range. The platform blends the encoded
+// values, so the reference reads its coverage on those. Rows 5 to 7 of the box
+// cross the long arm alone. A row cuts the arm over the weight ÷ sin(angle),
+// so the mean coverage of rows 5 and 6 times sin(angle) is the stroke weight.
 func TestTheCheckMarkIsThePlatformsMeasuredShape(t *testing.T) {
 	const (
 		size       = 44
@@ -730,12 +646,10 @@ func TestTheCheckMarkIsThePlatformsMeasuredShape(t *testing.T) {
 	}
 }
 
-// TestTheFocusedCheckboxRingIsTheMeasuredRing reads the focused checkbox's
-// ring off a capture of the component, in both schemes, across the middle
-// row of the box. MEASURED, checkbox-focused-{light,dark}.png: the ring is
-// 4 px wide, 3 px past the box and 1 px over it, in the keyboard focus
-// indicator at its own coverage over the sheet past the box and over the
-// box's own fill on it. No field edge is under the band.
+// MEASURED, checkbox-focused-{light,dark}.png: the ring is 4 px wide, 3 px
+// past the box and 1 px over it, in the keyboard focus indicator at its own
+// coverage over the sheet past the box and over the box's own fill on it. No
+// field edge is under the band.
 func TestTheFocusedCheckboxRingIsTheMeasuredRing(t *testing.T) {
 	const size, pad = 44, 8
 	const box = 16

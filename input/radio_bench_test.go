@@ -12,9 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// BenchmarkRadioRender exercises the layout.Widget for b.N synthetic frames.
-// b.ReportAllocs is enabled so CI can gate on per-frame allocation
-// regressions (>5% threshold).
 func BenchmarkRadioRender(b *testing.B) {
 	w := input.RenderRadio(
 		nil,
@@ -37,8 +34,6 @@ func BenchmarkRadioRender(b *testing.B) {
 	}
 }
 
-// BenchmarkRadioRenderSelected benchmarks the selected state, which draws the
-// accent disc and the dot on it rather than an edge and a gap.
 func BenchmarkRadioRenderSelected(b *testing.B) {
 	w := input.RenderRadio(
 		nil,

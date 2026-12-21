@@ -27,24 +27,15 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// clearTrail is where the xmark-circle mark's trailing edge stands: the field's
-// outer edge less its trailing inset, which is the hairline the field is
-// drawn with plus the measured [control.TextTrailDp] inside it.
+// The trailing edge is the field's outer edge less its trailing inset, which
+// is the hairline the field is drawn with plus the measured
+// [control.TextTrailDp] inside it.
 const clearTrail = float32(1 + control.TextTrailDp)
 
-// TestSearchFieldGolden records or diffs the search field's three states in
-// both schemes: resting with its prompt, holding a query with the xmark-circle mark
-// beside it, and focused.
-//
-// The three are what separate this control from the text field it is built
-// on — the looking glass is in every one of them, and the xmark-circle mark is in
-// exactly the one that has something to clear.
 func TestSearchFieldGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
 
-	// Zero corner radius keeps the edges sharp, for the reason
-	// TestTextFieldGolden gives.
 	sharpRadius := tokens.RadiusScale{}
 	cases := []struct {
 		name     string
@@ -69,10 +60,9 @@ func TestSearchFieldGolden(t *testing.T) {
 		})
 	}
 
-	// And the compact density, where the field loses height and the marks
-	// inside it do not: the looking glass is drawn at the size the platform
-	// draws it, which is the field's own number and not the density's icon
-	// size.
+	// At the compact density the field loses height and the marks inside it do
+	// not: the looking glass is drawn at the size the platform draws it, which
+	// is the field's own number and not the density's icon size.
 	t.Run("searchfield-light-compact", func(t *testing.T) {
 		w := input.RenderSearch(
 			shaper, "Search",
@@ -83,13 +73,8 @@ func TestSearchFieldGolden(t *testing.T) {
 	})
 }
 
-// TestSearchFieldReservesBothSlots asserts the structure is paid for in
-// layout and not merely painted: a search field spends the same width on its
-// marks whether or not the xmark-circle mark is in its slot, so the text a reader is
-// typing does not reflow the moment the field stops being empty.
-//
-// It is read off the drawn width the placeholder is given, which is the field
-// width less both slots — the same number the editor is laid out in.
+// The test reads the drawn width the placeholder is given, which is the field
+// width less both slots, the same number the editor is laid out in.
 func TestSearchFieldReservesBothSlots(t *testing.T) {
 	shaper := defaultShaper(t)
 	const fieldW = 300
@@ -119,11 +104,6 @@ func TestSearchFieldReservesBothSlots(t *testing.T) {
 	}
 }
 
-// TestSearchFieldClearMarkEmptiesTheField drives a press on the xmark-circle mark
-// through a live search field holding a query, and checks the two things the
-// mark promises: the field is empty afterwards, and the empty query is
-// reported the way a keystroke reports any other — which is what dismisses a
-// consumer's highlight along with the search that caused it.
 func TestSearchFieldClearMarkEmptiesTheField(t *testing.T) {
 	var changes []string
 	type clearMsg struct{}
@@ -160,8 +140,8 @@ func TestSearchFieldClearMarkEmptiesTheField(t *testing.T) {
 		t.Errorf("the clear mark reported %q; it empties the field, so it reports the empty query", got)
 	}
 
-	// And the field is empty afterwards, read off the mark itself: a second
-	// press has nothing to take back and reports nothing.
+	// The test reads the empty field off the mark itself: a second press has
+	// nothing to take back and reports nothing.
 	n := len(changes)
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
@@ -174,9 +154,6 @@ func TestSearchFieldClearMarkEmptiesTheField(t *testing.T) {
 	}
 }
 
-// TestSearchFieldClearMarkPostsTheEmptyChangeOnce presses the xmark-circle mark on a
-// field holding a query and counts what is posted: the empty change is posted
-// once on the frame of the press, the way Escape posts it.
 func TestSearchFieldClearMarkPostsTheEmptyChangeOnce(t *testing.T) {
 	type clearMsg struct{}
 	var changes []string
@@ -209,10 +186,6 @@ func TestSearchFieldClearMarkPostsTheEmptyChangeOnce(t *testing.T) {
 	}
 }
 
-// TestSearchFieldClearsFromOutside drives SearchFieldProps.Clear: the query is
-// taken back by the application rather than by the mark in the field, the
-// empty query is reported the way every other edit is, and the field is empty
-// afterwards.
 func TestSearchFieldClearsFromOutside(t *testing.T) {
 	var (
 		changes []string
@@ -247,7 +220,7 @@ func TestSearchFieldClearsFromOutside(t *testing.T) {
 	}
 	emptied := len(changes)
 
-	// And the field is empty, read off the mark: an emptied field draws no
+	// The test reads the empty field off the mark: an emptied field draws no
 	// clear mark, so a press where it stood takes nothing back.
 	pos := f32.Pt(float32(dims.Size.X)-clearTrail-float32(icon.Size(tokens.Comfortable))/2,
 		float32(dims.Size.Y)/2)
@@ -262,10 +235,6 @@ func TestSearchFieldClearsFromOutside(t *testing.T) {
 	}
 }
 
-// TestSearchFieldSetsTextFromOutside drives SearchFieldProps.SetText: the
-// application gives the field a query, the field reports it the way every
-// other edit is reported, and the whole text is selected with the caret at
-// its end, as a platform field selects its text when it takes the keyboard.
 func TestSearchFieldSetsTextFromOutside(t *testing.T) {
 	var (
 		changes []string
@@ -306,9 +275,8 @@ func TestSearchFieldSetsTextFromOutside(t *testing.T) {
 	}
 }
 
-// onChrome paints the chrome material over the whole capture and lays w on
-// it, which is the surface the chrome variant is measured against: a recess
-// with no edge only reads as one against the chrome material it is cut into.
+// A recess with no edge only reads as one against the chrome material it is
+// cut into.
 func onChrome(fill color.NRGBA, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, fill, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -316,10 +284,6 @@ func onChrome(fill color.NRGBA, w layout.Widget) layout.Widget {
 	}
 }
 
-// TestSearchFieldChromeVariantGolden records the variant a search field takes
-// on chrome — a sidebar, a toolbar: the platform's flat recess, no edge, its
-// ends fully rounded, standing on the chrome material rather than on a fill
-// of the surface beneath it.
 func TestSearchFieldChromeVariantGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -351,11 +315,6 @@ func TestSearchFieldChromeVariantGolden(t *testing.T) {
 	}
 }
 
-// TestSearchFieldChromeVariantIsTheMeasuredRecess reads the three things the
-// measurement settles off the drawn pixels: the recess carries the platform's
-// measured fill, it carries no edge — the row above its middle is the chrome
-// it stands on and not a hairline — and its ends are fully rounded, so the
-// corner a half-height radius cuts away leaves the chrome showing.
 func TestSearchFieldChromeVariantIsTheMeasuredRecess(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 40)
@@ -389,19 +348,12 @@ func TestSearchFieldChromeVariantIsTheMeasuredRecess(t *testing.T) {
 	}
 }
 
-// TestPromptCapBandIsOnTheFieldsCentreRow reads off the drawn pixels what the
-// goldens lock but do not explain: the band the prompt's letters occupy is
-// centred on the field's centre row, in both variants and in both schemes.
-//
-// The platform's own relation, measured the same way: in `mail-window.png`
-// "Search" occupies y 21–31 in a field of y 8–43, a band centre of 26.5
-// against the field's 26.0; in `system-settings-grouped-box-{light,dark}.png`
-// it occupies y 70–80 in a field of y 61–88, 75.5 against 75.0. Both sit half
-// a pixel low, which is where the rounding falls, and that is what this
-// asserts of ours.
-//
-// The scan starts past the looking glass — the symbol's last pixel is at x=21
-// on chrome and x=23 on a form — and runs to well beyond the prompt's last.
+// MEASURED, mail-window.png: "Search" occupies y 21–31 in a field of y 8–43, a
+// band centre of 26.5 against the field's 26.0. MEASURED,
+// system-settings-grouped-box-{light,dark}.png: it occupies y 70–80 in a field
+// of y 61–88, 75.5 against 75.0. Both sit half a pixel low, which is where the
+// rounding falls. The scan starts past the looking glass, whose last pixel is
+// at x=21 on chrome and x=23 on a form.
 func TestPromptCapBandIsOnTheFieldsCentreRow(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 40)
@@ -469,27 +421,11 @@ func TestPromptCapBandIsOnTheFieldsCentreRow(t *testing.T) {
 	}
 }
 
-// TestLeadingInsetIsMeasuredPerVariant reads off the drawn pixels the two
-// numbers that place the looking glass and the prompt after it, per variant:
-// the field's inner edge to the symbol's first pixel, and the clear columns
-// between the symbol's last pixel and the prompt's first.
-//
-// MEASURED, system-settings-grouped-box-{light,dark}.png: the recess carries
-// no edge, so its inner edge is its own at x=18, and the symbol's first pixel
-// is at x=27 — 9 px in; the symbol's last pixel is at x=41 and the prompt's
-// first at x=47, five clear columns. MEASURED, mail-window.png: the toolbar
-// field's stroke is at x=867 and its fill begins at x=868, with the symbol's
-// first pixel at x=878 — 10 px in; the symbol's last pixel is at x=890 and the
-// prompt's first at x=899, eight clear columns. MEASURED,
-// systemsettings-add-input-source-search-{light,dark}.png: the field on
-// content's edge column is at x=19, its inner edge at x=20, and the symbol's
-// first pixel is at x=27 — 7 px in; the symbol's last pixel is at x=40 and
-// the prompt's first at x=45, four clear columns.
-//
-// The gap is a count of clear columns, not a distance, which is what lets it
-// be read on both sides: this library draws the symbol a third of a column
-// wider than either capture holds, and a column the drawing ends inside is a
-// column it covers.
+// MEASURED, system-settings-grouped-box-{light,dark}.png: 9 px in, and five
+// clear columns. MEASURED, mail-window.png: 10 px in, and eight clear columns.
+// MEASURED, systemsettings-add-input-source-search-{light,dark}.png: 7 px in,
+// and four clear columns. The gap is a count of clear columns, not a distance:
+// a column the drawing ends inside is a column it covers.
 func TestLeadingInsetIsMeasuredPerVariant(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 40)
@@ -579,10 +515,6 @@ func TestLeadingInsetIsMeasuredPerVariant(t *testing.T) {
 	}
 }
 
-// TestSearchFieldToolbarRecessGolden records the recess a search field takes
-// in a toolbar band: the density's toolbar control height, the platform's
-// toolbar search fill, its ends fully rounded, and in the dark appearance the
-// highlight rim every bordered control in a dark toolbar has.
 func TestSearchFieldToolbarRecessGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -615,18 +547,13 @@ func TestSearchFieldToolbarRecessGolden(t *testing.T) {
 	}
 }
 
-// TestSearchFieldToolbarRecessIsTheMeasuredControl reads off the drawn pixels
-// what the toolbar recess was measured to be, and what tells it from the
-// sidebar's.
-//
-// MEASURED, voicememos-window.png and voicememos-sidebar-light.png, the
-// search field at the trailing end of a frontmost Voice Memos toolbar: it
-// spans y 8–43 dark and y 46–81 light — 36 px, the toolbar control height —
-// where the sidebar recess in system-settings-grouped-box-{light,dark}.png
-// spans 28. Its interior is #363636 dark and #e8e8e8 light. Dark it has a
-// 1 px #4d4d4d rim the whole way round, lighter than both its fill and the
-// #1e1e1e band; light the band steps straight to the fill with no rim on any
-// side.
+// MEASURED, voicememos-window.png and voicememos-sidebar-light.png, the search
+// field at the trailing end of a frontmost Voice Memos toolbar: it spans y
+// 8–43 dark and y 46–81 light, 36 px, where the sidebar recess in
+// system-settings-grouped-box-{light,dark}.png spans 28. Its interior is
+// #363636 dark and #e8e8e8 light. Dark it has a 1 px #4d4d4d rim the whole way
+// round, lighter than both its fill and the #1e1e1e band; light the band steps
+// straight to the fill with no rim on any side.
 func TestSearchFieldToolbarRecessIsTheMeasuredControl(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -670,10 +597,10 @@ func TestSearchFieldToolbarRecessIsTheMeasuredControl(t *testing.T) {
 				t.Errorf("row %d reads %v, want the chrome under this control's shadow %v; the recess is drawn taller than the measured %d px",
 					fieldH, got, band, fieldH)
 			}
-			// The rim: the platform draws one in the dark appearance only,
-			// and where it draws none the field's first row is its own fill.
-			// It is the recess's own measured value and not the separator
-			// over the fill, which falls three of 255 short of the pixel.
+			// The platform draws a rim in the dark appearance only, and where
+			// it draws none the field's first row is its own fill. The rim is
+			// the recess's own measured value and not the separator over the
+			// fill, which falls three of 255 short of the pixel.
 			rim := control.ToolbarSearchRim(p.col)
 			switch p.name {
 			case "dark":
@@ -713,19 +640,13 @@ func TestSearchFieldToolbarRecessIsTheMeasuredControl(t *testing.T) {
 	}
 }
 
-// TestTheCountStandsInsideTheFieldAtItsTrailingEnd reads what a search field
-// reports about its query off the drawn pixels: it stands INSIDE the field,
-// between the text and the xmark-circle mark, and it moves neither.
-//
-// MEASURED, reference/macos/voicememos-multi-folder-search-2026-09-18.png —
-// a frontmost Voice Memos window whose toolbar field holds a query: the
-// field's fill runs x 700–1023 and the xmark-circle mark's disc x 996–1009, so the
-// mark stands fourteen clear of the field's trailing edge against the
-// magnifier's thirteen at its leading one. No stored capture holds a field
-// that reports a count, so where the count stands is composed from those two
-// readings: it takes the trailing end, the xmark-circle mark keeps its own inset,
-// and the clear space between them is the eight the platform leaves between
-// the magnifier and the prompt at the other end (mail-window.png).
+// MEASURED, voicememos-multi-folder-search-2026-09-18.png: the field's fill
+// runs x 700–1023 and the mark's disc x 996–1009, so the mark stands fourteen
+// clear of the field's trailing edge. No stored capture holds a field that
+// reports a count, so where the count stands is composed from the readings: it
+// takes the trailing end, the mark keeps its own inset, and the clear space
+// between them is the eight the platform leaves between the magnifier and the
+// prompt at the other end (mail-window.png).
 func TestTheCountStandsInsideTheFieldAtItsTrailingEnd(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -738,8 +659,6 @@ func TestTheCountStandsInsideTheFieldAtItsTrailingEnd(t *testing.T) {
 			})
 		return golden.Capture(t, size, onChrome(p.SidebarMaterial, w))
 	}
-	// The columns carrying paint, read on the field's own centre row against
-	// the recess's fill.
 	painted := func(img *image.RGBA) []int {
 		var xs []int
 		fill := p.ToolbarSearchFill
@@ -754,9 +673,8 @@ func TestTheCountStandsInsideTheFieldAtItsTrailingEnd(t *testing.T) {
 	if len(bare) == 0 || len(counted) == 0 {
 		t.Fatal("the field drew nothing on its own centre row")
 	}
-	// The clear mark is the last paint in the field either way, and the count
-	// is spent out of the text's width rather than added to the field's, so
-	// the mark does not move.
+	// The count is spent out of the text's width rather than added to the
+	// field's, so the mark does not move.
 	if bare[len(bare)-1] != counted[len(counted)-1] {
 		t.Errorf("the clear mark ends at x=%d without a count and x=%d with one; the count is spent out of the text's width",
 			bare[len(bare)-1], counted[len(counted)-1])
@@ -765,8 +683,6 @@ func TestTheCountStandsInsideTheFieldAtItsTrailingEnd(t *testing.T) {
 		t.Errorf("the magnifier begins at x=%d without a count and x=%d with one; a count at the trailing end moves nothing at the leading one",
 			bare[0], counted[0])
 	}
-	// What the count adds is paint the bare field does not have, and all of it
-	// stands inside the field, leading of the xmark-circle mark.
 	added := 0
 	seen := map[int]bool{}
 	for _, x := range bare {
@@ -785,11 +701,8 @@ func TestTheCountStandsInsideTheFieldAtItsTrailingEnd(t *testing.T) {
 	}
 }
 
-// escapeTestSize is the window the Escape tests lay the field out in.
 var escapeTestSize = image.Pt(300, 120)
 
-// focusSearchField presses in the middle of the field so it takes the
-// keyboard, the way a reader starts typing a query.
 func focusSearchField(w layout.Widget, ops *op.Ops, r *gioinput.Router) {
 	dims := driveTextFieldFrame(w, ops, r, escapeTestSize)
 	mid := f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y)/2)
@@ -800,10 +713,6 @@ func focusSearchField(w layout.Widget, ops *op.Ops, r *gioinput.Router) {
 	driveTextFieldFrame(w, ops, r, escapeTestSize)
 }
 
-// TestSearchFieldEscapeEmptiesTheField drives Escape in a field with text
-// typed into it, the Escape on the frame right after the typing: the field
-// empties, posts the empty change once, and the keyboard stays in the field.
-// A second Escape, on the field now empty, posts nothing.
 func TestSearchFieldEscapeEmptiesTheField(t *testing.T) {
 	var (
 		changes []string
@@ -849,9 +758,6 @@ func TestSearchFieldEscapeEmptiesTheField(t *testing.T) {
 	}
 }
 
-// TestSearchFieldEscapeOnAnEmptyFieldIsNotTaken drives Escape in a focused
-// field with nothing typed: the field posts nothing and does not take the
-// key, so a handler around the field receives it.
 func TestSearchFieldEscapeOnAnEmptyFieldIsNotTaken(t *testing.T) {
 	var (
 		changes []string
@@ -902,17 +808,10 @@ func TestSearchFieldEscapeOnAnEmptyFieldIsNotTaken(t *testing.T) {
 	}
 }
 
-// TestSearchFieldOnContentIsTheMeasuredCapsule reads off the drawn pixels the
-// field on content's box: the form's hairline around the surface the field
-// stands on, its ends fully rounded, where a plain text field on the same
-// form keeps the radius scale's corner.
-//
 // MEASURED, systemsettings-add-input-source-search-{light,dark}.png: the
-// field's interior is the sheet's own fill, its edge is one row of
-// #f3f3f3 light, and a circular fit to the edge at its leading end gives a
-// centreline radius of 12.34 against a 26 px height — half the height. The
-// edge's top row therefore starts about half the height in from the field's
-// leading end, where a corner of the radius scale's 6 starts it six in.
+// field's interior is the sheet's own fill, its edge is one row of #f3f3f3
+// light, and a circular fit to the edge at its leading end gives a centreline
+// radius of 12.34 against a 26 px height, half the height.
 func TestSearchFieldOnContentIsTheMeasuredCapsule(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 40)

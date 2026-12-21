@@ -17,9 +17,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// ---- Golden-image tests ----
-
-// TestRadioGolden records or diffs the four canonical radio button states.
 func TestRadioGolden(t *testing.T) {
 	size := image.Pt(44, 44)
 
@@ -41,14 +38,6 @@ func TestRadioGolden(t *testing.T) {
 	}
 }
 
-// ---- Accessibility tests ----
-
-// TestRadioFootprintIsItsMeasuredRow checks the radio's visual footprint is
-// the density's measured checkbox row, a square with the 16 dp symbol centred
-// in it — the checkbox's measured side length, which the radio's circle
-// follows so the two read as one row. That footprint is the pointer target
-// too — the button's row, not its circle — the same rule
-// TestCheckboxTargetIsItsRow exercises.
 func TestRadioFootprintIsItsMeasuredRow(t *testing.T) {
 	var ops op.Ops
 	gtx := layout.Context{
@@ -71,8 +60,6 @@ func TestRadioFootprintIsItsMeasuredRow(t *testing.T) {
 	}
 }
 
-// TestRadioCompactGolden records or diffs the radio at tokens.Compact through
-// the live pipeline: the 16 dp symbol centred in the Compact control height.
 func TestRadioCompactGolden(t *testing.T) {
 	w := materialize(t, input.Radio(rx.Of(densityTheme(tokens.Compact)), input.RadioProps{
 		Description: "choice",
@@ -81,8 +68,6 @@ func TestRadioCompactGolden(t *testing.T) {
 	golden.Render(t, "radio-light-compact-selected", image.Pt(44, 44), w)
 }
 
-// TestRadioSelectedIsVisuallyDistinct confirms the selected state renders
-// differently from the unselected state.
 func TestRadioSelectedIsVisuallyDistinct(t *testing.T) {
 	size := image.Pt(44, 44)
 
@@ -107,8 +92,6 @@ func TestRadioSelectedIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestRadioFocusRingIsVisuallyDistinct confirms the focused state renders
-// differently from the normal state (focus ring must add pixels).
 func TestRadioFocusRingIsVisuallyDistinct(t *testing.T) {
 	size := image.Pt(44, 44)
 
@@ -133,17 +116,11 @@ func TestRadioFocusRingIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestTheSwitchedOffRadioIsOneFillAndNoEdge reads the switched-off radio off a
-// capture of the component, in both appearances, against the same reference
-// the box is read against (switchedOffReadings, in checkbox_test.go): the
-// Save panel holds no switched-off radio, so the radio takes the checkbox's
-// reading, the two standing beside each other in one form.
-//
-// The edge is read at the widest point of the circle, the one column the
-// measured one-pixel hairline occupies there, and it is read unpremultiplied:
-// a circle's rim is antialiased by the rasterizer, so that column carries the
-// edge's colour at a coverage of its own, and dividing the coverage out is
-// what separates the colour drawn from the fraction of the pixel it reached.
+// The Save panel holds no switched-off radio, so the radio takes the
+// checkbox's reading in switchedOffReadings, the two standing beside each
+// other in one form. The column at the circle's widest point is read
+// unpremultiplied: a circle's rim is antialiased by the rasterizer, so that
+// column carries its colour at a coverage of its own.
 func TestTheSwitchedOffRadioIsOneFillAndNoEdge(t *testing.T) {
 	const size = 44
 
@@ -195,11 +172,9 @@ func TestTheSwitchedOffRadioIsOneFillAndNoEdge(t *testing.T) {
 	}
 }
 
-// unselectedReadings are the enabled unselected radio's MEASURED discs, each
-// a surface and the disc's fill on it. MEASURED,
-// finder-view-options-{light,dark}.png: #e6e6e6 on #ffffff light, #393d3e on
-// #232829 dark. MEASURED, system-settings-radios-{light,dark}.png: #dfdfdf on
-// the grouped box's #f7f7f7 light, #3f4346 on #2a2f32 dark.
+// MEASURED, finder-view-options-{light,dark}.png: #e6e6e6 on #ffffff light,
+// #393d3e on #232829 dark. MEASURED, system-settings-radios-{light,dark}.png:
+// #dfdfdf on the grouped box's #f7f7f7 light, #3f4346 on #2a2f32 dark.
 var unselectedReadings = []struct {
 	name     string
 	platform tokens.PlatformColors
@@ -212,13 +187,8 @@ var unselectedReadings = []struct {
 	{"dark grouped box", tokens.PlatformDark, stdcolor.NRGBA{0x2a, 0x2f, 0x32, 0xff}, stdcolor.NRGBA{0x3f, 0x43, 0x46, 0xff}},
 }
 
-// TestTheUnselectedDiscIsAStepApartWithNoEdge reads the enabled unselected
-// radio off a capture of the component and against the stored reference.
-//
-// The fill: the platform's separator flattened onto the surface lands on each
-// measured disc to the byte, and the disc fills with that. The edge: the
-// platform's disc has no ring and no edge, so every pixel of the capture lies
-// between the surface and the disc's fill on each channel. A ring or a
+// The platform's disc has no ring and no edge, so every pixel of the capture
+// lies between the surface and the disc's fill on each channel. A ring or a
 // hairline in any other colour puts a pixel outside that range.
 func TestTheUnselectedDiscIsAStepApartWithNoEdge(t *testing.T) {
 	const size = 44

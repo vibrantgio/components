@@ -14,9 +14,6 @@ import (
 	"github.com/vibrantgio/theme/theme"
 )
 
-// findBarRun lays a search field of one variant out with "Gio" typed into
-// it, inside a handler that asks for Escape after the field, and keeps the
-// counts the tests read.
 type findBarRun struct {
 	changes         []string
 	next, previous  int
@@ -72,9 +69,8 @@ func (run *findBarRun) frames(n int) {
 
 func (run *findBarRun) last() string { return run.changes[len(run.changes)-1] }
 
-// TestFindBarFieldDoesNotTakeEscape presses Escape in the find bar field
-// with text typed: the field keeps its text, and the handler around it
-// receives the key, which is how the find closes at once.
+// The handler around the field receives Escape, which is how the find closes
+// at once.
 func TestFindBarFieldDoesNotTakeEscape(t *testing.T) {
 	run := newFindBarRun(t, input.FindBar)
 	before := len(run.changes)
@@ -91,9 +87,6 @@ func TestFindBarFieldDoesNotTakeEscape(t *testing.T) {
 	}
 }
 
-// TestFindBarFieldReportsEnterAndShiftEnter presses Return, Shift+Return and
-// Enter in the find bar field: each one is reported to the caller, and the
-// editor does not take any of them, so the text stays "Gio" on one line.
 func TestFindBarFieldReportsEnterAndShiftEnter(t *testing.T) {
 	run := newFindBarRun(t, input.FindBar)
 	before := len(run.changes)
@@ -121,9 +114,8 @@ func TestFindBarFieldReportsEnterAndShiftEnter(t *testing.T) {
 	}
 }
 
-// TestChromeFieldKeepsItsEscape presses Escape in the chrome field with text
-// typed: it empties the field and keeps the key, as the platform's field on
-// chrome does. Enter is not reported there.
+// The chrome field empties itself and keeps Escape, as the platform's field on
+// chrome does.
 func TestChromeFieldKeepsItsEscape(t *testing.T) {
 	run := newFindBarRun(t, input.Chrome)
 	run.r.Queue(key.Event{Name: key.NameReturn, State: key.Press})

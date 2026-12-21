@@ -24,14 +24,14 @@ import (
 
 const (
 	borderlessShort = "Write the release notes"
-	// borderlessLong wraps at the width the tests give the field.
+	// This text wraps at the width the tests give the field.
 	borderlessLong = "Write the release notes for the next version and send them to the list"
 )
 
 var borderlessSize = image.Pt(240, 80)
 
-// loose relaxes the floor the capture hands down, as a card hands its
-// title the width alone.
+// It relaxes the floor the capture hands down, as a card hands its title the
+// width alone.
 func loose(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
@@ -39,8 +39,6 @@ func loose(w layout.Widget) layout.Widget {
 	}
 }
 
-// liveBorderless subscribes to a borderless field on the light default
-// theme and returns the last layout.Widget it emitted.
 func liveBorderless(t *testing.T, props input.BorderlessTextFieldProps) layout.Widget {
 	t.Helper()
 	if props.Shaper == nil {
@@ -60,12 +58,10 @@ func liveBorderless(t *testing.T, props input.BorderlessTextFieldProps) layout.W
 	return w
 }
 
-// borderlessSurface is the fill the tests stand the field on: the content
-// fill, a fill that is not the window's own plane.
+// The tests stand the field on the content fill, a fill that is not the
+// window's own plane.
 func borderlessSurface(p tokens.PlatformColors) stdcolor.NRGBA { return p.ControlBackground }
 
-// TestBorderlessTextFieldGolden records or diffs the borderless field's
-// static states in both schemes, on the content fill.
 func TestBorderlessTextFieldGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	cases := []struct {
@@ -91,8 +87,8 @@ func TestBorderlessTextFieldGolden(t *testing.T) {
 	}
 }
 
-// labelOn draws txt as a label of the Body role in the platform's label
-// colour on fill: the text the borderless field edits, once the edit ends.
+// The label stands in for the text the borderless field edits, once the edit
+// ends.
 func labelOn(t *testing.T, p tokens.PlatformColors, fill stdcolor.NRGBA, txt string) layout.Widget {
 	shaper := defaultShaper(t)
 	return func(gtx layout.Context) layout.Dimensions {
@@ -100,8 +96,6 @@ func labelOn(t *testing.T, p tokens.PlatformColors, fill stdcolor.NRGBA, txt str
 	}
 }
 
-// diffBox is the smallest rectangle that holds every pixel where a and b
-// differ, and the number of those pixels.
 func diffBox(a, b *image.RGBA) (image.Rectangle, int) {
 	var box image.Rectangle
 	n := 0
@@ -116,8 +110,6 @@ func diffBox(a, b *image.RGBA) (image.Rectangle, int) {
 	return box, n
 }
 
-// drawnBox is the smallest rectangle that holds every pixel of img that is not
-// fill.
 func drawnBox(img *image.RGBA, fill stdcolor.NRGBA) image.Rectangle {
 	var box image.Rectangle
 	want := stdcolor.RGBA{R: fill.R, G: fill.G, B: fill.B, A: 0xff}
@@ -131,10 +123,6 @@ func drawnBox(img *image.RGBA, fill stdcolor.NRGBA) image.Rectangle {
 	return box
 }
 
-// TestBorderlessTextStandsWhereTheLabelStands asserts that the text in the
-// field and the same text drawn as a label are the same pixels: nothing
-// moves when the edit ends. A title on one line and one that wraps are read
-// both.
 func TestBorderlessTextStandsWhereTheLabelStands(t *testing.T) {
 	p := tokens.PlatformLight
 	fill := borderlessSurface(p)
@@ -160,9 +148,6 @@ func TestBorderlessTextStandsWhereTheLabelStands(t *testing.T) {
 	}
 }
 
-// TestBorderlessFocusAddsTheCaretAlone asserts that the field holding the
-// keyboard draws its text where the label draws it and adds only the caret:
-// no ring, no bezel, no fill.
 func TestBorderlessFocusAddsTheCaretAlone(t *testing.T) {
 	p := tokens.PlatformLight
 	fill := borderlessSurface(p)
@@ -201,9 +186,6 @@ func TestBorderlessFocusAddsTheCaretAlone(t *testing.T) {
 	}
 }
 
-// TestBorderlessPlaceholderStaysWhileFocused asserts that the placeholder
-// stands in an empty field that holds the keyboard, in the platform's
-// placeholder colour, and leaves when the user types.
 func TestBorderlessPlaceholderStaysWhileFocused(t *testing.T) {
 	p := tokens.PlatformLight
 	fill := borderlessSurface(p)
@@ -250,9 +232,6 @@ func TestBorderlessPlaceholderStaysWhileFocused(t *testing.T) {
 	}
 }
 
-// TestBorderlessSubmitKeepsTheText asserts that Return reports the text and
-// leaves it in the field, so the text stands where it is until the caller
-// ends the edit.
 func TestBorderlessSubmitKeepsTheText(t *testing.T) {
 	var submitted string
 	var tag event.Tag
@@ -278,9 +257,6 @@ func TestBorderlessSubmitKeepsTheText(t *testing.T) {
 	}
 }
 
-// TestBorderlessGrowsWithItsText asserts that the field is as tall as its
-// lines, as tall as the label of the same text: one line for a short title,
-// more for one that wraps.
 func TestBorderlessGrowsWithItsText(t *testing.T) {
 	r := new(gioinput.Router)
 	ops := new(op.Ops)
@@ -305,10 +281,6 @@ func TestBorderlessGrowsWithItsText(t *testing.T) {
 	}
 }
 
-// TestBorderlessEmptyFieldKeepsOneLine asserts that an empty field with no
-// placeholder is one line tall: the line box of the role it edits. It holds
-// for a field that starts empty, for a field whose text the user deleted,
-// and for the static path.
 func TestBorderlessEmptyFieldKeepsOneLine(t *testing.T) {
 	r := new(gioinput.Router)
 	ops := new(op.Ops)
@@ -348,10 +320,8 @@ func TestBorderlessEmptyFieldKeepsOneLine(t *testing.T) {
 	}
 }
 
-// TestBorderlessStaticSelectionIsTheLiveOne asserts that the static path
-// draws a selected run where the live field draws it: the same fill over
-// the same rows and columns, and the same text over it. A field holding a
-// selected run draws no insertion point, so the two are the same pixels.
+// A field holding a selected run draws no insertion point, so the static and
+// the live field are the same pixels.
 func TestBorderlessStaticSelectionIsTheLiveOne(t *testing.T) {
 	p := tokens.PlatformLight
 	fill := borderlessSurface(p)
@@ -378,8 +348,6 @@ func TestBorderlessStaticSelectionIsTheLiveOne(t *testing.T) {
 	if live == nil || static == nil {
 		return
 	}
-	// The selection's fill in the static path: its last column and its rows,
-	// read down column 0 and across row 0.
 	sel := static.RGBAAt(0, 0)
 	if sel == (stdcolor.RGBA{fill.R, fill.G, fill.B, 255}) {
 		t.Fatal("the static path drew no selection; this measures nothing")

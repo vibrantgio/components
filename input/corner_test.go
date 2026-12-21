@@ -18,10 +18,8 @@ const (
 	cornerRows = 8 // the corner's own half-height: every row it can reach into
 )
 
-// The corner readers are components/golden's: a capture rendered onto a clear
-// window carries the rasterizer's coverage in its alpha channel, and more
-// than one package reads a corner off one. They are named here so the
-// readings below stay the sentences they were.
+// A capture rendered onto a clear window carries the rasterizer's coverage in
+// its alpha channel.
 var (
 	coverageRow  = golden.CoverageRow
 	leadingEdge  = golden.LeadingEdge
@@ -29,13 +27,9 @@ var (
 	fitCorner    = golden.FitCorner
 )
 
-// TestTheBoxDrawsTheMeasuredCorner reads the checkbox's corner off a capture
-// of the component, in both appearances.
-//
-// The per-row coverage of the symbol's leading edge, fitted by a circle with
-// the box's own extremes pinned, must answer the 5 dp checkboxCornerRadius
-// measures off the save panel's switched-off boxes, where the same fit reads
-// 5.04 light (rms 0.038 px) and 5.34 dark (rms 0.070 px).
+// The per-row coverage of the symbol's leading edge is fitted by a circle with
+// the box's own extremes pinned. The same fit reads 5.04 light (rms 0.038 px)
+// and 5.34 dark (rms 0.070 px) off the save panel's switched-off boxes.
 func TestTheBoxDrawsTheMeasuredCorner(t *testing.T) {
 	const size = 44
 	row := int(tokens.Comfortable.CheckboxRowHeight)
@@ -70,16 +64,9 @@ func TestTheBoxDrawsTheMeasuredCorner(t *testing.T) {
 	}
 }
 
-// TestTheDiscIsTheMeasuredCircle reads the radio's disc off a capture of the
-// component, in both appearances.
-//
-// The disc is a circle, so the fit is a circle rather than a corner's arc: the
-// leading and trailing sub-pixel edge of every row of the symbol, least squares
-// against a centre and a radius. It must answer the 8 dp half of the measured
-// 16 dp diameter, on the symbol's own centre, where the same fit reads r = 8.17
-// (rms 0.084 px) light and 8.12 (rms 0.073 px) dark off System Settings'
-// selected radio, and r = 7.99 (rms 0.035 px light, 0.033 px dark) off its
-// unselected discs.
+// The same fit reads r = 8.17 (rms 0.084 px) light and 8.12 (rms 0.073 px)
+// dark off System Settings' selected radio, and r = 7.99 (rms 0.035 px light,
+// 0.033 px dark) off its unselected discs.
 func TestTheDiscIsTheMeasuredCircle(t *testing.T) {
 	const size = 44
 	row := int(tokens.Comfortable.CheckboxRowHeight)
@@ -122,16 +109,12 @@ func TestTheDiscIsTheMeasuredCircle(t *testing.T) {
 	}
 }
 
-// dotCoverageRow answers the coverage of a selected radio's dot over each
-// column of one row of a capture.
-//
-// The dot is not drawn onto a clear window the way the disc is — it is drawn
-// onto the disc's own accent, which is opaque, so the alpha channel is 255
-// across the whole symbol and carries no coverage. The reading is the pixel's
-// distance from the accent along the channel the accent and the dot stand
-// furthest apart on, which is the fraction of the pixel the dot reached. The
-// disc's own antialiased rim, and the clear window outside it, sit at or
-// below the accent on that channel and read as nothing.
+// The dot is drawn onto the disc's own accent, which is opaque, so the alpha
+// channel is 255 across the whole symbol and carries no coverage. The reading
+// is the pixel's distance from the accent along the channel the accent and the
+// dot stand furthest apart on. The disc's own antialiased rim, and the clear
+// window outside it, sit at or below the accent on that channel and read as
+// nothing.
 func dotCoverageRow(img *image.RGBA, y, width int, base, dot stdcolor.NRGBA) []float64 {
 	ch := func(c stdcolor.RGBA) float64 { return linear(c.R) }
 	span := linear(dot.R) - linear(base.R)
@@ -151,8 +134,7 @@ func dotCoverageRow(img *image.RGBA, y, width int, base, dot stdcolor.NRGBA) []f
 	return c
 }
 
-// linear is the light one channel of an sRGB-encoded capture carries. The
-// rasterizer mixes the dot into the accent in linear light and the capture
+// The rasterizer mixes the dot into the accent in linear light and the capture
 // stores the result encoded, so a coverage read off the encoded value is not
 // the coverage at all: a half-covered pixel of white over the accent stores
 // 0.69 of the channel, which is 0.43 of the light.
@@ -164,17 +146,12 @@ func linear(v uint8) float64 {
 	return math.Pow((c+0.055)/1.055, 2.4)
 }
 
-// TestTheDotIsTheMeasuredFiveSixteenths reads the selected radio's dot off a
-// capture of the component, in both appearances, by the fit the disc is read
-// with.
-//
 // MEASURED, system-settings-grouped-box-{light,dark}.png: the same
 // least-squares circle through the dot's sub-pixel edges answers a centre of
-// (261.00, 704.00) and r = 2.50 — a diameter of 5.00 px in a 16 px disc whose
+// (261.00, 704.00) and r = 2.50, a diameter of 5.00 px in a 16 px disc whose
 // own centre is (261.00, 704.00), at an rms of 0.025 px light and 0.024 px
-// dark. The dot is five sixteenths of the symbol and stands on the disc's own
-// centre, which puts its edges on the half pixel: four fully covered columns
-// with a half-covered one at each end.
+// dark. The dot stands on the disc's own centre, which puts its edges on the
+// half pixel: four fully covered columns with a half-covered one at each end.
 func TestTheDotIsTheMeasuredFiveSixteenths(t *testing.T) {
 	const size = 44
 	row := int(tokens.Comfortable.CheckboxRowHeight)
@@ -223,10 +200,6 @@ func TestTheDotIsTheMeasuredFiveSixteenths(t *testing.T) {
 	}
 }
 
-// fitCircle is the least-squares circle through a set of sub-pixel edge
-// points, solved in the linear form the algebraic fit takes: the normal
-// equations for (2cx, 2cy, r² − cx² − cy²) against x² + y², by Cramer's rule
-// on the 3×3 system. It answers the centre, the radius and the fit's rms.
 func fitCircle(px, py []float64) (cx, cy, r, rms float64) {
 	n := float64(len(px))
 	var sx, sy, sxx, syy, sxy, sxz, syz, sz float64
@@ -242,13 +215,11 @@ func fitCircle(px, py []float64) (cx, cy, r, rms float64) {
 		syz += y * z
 		sz += z
 	}
-	// The 3×3 system, rows over (2cx, 2cy, c):  [sxx sxy sx; sxy syy sy; sx sy n]
 	a := [3][4]float64{
 		{sxx, sxy, sx, sxz},
 		{sxy, syy, sy, syz},
 		{sx, sy, n, sz},
 	}
-	// Gaussian elimination with partial pivoting.
 	for i := 0; i < 3; i++ {
 		p := i
 		for k := i + 1; k < 3; k++ {
@@ -281,11 +252,8 @@ func fitCircle(px, py []float64) (cx, cy, r, rms float64) {
 	return cx, cy, r, math.Sqrt(rms / n)
 }
 
-// unpremultiplied divides a captured pixel's coverage back out of its colour.
 // golden.Capture renders onto a clear window, so a partly covered pixel holds
-// the colour drawn scaled by the fraction of the pixel it reached; a reading
-// taken anywhere but on a flat side has to divide that fraction out before it
-// can be compared with the colour a component was asked to draw.
+// the colour drawn scaled by the fraction of the pixel it reached.
 func unpremultiplied(c stdcolor.RGBA) stdcolor.RGBA {
 	if c.A == 0 {
 		return stdcolor.RGBA{}

@@ -7,10 +7,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// A switched-off text field fades its edge toward the surface it stands on at
-// the platform's measured disabled coverage, and moves nothing else about the
-// box: the interior is that same surface already — control.FieldFill carries
-// the reading — so there is no fill of the field's own left to fade.
+// A switched-off text field moves nothing but its edge: the interior is the
+// surface it stands on already, so there is no fill of the field's own left to
+// fade.
 func TestTheSwitchedOffFieldsEdgeFades(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		restFill, _, restEdge, _, _ := textFieldColors(p, RenderState{})
