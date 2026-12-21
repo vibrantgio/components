@@ -20,18 +20,9 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// chevron is the deterministic mark the chip goldens lead with: a downward
-// chevron built from two clip.Stroke lines in a sizePx×sizePx box. Being
-// vector rather than font or SVG rasterisation, it keeps the stored images
-// stable.
-//
-// Its stroke is centred on the box and spans it edge to edge, both deliberately.
-// A painter that draws a small figure in the middle of the box it was given
-// leaves slack the chip cannot see — the chip reserves the box, so a mark that
-// under-fills it reads as extra padding — and one whose stroke is not centred on
-// the box drops below the title, because the box is what the chip centres. The
-// box is now the title's cap band, so spanning it is what puts the mark on the
-// title's own line.
+// Vector strokes rather than font or SVG rasterisation keep the stored images
+// stable. The stroke spans the box edge to edge, because the box is the title's
+// cap band and spanning it puts the mark on the title's own line.
 func chevron(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	// Unrounded, like the marks the chip draws itself: a whole-pixel width on
@@ -48,33 +39,22 @@ func chevron(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: stroke}.Op())
 }
 
-// block fills the whole box it is given, which is what an avatar painter does:
-// a picture, not a sign. It is the fixture that shows the corner-full clip an
-// Input chip's leading slot applies — a painter drawing square corners into a
-// round slot is exactly what that clip is for, and only a painter that fills
-// the box can prove the slot is round.
+// Only a painter that fills its box can prove that an Input chip's leading
+// slot is round.
 func block(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Rect{Max: image.Pt(sizePx, sizePx)}.Op())
 }
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. See components/AGENTS.md.
+// System fonts are off, so the stored images are the same on every machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// onPage paints the whole frame in the platform's window fill and draws w
-// inset inside it, and it has to do both.
-//
-// The page, because a chip drawn on the headless window's clear colour is a
-// chip on no plane at all: the light appearance's window fill and the chip's
-// own are both near-white, and the image has to show that they differ.
-// The inset, because a chip drawn at the image origin has the page on two
-// sides and the image edge on the other two, and an image framed that way
-// cannot show whether anything — a ring, a stray half-pixel of rim — spills
-// outside the box the chip reported.
+// The page is painted because the light appearance's window fill and the
+// chip's own are both near-white, and the image has to show that they differ.
+// The inset is there because an image edge on two sides cannot show whether a
+// ring or a stray half-pixel of rim spills outside the reported box.
 const goldenInset = 12
 
 func onPage(p tokens.PlatformColors, w layout.Widget) layout.Widget {
@@ -88,7 +68,6 @@ func onPage(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 // chips' own edges are never in doubt for the reader of the image.
 const rowGap = 16
 
-// row lays specimens out left to right with rowGap between them.
 func row(ws ...layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, 0, 2*len(ws))
@@ -112,13 +91,10 @@ var goldenSchemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// goldenSize is an image comfortably larger than the row it holds, so the
-// stored image carries the host surface around the chips as well as the chips:
-// the separation is the thing under test and it cannot be seen in a crop.
+// Comfortably larger than the row it holds: the separation from the host
+// surface is under test and it cannot be seen in a crop.
 var goldenSize = image.Pt(660, 60)
 
-// render is the pure path at the comfortable default, which is what every
-// golden here draws through.
 func render(shaper *text.Shaper, title string, i chip.Purpose, icon chip.Symbol,
 	p tokens.PlatformColors, s chip.RenderState,
 ) layout.Widget {
@@ -126,10 +102,6 @@ func render(shaper *text.Shaper, title string, i chip.Purpose, icon chip.Symbol,
 		tokens.DefaultTypography.SystemFont, tokens.Comfortable, s)
 }
 
-// purposeRow is the structure in one image: every purpose, and for the filter
-// both of its two rests. Left to right — assist with a leading mark, a filter
-// that is not selected, the same filter selected, an input chip with an avatar
-// and its dismiss mark, and a title-only suggestion.
 func purposeRow(shaper *text.Shaper, p tokens.PlatformColors) layout.Widget {
 	rest := chip.RenderState{}
 	picked := chip.RenderState{Selected: true}
@@ -142,10 +114,6 @@ func purposeRow(shaper *text.Shaper, p tokens.PlatformColors) layout.Widget {
 	)
 }
 
-// TestChipPurposes records or diffs the whole structure in both appearances:
-// four purposes, both of the filter's rests, on the platform's own page. It is
-// the claim the package doc makes — the purposes are one colour, and a
-// selected filter is the only variation the colours carry.
 func TestChipPurposes(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, sc := range goldenSchemes {
@@ -156,8 +124,6 @@ func TestChipPurposes(t *testing.T) {
 	}
 }
 
-// stateRow is one chip in each of the four states the pointer and the keyboard
-// put it in, at the given selection.
 func stateRow(shaper *text.Shaper, p tokens.PlatformColors, selected bool) layout.Widget {
 	ws := make([]layout.Widget, 0, 4)
 	for _, st := range []struct {
@@ -176,10 +142,6 @@ func stateRow(shaper *text.Shaper, p tokens.PlatformColors, selected bool) layou
 	return row(ws...)
 }
 
-// TestChipStateGolden records or diffs the interaction states in both
-// appearances and at both rests. Hover and press are two tiles because they
-// are two answers: the platform's hover overlay over the body, and its press
-// overlay over that same body, never one over the other.
 func TestChipStateGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, sc := range goldenSchemes {
@@ -199,8 +161,6 @@ func TestChipStateGolden(t *testing.T) {
 	}
 }
 
-// TestChipCompactGolden records the dense chip: Compact density, where the
-// chip height is 24 dp and the marks do not shrink with it.
 func TestChipCompactGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	p := tokens.PlatformLight
@@ -215,8 +175,7 @@ func TestChipCompactGolden(t *testing.T) {
 	golden.Render(t, "chip-light-compact", goldenSize, onPage(p, w))
 }
 
-// measure lays a layout.Widget out at one pixel per dp in a generous box and reports
-// what it drew, which is the only honest way to ask a component its height.
+// It lays w out at one pixel per dp, so the result is in dp.
 func measure(t *testing.T, w layout.Widget) image.Point {
 	t.Helper()
 	var ops op.Ops
@@ -228,15 +187,6 @@ func measure(t *testing.T, w layout.Widget) image.Point {
 	return w(gtx).Size
 }
 
-// TestChipHeightIsTheDensityChipHeightOrTheTitlesBox is the gate on the number
-// a reader is most likely to re-invent. A chip is off the control family's
-// padding rule: its height is tokens.Density.ChipHeight — the density's
-// control height less the system's chip drop, 20 dp Comfortable and 15 dp
-// Compact — under the line the title draws, which the chip takes wherever
-// that line is taller. The title's line is the role's line box, or the
-// face's own ascent plus descent where that is taller: Roboto draws a 17 px
-// line at 13 sp and a 14 px line at 11 sp. At Compact both roles' lines are
-// taller, so a Compact chip measures its title.
 func TestChipHeightIsTheDensityChipHeightOrTheTitlesBox(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, d := range []struct {
@@ -282,9 +232,7 @@ func TestChipHeightIsTheDensityChipHeightOrTheTitlesBox(t *testing.T) {
 	}
 }
 
-// TestChipIsSizedToItsContent is what makes a chip not a button: a button fills
-// the width it is given and a chip does not. A chip that stretched would be a
-// banner, and the difference is invisible in a golden recorded at an exact
+// A chip that stretched would be invisible in a golden recorded at an exact
 // size.
 func TestChipIsSizedToItsContent(t *testing.T) {
 	shaper := defaultShaper(t)
@@ -300,26 +248,18 @@ func TestChipIsSizedToItsContent(t *testing.T) {
 	}
 }
 
-// markPx is the square a mark is drawn in at one pixel per dp: the title's cap
-// band, which is what the chip reserves for every mark but the avatar.
+// The result is in pixels at one pixel per dp.
 func markPx() int { return int(math.Round(float64(chip.MarkDp(tokens.DefaultTypography.SystemFont)))) }
 
-// TestEachMarkCostsItsOwnSlot pins the structure in widths, which is the one
-// place a slot can be silently dropped or silently doubled: a leading icon
-// costs the cap band and the gap after it, an Input chip's avatar costs
-// AvatarDp instead because its leading slot is the avatar slot, and the
-// dismiss mark costs a second cap band and a second gap.
-//
-// The avatar also trades the text inset in front of it for its own clearance,
-// so the input chip carrying one is narrower than the slot arithmetic alone
-// would make it by exactly what that trade saves.
+// The avatar trades the text inset in front of it for its own clearance, so an
+// input chip with one is narrower than the slot arithmetic alone would make it
+// by exactly what that trade saves.
 func TestEachMarkCostsItsOwnSlot(t *testing.T) {
 	shaper := defaultShaper(t)
 	gap := int(tokens.Spacing.S2)
 	mark := markPx()
-	// The avatar slot is capped at the body's inner height — the drawn chip
-	// less one hair of rim on each side — so a mark never lies on the rim it
-	// stands inside, and the trade below is made against the slot as capped.
+	// The avatar slot is capped at the body's inner height, so the trade below is
+	// made against the slot as capped.
 	drawn := measure(t, render(shaper, "Model", chip.Input, block, tokens.PlatformLight, chip.RenderState{}))
 	avatar := min(chip.AvatarDp, int(tokens.Comfortable.ChipHeight())-2)
 	avatarInset := (drawn.Y - avatar) / 2
@@ -346,10 +286,6 @@ func TestEachMarkCostsItsOwnSlot(t *testing.T) {
 	}
 }
 
-// TestASelectedFilterLeadsWithTheCheckmark is the slot rule where it is easiest
-// to get wrong: the checkmark takes the leading slot rather than standing
-// beside whatever icon the caller gave, so selecting a filter that already had
-// one must not widen it.
 func TestASelectedFilterLeadsWithTheCheckmark(t *testing.T) {
 	shaper := defaultShaper(t)
 	withIcon := measure(t, render(shaper, "Model", chip.Filter, chevron,
@@ -362,9 +298,6 @@ func TestASelectedFilterLeadsWithTheCheckmark(t *testing.T) {
 	}
 }
 
-// TestTheDrawnStatesAreTheResolvedOnes is the state table stated in pixels.
-// A hover, a press and a focus must each move pixels, or the feedback is not
-// there at all.
 func TestTheDrawnStatesAreTheResolvedOnes(t *testing.T) {
 	shaper := defaultShaper(t)
 	frame := func(w layout.Widget) *image.RGBA {
@@ -405,9 +338,6 @@ func TestTheDrawnStatesAreTheResolvedOnes(t *testing.T) {
 	}
 }
 
-// TestSelectionIsDrawn is selection stated in pixels rather than in a
-// derivation: a selected filter chip and an unselected one cannot look alike,
-// because selection is the whole of what a filter chip has to say.
 func TestSelectionIsDrawn(t *testing.T) {
 	shaper := defaultShaper(t)
 	frame := func(selected bool) *image.RGBA {

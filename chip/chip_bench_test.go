@@ -12,8 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// benchFrame drives w for b.N synthetic frames, with b.ReportAllocs enabled
-// so the per-frame allocations are reported.
 func benchFrame(b *testing.B, w layout.Widget) {
 	b.Helper()
 	b.ReportAllocs()
@@ -29,8 +27,6 @@ func benchFrame(b *testing.B, w layout.Widget) {
 	}
 }
 
-// BenchmarkChipRender is the resting chip: one shaped title, one leading mark,
-// the outline and the body.
 func BenchmarkChipRender(b *testing.B) {
 	benchFrame(b, chip.Render(
 		tokens.DefaultTypography.DeterministicShaper(), "Claude · Opus 5", chip.Assist, chevron,
@@ -38,8 +34,6 @@ func BenchmarkChipRender(b *testing.B) {
 		tokens.DefaultTypography.SystemFont, tokens.Comfortable, chip.RenderState{}))
 }
 
-// BenchmarkChipRenderSelected is the other rest: the container derived against
-// the level, the walk's stop, and the checkmark the component strokes itself.
 func BenchmarkChipRenderSelected(b *testing.B) {
 	benchFrame(b, chip.Render(
 		tokens.DefaultTypography.DeterministicShaper(), "Claude · Opus 5", chip.Filter, nil,
@@ -48,8 +42,8 @@ func BenchmarkChipRenderSelected(b *testing.B) {
 		chip.RenderState{Selected: true}))
 }
 
-// BenchmarkChipRenderFocused adds the focus ring, which is the one shape in
-// the chip drawn as a stroked path rather than as a fill.
+// The focus ring is the one shape in the chip drawn as a stroked path rather
+// than as a fill.
 func BenchmarkChipRenderFocused(b *testing.B) {
 	benchFrame(b, chip.Render(
 		tokens.DefaultTypography.DeterministicShaper(), "Claude · Opus 5", chip.Assist, chevron,

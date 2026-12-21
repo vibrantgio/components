@@ -9,8 +9,6 @@ import (
 	"github.com/vibrantgio/components/chip"
 )
 
-// chipSchemes is the platform's two recorded sets, which is every colour a
-// chip can be handed.
 var chipSchemes = []struct {
 	name string
 	p    tokens.PlatformColors
@@ -29,16 +27,9 @@ var chipPurposes = []struct {
 	{"suggestion", chip.Suggestion},
 }
 
-// TestResolveNamesThePlatformColors pins the whole table a chip draws from
-// against the platform's own field names, which is the only claim there is to
-// make now that nothing is measured: a resting chip is the platform's small
-// control, a selected filter is its emphasized selection, and a held chip
-// is drawn in the press coverage over whichever body it started from.
-//
-// Every name that carries a coverage comes back resolved against the fill it
-// lands on — the rim and the ring against the surface the chip stands on, the
-// text and the marks against the body — because the platform composites in
-// encoded sRGB and Gio's rasterizer would not.
+// Every colour that carries a coverage comes back resolved against the fill it
+// lands on, because the platform composites in encoded sRGB and Gio's
+// rasterizer would not.
 func TestResolveNamesThePlatformColors(t *testing.T) {
 	for _, sc := range chipSchemes {
 		p := sc.p
@@ -94,9 +85,6 @@ func TestResolveNamesThePlatformColors(t *testing.T) {
 	}
 }
 
-// TestHoverIsThePlatformsOverlay is the measured platform fact stated as a
-// claim on the component: a control under the pointer takes the platform's
-// hover overlay over its own body, and nothing else about the chip moves.
 func TestHoverIsThePlatformsOverlay(t *testing.T) {
 	for _, sc := range chipSchemes {
 		for _, in := range chipPurposes {
@@ -122,8 +110,6 @@ func TestHoverIsThePlatformsOverlay(t *testing.T) {
 	}
 }
 
-// A press wins over a hover: the two overlays are one answer and are never
-// laid on each other, so a held chip under the pointer is the held chip.
 func TestAPressWinsOverAHover(t *testing.T) {
 	for _, sc := range chipSchemes {
 		for _, in := range chipPurposes {
@@ -137,10 +123,6 @@ func TestAPressWinsOverAHover(t *testing.T) {
 	}
 }
 
-// TestThePurposesAreOneColour is the structure rule: the four purposes differ
-// in behaviour and in what stands in their slots, never in colour, so a chip
-// that answered a colour of its own per purpose would be drawing a difference
-// the platform does not draw.
 func TestThePurposesAreOneColour(t *testing.T) {
 	for _, sc := range chipSchemes {
 		want := chip.Resolve(sc.p, chip.Assist, chip.RenderState{})
@@ -153,10 +135,6 @@ func TestThePurposesAreOneColour(t *testing.T) {
 	}
 }
 
-// TestOnlyFilterCanBeSelected is the structure rule where a lookup could
-// silently break it: three of the four purposes must resolve identically
-// whether or not the caller set Selected, because they have no selection to
-// draw.
 func TestOnlyFilterCanBeSelected(t *testing.T) {
 	for _, sc := range chipSchemes {
 		for _, in := range chipPurposes {

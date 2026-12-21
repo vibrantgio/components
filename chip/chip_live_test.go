@@ -22,15 +22,13 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// live subscribes to a chip observable and returns the layout.Widget it emitted. A
-// static theme emits once synchronously, so the subscription is finished by
+// A static theme emits once synchronously, so the subscription is finished by
 // the time Wait returns.
 func live(t *testing.T, props chip.Props) layout.Widget {
 	t.Helper()
 	if props.Shaper == nil {
-		// The live path would otherwise take the theme's own shaper, which
-		// resolves against whatever fonts the machine has. Every measurement
-		// below is of a pill sized to its title, so the faces are pinned.
+		// The live path would otherwise take the theme's own shaper, which resolves
+		// against whatever fonts the machine has.
 		props.Shaper = defaultShaper(t)
 	}
 	var w layout.Widget
@@ -48,10 +46,8 @@ func live(t *testing.T, props chip.Props) layout.Widget {
 	return w
 }
 
-// driver lays a layout.Widget out against a router, one frame per call, and
-// hands back the dimensions it reported. Clicked has to run inside the frame
-// that processes the events, which is why every assertion below drives a frame
-// rather than querying it.
+// Clicked has to run inside the frame that processes the events, so every
+// assertion drives a frame rather than querying it.
 func driver(w layout.Widget, r *gioinput.Router, size image.Point) func() layout.Dimensions {
 	ops := new(op.Ops)
 	return func() layout.Dimensions {
@@ -68,9 +64,6 @@ func driver(w layout.Widget, r *gioinput.Router, size image.Point) func() layout
 	}
 }
 
-// TestChipTargetIsTheChip is the pointer-target contract: the component
-// measures the chip it drew and that box is what the pointer may land on. A
-// click inside it activates; one below it does not.
 func TestChipTargetIsTheChip(t *testing.T) {
 	var clicked int
 	w := live(t, chip.Props{
@@ -101,8 +94,6 @@ func TestChipTargetIsTheChip(t *testing.T) {
 		t.Errorf("click at the chip's foot: OnClick fired %d times, want 1", clicked)
 	}
 
-	// And below it, nothing: a chip claims the pixels it shows and no more,
-	// so a row of chips never contends for a neighbour's press.
 	below := f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y+4))
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: below, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
@@ -114,11 +105,8 @@ func TestChipTargetIsTheChip(t *testing.T) {
 	}
 }
 
-// TestChipActivatesFromTheKeyboard drives the chip through a caller-owned
-// clickable and activates it with Space and with Enter. Both arrive at the one
-// dispatch branch OnClick and Props.Message share; the message half cannot be
-// observed from outside mvu (its collector is unexported), so OnClick stands
-// for the pair.
+// The message half cannot be observed from outside mvu (its collector is
+// unexported), so OnClick stands for the pair.
 func TestChipActivatesFromTheKeyboard(t *testing.T) {
 	var clicked int
 	var click widget.Clickable
@@ -177,10 +165,6 @@ func TestChipActivatesFromTheKeyboard(t *testing.T) {
 	}
 }
 
-// TestFocusedChipMeasuresTheSameBox: a focused chip's edge is the focus ring,
-// taking the outline's place rather than being drawn beside it, so nothing
-// about the box moves when focus arrives. A ring drawn outside or inside the
-// outline would show here as a chip that grew or a title that shifted.
 func TestFocusedChipMeasuresTheSameBox(t *testing.T) {
 	var click widget.Clickable
 	w := live(t, chip.Props{
@@ -222,21 +206,13 @@ func TestFocusedChipMeasuresTheSameBox(t *testing.T) {
 	}
 }
 
-// TestPinnedChipDrawsAtTheEdgeOfTheBox is the pinning seam: the chip is the
-// same chip at the same width, drawn at the edge of the box it was offered,
-// and the component reports that box.
-//
-// Where the chip landed is measured with the pointer rather than with pixels,
-// because the target is centred on the drawn chip: a press two pixels in from
-// the box's trailing edge reaches a trailing-pinned chip and a press two
-// pixels in from its leading edge falls in the slack and reaches nothing. A
-// chip that reported the box but drew at the origin would pass a dimension
-// check and fail both of these.
+// Where the chip landed is measured with the pointer rather than with pixels:
+// a chip that reported the box but drew at the origin would pass a dimension
+// check and fail both presses.
 func TestPinnedChipDrawsAtTheEdgeOfTheBox(t *testing.T) {
 	const title = "OpenAI · gpt-5.5"
 	box := image.Pt(300, 120)
 
-	// The chip's own width, which the pin must not change.
 	pill := driver(live(t, chip.Props{Title: title, Icon: chevron}), new(gioinput.Router), box)()
 	if pill.Size.X >= box.X {
 		t.Fatalf("the unpinned chip measured %d px in a %d px box; there is no slack to pin across",
@@ -290,7 +266,6 @@ func TestPinnedChipDrawsAtTheEdgeOfTheBox(t *testing.T) {
 	}
 }
 
-// press queues a click at one point.
 func press(r *gioinput.Router, x, y int) {
 	pos := f32.Pt(float32(x), float32(y))
 	r.Queue(
@@ -299,9 +274,6 @@ func press(r *gioinput.Router, x, y int) {
 	)
 }
 
-// TestFilterChipTogglesAndReports is the one purpose that holds state: the live
-// chip keeps its own selection, seeded by Props, and reports every move through
-// OnSelect while OnClick still fires for the activation itself.
 func TestFilterChipTogglesAndReports(t *testing.T) {
 	var moves []bool
 	var clicked int
@@ -331,9 +303,6 @@ func TestFilterChipTogglesAndReports(t *testing.T) {
 	}
 }
 
-// TestOnlyAFilterReportsSelection is the structure rule on the live path: the
-// other three purposes have no selection to move, so nothing they are clicked
-// with may reach OnSelect.
 func TestOnlyAFilterReportsSelection(t *testing.T) {
 	for _, in := range []struct {
 		name string
@@ -363,10 +332,6 @@ func TestOnlyAFilterReportsSelection(t *testing.T) {
 	}
 }
 
-// TestInputChipDismissesFromItsOwnTarget drives the dismiss mark, which is the
-// second pointer target the live path claims: it lies over the body's and
-// takes the pointer where the two overlap, so a click on the mark dismisses
-// rather than activating.
 func TestInputChipDismissesFromItsOwnTarget(t *testing.T) {
 	var dismissed, clicked int
 	w := live(t, chip.Props{

@@ -12,13 +12,11 @@ import (
 	"github.com/vibrantgio/components/cache"
 )
 
-// sinkData prevents the compiler from eliding heap allocations in indicatorCompute.
+// It keeps the compiler from eliding the heap allocations in indicatorCompute.
 var sinkData []float64
 
-// indicatorCompute simulates one call to a typical indicator-computation
-// function (EMA, SMA, Bollinger, etc.). The //go:noinline directive plus
-// sinkData assignment ensure make([]float64, 500) escapes to the heap,
-// producing exactly 1 heap alloc per call.
+// The //go:noinline directive and the sinkData assignment make the slice
+// escape to the heap: exactly 1 heap alloc per call.
 //
 //go:noinline
 func indicatorCompute() []float64 {
@@ -28,8 +26,8 @@ func indicatorCompute() []float64 {
 	return s
 }
 
-// simulateRender models a chart pane's Render call: n indicator-compute calls
-// (each 1 alloc) followed by clip/paint op encoding (0 allocs).
+// It stands in for a chart pane's Render call: n indicator computations of 1
+// alloc each, then clip and paint ops with 0 allocs.
 func simulateRender(ops *op.Ops, n int) {
 	for range n {
 		indicatorCompute()
@@ -39,7 +37,6 @@ func simulateRender(ops *op.Ops, n int) {
 	r.Pop()
 }
 
-// BenchmarkNaive re-records every pane every frame without caching.
 // Calibrated to ~120 allocs/op (12 panes × 10 allocs each), close to a
 // measured baseline of 115 allocs/op.
 func BenchmarkNaive(b *testing.B) {
@@ -58,9 +55,6 @@ func BenchmarkNaive(b *testing.B) {
 	}
 }
 
-// BenchmarkCached uses FrameCache with a "mostly static" dirty pattern:
-// 4 of 12 panes are dirty per frame (live-updating panes), 8 are settled.
-// Cached panes pay only call.Add replay cost — no allocs from simulateRender.
 func BenchmarkCached(b *testing.B) {
 	const (
 		numPanes    = 12
@@ -85,11 +79,8 @@ func BenchmarkCached(b *testing.B) {
 	}
 }
 
-// TestAllocationRegression verifies that FrameCache achieves at least 30%
-// fewer allocations per frame than naive re-recording.
-//
-// Reference: measured baseline = 115 allocs/op.
-// Scenario: 4/12 dirty panes → expected cached = ~40 allocs (67% reduction).
+// The measured baseline is 115 allocs/op. With 4 of 12 panes dirty, a cached
+// frame is expected at ~40 allocs (67% reduction).
 func TestAllocationRegression(t *testing.T) {
 	const (
 		numPanes    = 12
@@ -127,7 +118,7 @@ func TestAllocationRegression(t *testing.T) {
 		}
 	})
 
-	threshold := naiveAllocs * 0.70 // cached must reach ≥ 30% reduction
+	threshold := naiveAllocs * 0.70
 
 	t.Logf("naive  allocs/call: %.1f  (G−1.6 baseline: 115)", naiveAllocs)
 	t.Logf("cached allocs/call: %.1f  (target ≤ %.1f, −30%% of naive)", cachedAllocs, threshold)

@@ -1,82 +1,29 @@
-// Package cache provides FrameCache, a per-region op-recording cache for
-// animation-heavy components in Gio layouts.
-//
-// # Problem
-//
-// Gio components re-record their draw commands every frame. When a
-// component's visual state is unchanged — a settled pane, a read-only data
-// grid, a static label — that re-recording is wasted work.
-// Indicator.Compute-style allocations inside the layout.Widget closure run
-// even when nothing changed.
-//
-// # Solution
-//
-// FrameCache wraps the op.Record / call.Add pattern from gioui.org/op.
-// The caller records the layout.Widget once into a per-instance op.Ops
-// buffer; on subsequent frames where dirty is false, only call.Add replays
-// the recorded commands into the frame ops. The layout.Widget body (and its
-// allocations) is bypassed entirely.
-//
-// # When to use
-//
-// A FrameCache is appropriate when:
-//   - The component is expensive to render (≥ 5 µs or ≥ 5 allocs per call).
-//   - The component can derive a "dirty" signal from its inputs — a changed
-//     data version, a cursor move, a theme change — without rendering.
-//   - The cache lifetime spans multiple frames (scoped to an rx.Defer
-//     or similar long-lived closure).
-//
-// A FrameCache is NOT appropriate for components that change every frame
-// (physics-driven animation, live streaming data). In those cases the
-// cache check is pure overhead — equilibrium is never reached.
-//
-// # Threading
-//
-// FrameCache is not safe for concurrent use. All calls must occur on the
-// Gio frame goroutine (the goroutine that receives layout.Context).
-//
-// # Invalidation semantics
-//
-// The dirty flag is the caller's responsibility. Compute it in screen-pixel
-// space rather than physics- or model-coordinate space: a sub-pixel move
-// does not warrant a re-record. The rule is empirical; the measurements are
-// reproduced below.
-//
-// # Performance reference (Experiment B, Apple M1, darwin/arm64)
-//
-// At equilibrium (dirty=false, all cache hits):
-//   - call.Add replay: ~9 µs for 200 nodes vs ~211 µs naive — 23× faster.
-//
-// At non-equilibrium (dirty=true, all cache misses):
-//   - Same cost as naive re-record: op.Record overhead is negligible.
-//
-// Break-even vs a dedicated scene primitive: N ≈ 300,000 entities.
-// For realistic graph-scale UIs (N ≤ 10,000) the op-cache is sufficient.
 package cache
 
 import "gioui.org/op"
 
-// FrameCache holds a single recorded op.Ops subtree. Allocate one
-// FrameCache per logically distinct region, typically inside an
-// rx.Defer or long-lived subscription closure so the buffer survives
-// across frames.
+// Allocate one FrameCache per region, inside an rx.Defer or other long-lived
+// closure, so that the buffer survives across frames. It is not safe for concurrent use:
+// call it on the Gio frame goroutine only.
+//
+// A component that changes every frame gains nothing from it: the cache check
+// is pure overhead there. Measured on an Apple M1 (Experiment B, darwin/arm64):
+// a call.Add replay of 200 nodes takes ~9 µs against ~211 µs for a re-record.
 type FrameCache struct {
 	ops   *op.Ops
 	call  op.CallOp
 	valid bool
 }
 
-// New returns a FrameCache backed by a fresh op.Ops buffer.
 func New() *FrameCache {
 	return &FrameCache{ops: new(op.Ops)}
 }
 
-// Draw replays cached draw commands into dst when dirty is false and the
-// cache has been recorded at least once. Otherwise draw is called to
-// re-record, the result is stored, and the commands are replayed into dst.
+// draw must record exactly the drawing commands for this region into the
+// op.Ops it receives. It must not retain that *op.Ops across calls.
 //
-// draw must record exactly the drawing commands for this region into
-// the op.Ops it receives. It must not retain that *op.Ops across calls.
+// Compute dirty in screen-pixel space, not in model space: a sub-pixel move
+// does not warrant a re-record.
 func (c *FrameCache) Draw(dst *op.Ops, dirty bool, draw func(*op.Ops)) {
 	if !dirty && c.valid {
 		c.call.Add(dst)
@@ -90,9 +37,8 @@ func (c *FrameCache) Draw(dst *op.Ops, dirty bool, draw func(*op.Ops)) {
 	c.call.Add(dst)
 }
 
-// Invalidate marks the cache as stale so the next Draw call re-records.
-// Use this when the component's visual state changes outside the normal dirty
-// path — e.g., on a theme change or after an explicit resize.
+// Call it when the visual state changes outside the dirty path, for example
+// on a theme change or after an explicit resize.
 func (c *FrameCache) Invalidate() {
 	c.valid = false
 }
