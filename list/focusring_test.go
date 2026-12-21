@@ -20,39 +20,31 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The list's own geometry for the ring reading. The viewport holds two and a
-// half rows, so the third row — the one the focused control stands in — is
-// laid out half outside it, which is the case the reading is about.
+// The viewport holds two and a half rows, so the third row, the one the
+// focused control is in, is laid out half outside it.
 const (
-	ringListX, ringListY = 10, 10 // where the list stands in the frame
-	ringListW, ringListH = 60, 50 // the viewport
+	ringListX, ringListY = 10, 10
+	ringListW, ringListH = 60, 50
 	ringRowH             = 20
 	ringFocusedRow       = 2 // its top sits at 40, its foot 10 past the viewport
 	ringFrame            = 80
 )
 
-// TestAFocusedRowsRingStaysInsideTheViewport is the pixel proof that a
-// deferred drawing made inside a list is cut by the list.
+// A focused control's band straddles its own box, so it must outlive the clip
+// that a gioui.org/widget.Clickable puts around what it wraps. op.Defer
+// restores the transform and resets the clip, so a band deferred that way
+// would paint over the window past the viewport's edge.
 //
-// A focused control's band straddles its own box, so it has to outlive the
-// clip a gioui.org/widget.Clickable puts around whatever it wraps. It used to
-// outlive that clip through op.Defer, which restores the transform and RESETS
-// the clip: the band then outlived the list as well and painted straight over
-// the window past the viewport's edge — the defect this reading pins shut.
-// The band now goes to the sink [focus.Around] publishes just outside that one
-// clip, so it escapes the clip it must and keeps every clip it stands in.
-//
-// The row is the full width of the viewport and fills it, so the band
-// straddles the viewport's leading edge, its trailing edge and its foot at
-// once, and every one of them has to cut.
+// The row is the full width of the viewport and fills it, so the band crosses
+// the viewport's leading edge, its trailing edge and its foot at once.
 func TestAFocusedRowsRingStaysInsideTheViewport(t *testing.T) {
 	standsOn := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	fill := color.NRGBA{R: 0x20, G: 0x20, B: 0x20, A: 0xff}
 	band := color.NRGBA{R: 0x00, G: 0x60, B: 0xff, A: 0xff}
 
 	state := list.NewState()
-	// Each item is its own index, so the row builder can say which row it is
-	// drawing: a list hands its builder the item, never the position.
+	// Each item is its own index, because a list hands its builder the item,
+	// never the position.
 	rows := make([]int, 8)
 	for i := range rows {
 		rows[i] = i
@@ -85,8 +77,8 @@ func TestAFocusedRowsRingStaysInsideTheViewport(t *testing.T) {
 	}
 
 	out := int(focus.Outside)
-	// The rows the focused control's band runs down, in the frame's own
-	// coordinates: its own, clear of the corners.
+	// The rows that the focused control's band runs down, in the frame's own
+	// coordinates, clear of the corners.
 	y := ringListY + ringFocusedRow*ringRowH + ringRowH/4
 	for _, c := range []struct {
 		what string
@@ -110,8 +102,8 @@ func TestAFocusedRowsRingStaysInsideTheViewport(t *testing.T) {
 	}
 }
 
-// nearlyEqual allows the rasterizer's rounding on an opaque pixel: the claim
-// is which colour a column carries, not which byte a blend landed on.
+// The tolerance allows the rasterizer's rounding on an opaque pixel: the claim
+// is which colour a column has, not which byte a blend landed on.
 func nearlyEqual(got color.RGBA, want color.NRGBA) bool {
 	const slack = 3
 	off := func(a, b uint8) bool {
@@ -123,8 +115,8 @@ func nearlyEqual(got color.RGBA, want color.NRGBA) bool {
 	return !off(got.R, want.R) && !off(got.G, want.G) && !off(got.B, want.B) && got.A == want.A
 }
 
-// The geometry of the focusable-list reading below: a list standing in the
-// frame with room on every side for the band to run past its box.
+// The list has room on every side of the frame for the band to run past its
+// box.
 const (
 	focusListX, focusListY = 12, 12
 	focusListW, focusListH = 56, 48
@@ -132,10 +124,6 @@ const (
 	focusFrame             = 80
 )
 
-// TestAFocusedListHasTheRingOnItsOwnBox is the pixel proof of what a list
-// at the front of a dialog shows: [list.FocusRing] draws the one ring around
-// the LIST's box — not a row's — while the list holds the keyboard, and draws
-// nothing there while it does not.
 func TestAFocusedListHasTheRingOnItsOwnBox(t *testing.T) {
 	standsOn := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	p := tokens.PlatformColors{
@@ -148,8 +136,8 @@ func TestAFocusedListHasTheRingOnItsOwnBox(t *testing.T) {
 	for i := range rows {
 		rows[i] = i
 	}
-	// A frame of the list, focused or not, with the keyboard handed to the
-	// list through a real router so gtx.Focused answers as the window would.
+	// The keyboard is handed to the list through a real router, so gtx.Focused
+	// answers as the window would.
 	frame := func(t *testing.T, takeKeyboard bool) *image.RGBA {
 		t.Helper()
 		state := list.NewState()
@@ -221,16 +209,8 @@ func TestAFocusedListHasTheRingOnItsOwnBox(t *testing.T) {
 	}
 }
 
-// TestTheRingIsDrawnOutsideTheListsBox is the pixel proof of where
-// [list.FocusRing] draws the ring: around the list's outer edge, outside its
-// content. The ring's inner edge is the box's outer edge, it is
-// [list.RingWidth] wide past it, and no ring pixel lies over a row.
-//
-// Every row of the list paints the platform's selection fill, so the whole
-// box is a fill the ring would change if it crossed it: every pixel of the
-// box must read that fill exactly, and the ring's colour is the platform's
-// keyboard focus indicator flattened onto the surface the list stands on on
-// all four sides.
+// Every row of the list paints the platform's selection fill, so a ring that
+// crossed the box would change a pixel of the box.
 func TestTheRingIsDrawnOutsideTheListsBox(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -286,9 +266,6 @@ func TestTheRingIsDrawnOutsideTheListsBox(t *testing.T) {
 	}
 }
 
-// focusedFilledList renders a list holding the keyboard whose every row
-// paints the platform's selection fill, standing on the platform's window
-// background. Its first row is the selection.
 func focusedFilledList(t *testing.T, p tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	standsOn := p.WindowBackground
@@ -333,13 +310,8 @@ func focusedFilledList(t *testing.T, p tokens.PlatformColors) *image.RGBA {
 	})
 }
 
-// TestARoundedBoxHasARoundedRing reads the ring [list.FocusRingRadius] draws
-// around a list drawn as a group, whose box is the group's hairline with
-// rounded corners. On the straight top side the ring straddles the hairline:
-// one pixel over it, so the hairline is under the ring, and the rest of
-// [list.RingWidth] past it. At the corner the ring follows the box's radius:
-// the pixel 3 px out from the box's corner on the diagonal is past the ring
-// and reads the surface, where a square ring would cover it.
+// At the corner the pixel 3 px out from the box's corner on the diagonal is
+// past the ring and reads the surface, where a square ring would cover it.
 func TestARoundedBoxHasARoundedRing(t *testing.T) {
 	const radius = 10
 	p := tokens.PlatformLight

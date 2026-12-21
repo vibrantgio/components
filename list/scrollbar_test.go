@@ -37,8 +37,6 @@ func sbItems(n int) []int {
 	return s
 }
 
-// sbRowFn draws a fixed-height row spanning the full offered width and
-// records that width in *seenWidth.
 func sbRowFn(seenWidth *int) func(gtx layout.Context, item int) layout.Dimensions {
 	return func(gtx layout.Context, item int) layout.Dimensions {
 		*seenWidth = gtx.Constraints.Max.X
@@ -48,10 +46,6 @@ func sbRowFn(seenWidth *int) func(gtx layout.Context, item int) layout.Dimension
 	}
 }
 
-// TestLayoutScrollbarOccupyNarrowsRows asserts that the Occupy anchor
-// reserves a gutter of exactly gtx.Dp(bar.Width()) pixels: rows are offered
-// the viewport width minus the gutter, while the reported dimensions are
-// re-widened to the full viewport width.
 func TestLayoutScrollbarOccupyNarrowsRows(t *testing.T) {
 	bar := scrollbar.FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	state := NewState()
@@ -75,11 +69,7 @@ func TestLayoutScrollbarOccupyNarrowsRows(t *testing.T) {
 	}
 }
 
-// TestApplyScrollDeltaAdvancesPosition simulates a scrollbar drag by feeding
-// a hand-set distance to the feedback path and asserts the list position
-// advances on the next layout.
-//
-// 100 rows of 30px in a 150px viewport: a delta of 0.5 (half the content)
+// 100 rows of 30px in a 150px viewport: a delta of 0.5, half the content,
 // should scroll by 50 rows.
 func TestApplyScrollDeltaAdvancesPosition(t *testing.T) {
 	bar := scrollbar.FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
@@ -92,7 +82,6 @@ func TestApplyScrollDeltaAdvancesPosition(t *testing.T) {
 		t.Fatalf("Position.First after initial layout = %d; want 0", got)
 	}
 
-	// Simulate the drag: half of the total content.
 	state.applyScrollDelta(0.5, len(items))
 
 	// ScrollBy takes effect on the next layout.
@@ -101,7 +90,6 @@ func TestApplyScrollDeltaAdvancesPosition(t *testing.T) {
 		t.Errorf("Position.First after drag = %d; want > 0 (position should advance)", got)
 	}
 
-	// A zero delta must not move the list.
 	before := state.l.Position.First
 	state.applyScrollDelta(0, len(items))
 	LayoutScrollbar(sbTestContext(), state, bar, Occupy, items, sbRowFn(&seenWidth))
@@ -110,14 +98,6 @@ func TestApplyScrollDeltaAdvancesPosition(t *testing.T) {
 	}
 }
 
-// TestLayoutScrollbarRevealsAPendingRow asserts that a barred list with no
-// selection of its own answers [State.Reveal]: the caller names a row and the
-// next layout brings it into view, the same hand-off the selectable entry
-// points make for every traversal move they take.
-//
-// It is what a rail whose keyboard walks something other than the list's rows
-// stands on — the column scrolls, the selection is the caller's, and the
-// pixels are the list's to compute.
 func TestLayoutScrollbarRevealsAPendingRow(t *testing.T) {
 	bar := scrollbar.FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	state := NewState()
@@ -142,8 +122,6 @@ func TestLayoutScrollbarRevealsAPendingRow(t *testing.T) {
 		t.Errorf("after revealing row 30 the window shows rows %d to %d", pos.First, last)
 	}
 
-	// A row already in view does not move the list: Reveal goes the short way
-	// and a row it need not travel to is no distance at all.
 	was := state.Position()
 	state.Reveal(was.First + 1)
 	frame()
@@ -152,10 +130,6 @@ func TestLayoutScrollbarRevealsAPendingRow(t *testing.T) {
 	}
 }
 
-// TestLayoutRevealsAPendingRow asserts the same of the bare list: a column
-// that draws no bar and carries no selection still answers [State.Reveal], so
-// a caller laying its rows out with [Layout] asks for a row by index rather
-// than working out the pixels of one itself.
 func TestLayoutRevealsAPendingRow(t *testing.T) {
 	state := NewState()
 	items := sbItems(40)
@@ -185,9 +159,6 @@ func TestLayoutRevealsAPendingRow(t *testing.T) {
 	}
 }
 
-// TestAnchorForOccupiesAStandingBarsLane holds the anchor against the bar: a
-// bar that stands takes a lane and the rows stop short of it, and a bar that
-// fades lies over the rows and takes none.
 func TestAnchorForOccupiesAStandingBarsLane(t *testing.T) {
 	c := tokens.PlatformLight
 	fading := scrollbar.FromTokens(c, c.ControlBackground)
@@ -199,9 +170,6 @@ func TestAnchorForOccupiesAStandingBarsLane(t *testing.T) {
 	}
 }
 
-// TestLaneReportsTheLaneTaken asserts that Lane reads the lane the last
-// scrollbar layout took: the bar's width when the bar stands over rows that
-// overflow, and 0 when the rows fit or the bar lies over them.
 func TestLaneReportsTheLaneTaken(t *testing.T) {
 	fading := scrollbar.FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	standing := fading.Always()

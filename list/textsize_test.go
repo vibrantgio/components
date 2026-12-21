@@ -13,15 +13,15 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// contentList lays out a content list of n rows whose rows draw a height of
-// their own, 5 px, so a row at another height shows that the list set it.
+// The rows draw a height of their own, 5 px, so a row at another height shows
+// that the list set it.
 type contentList struct {
 	state  *list.State
 	items  []int
 	size   image.Point
 	metric unit.Metric
 	text   tokens.TextSize
-	// drawn records the height each row was laid out at in the last frame.
+	// Heights from the last frame.
 	drawn map[int]int
 }
 
@@ -52,7 +52,7 @@ func (c *contentList) frame() {
 	})
 }
 
-// selectedTop is the selected row's top edge in the viewport, in pixels.
+// In pixels, in the viewport.
 func (c *contentList) selectedTop() int {
 	p := c.state.Position()
 	h := c.state.ContentRowHeight(c.metric)
@@ -119,7 +119,6 @@ func TestContentRowsKeepOneHeight(t *testing.T) {
 				t.Errorf("text size %d: row %d laid out at %d px, want %d", size, i, h, want)
 			}
 		}
-		// The rows in view fill the viewport at the row's pitch.
 		if got, wantN := c.state.Position().Count, (300+want-1)/want; got != wantN {
 			t.Errorf("text size %d: %d rows laid out in 300 px, want %d at %d px", size, got, wantN, want)
 		}
@@ -232,12 +231,10 @@ func TestFirstLayoutKeepsNothing(t *testing.T) {
 	}
 }
 
-// TestBesideTextFollowsTheTextSize checks the parts beside a row's text at
-// the smallest, the platform's and the largest text size. Reminders' 18 dp
-// completion circle and its 18 dp trailing control, the 10 dp gap before the
-// text and a checkbox's 22 dp footprint take the text size's ratio, rounded
-// once. The row's 16 dp inset, laid out under the row's own context, keeps
-// its measured size.
+// Reminders' 18 dp completion circle and its 18 dp trailing control, the 10 dp
+// gap before the text and a checkbox's 22 dp footprint take the text size's
+// ratio, rounded once. The row's 16 dp inset, laid out under the row's own
+// context, keeps its measured size.
 func TestBesideTextFollowsTheTextSize(t *testing.T) {
 	for _, tc := range []struct {
 		size                   tokens.TextSize
@@ -276,9 +273,6 @@ func TestBesideTextFollowsTheTextSize(t *testing.T) {
 	}
 }
 
-// TestBesideTextOutsideAContentList checks that a list that is not a content
-// list leaves the parts beside a row's text at the platform's sizes, at every
-// text size: before SetContentRows and after SetHeightOfRow ends it.
 func TestBesideTextOutsideAContentList(t *testing.T) {
 	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 2, PxPerSp: 2}}
 	s := list.NewState()

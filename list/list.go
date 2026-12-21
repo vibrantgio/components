@@ -1,69 +1,3 @@
-// Package list provides a virtual-scrolling list component for Gio.
-//
-// Only items in the current viewport are laid out — O(visible), not O(total).
-//
-// # Entry points
-//
-// There are four ways to lay out a list, all driven by the same State:
-//
-//   - [Layout] lays out the bare list: wheel/touch scrolling only, no
-//     scrollbar is drawn.
-//   - [LayoutScrollbar] additionally draws a scrollbar along the list's
-//     trailing edge, wired to the scroll position; dragging the thumb or
-//     clicking the track scrolls the list.
-//   - [LayoutSelectable] adds a keyboard-movable selection over every row.
-//   - [LayoutSelectableScrollbar] is both: the selection and the bar.
-//
-// All four consume a pending [State.Reveal], so a caller asks for a row by
-// index wherever it lays its list out and never measures the column's pixels
-// itself.
-//
-// The two scrollbar entry points take an [Anchor] that decides where the bar
-// lives:
-//
-//   - [Occupy] reserves a gutter of the bar's width, narrowing the rows.
-//     Pick it when rows must never be occluded — e.g. text that would
-//     otherwise disappear under the thumb, or rows with interactive
-//     controls at their trailing edge.
-//   - [Overlay] floats the bar over the rows, keeping their full width.
-//     Pick it when every pixel of row width matters and brief occlusion
-//     along the trailing edge is acceptable.
-//
-// # Keyboard traversal
-//
-// [LayoutSelectable] adds a selection the keyboard can move over the whole
-// list — every row, not only the laid-out ones. That distinction is the whole
-// reason it lives here and not in each caller: focus tags cannot be the
-// mechanism, because a row virtualisation never laid out has no tag to focus,
-// so Tab reaches exactly what is on screen and nothing beyond it. The list
-// instead takes a single focus tag of its own ([State.Focus]) that survives
-// virtualisation, and moves an index. See [LayoutSelectable] for the key map
-// and [State.Select]/[State.Reveal] for driving it from the caller's side.
-//
-// A list shows its focus as the platform does for the place it stands in,
-// and the caller says the place by wrapping its layout or leaving it bare. A
-// list standing in the content or at the front of a dialog wraps in
-// [FocusRing], which draws the one focus ring every control in this library
-// shows, around the list's own box. A chrome rail says it in the pill's colour
-// (github.com/vibrantgio/patterns/sidebar) and a menu in the held row
-// (github.com/vibrantgio/components/picker), so neither wraps and neither
-// draws a ring.
-//
-// # Content list
-//
-// A list in the content of one-line rows calls [State.SetContentRows] with
-// the window's density and the application's text size. Every row then has
-// one height, and that height follows the text size with the rows' text.
-// What stands beside the text in a row, a symbol, a control and the gap
-// before the text, follows the text size under [State.BesideText]. The row's
-// inset keeps its measured size.
-//
-// The bar's appearance is a scrollbar.Style; derive the default themed one
-// with scrollbar.FromTokens (github.com/vibrantgio/components/scrollbar).
-//
-// For lists with reorderable rows that contain interactive Gio components
-// (editors, checkboxes, etc.), pair with keyed.Defer from components/keyed to
-// keep per-row state stable across reorders.
 package list
 
 import (
@@ -76,71 +10,55 @@ import (
 	"github.com/vibrantgio/components/scrollbar"
 )
 
-// State holds the scroll position across frames.
-// Allocate once per list instance and reuse on every frame.
+// Allocate one State for each list and reuse it on every frame.
 //
-// The embedded scrollbar state (used only by LayoutScrollbar) is zero-value
-// ready, so existing NewState/NewStateAt callers are unaffected.
+// For reorderable rows that hold interactive Gio components, pair the list
+// with keyed.Defer from components/keyed to keep per-row state stable across
+// reorders.
 type State struct {
 	l layout.List
-	// sb holds the scrollbar gesture state for LayoutScrollbar. It is a
-	// scrollbar.State (which embeds gioui.org/widget.Scrollbar) rather than
-	// widget.Scrollbar directly so &sb can be passed to scrollbar.Style.Layout
-	// while ScrollDistance remains reachable via promotion.
+	// A scrollbar.State and not a widget.Scrollbar, so &sb can be passed to
+	// scrollbar.Style.Layout while ScrollDistance remains reachable through
+	// promotion.
 	sb scrollbar.State
 
-	// focus is the list's single keyboard focus target. One tag for
-	// the whole list, never one per row: a row that virtualisation skipped
-	// has no tag, so per-row tags can only ever reach what is on screen.
+	// One tag for the whole list, never one per row: a row that virtualisation
+	// skipped has no tag, so per-row tags can only ever reach what is on
+	// screen.
 	focus focusTag
-	// selPlusOne is the selected row index plus one, and scrollPlusOne the
-	// pending Reveal target plus one. Both are stored offset by one so the
-	// zero State means "nothing selected, nothing pending" — a State reached
-	// without NewState still behaves, as it did before selection existed.
+	// Both are stored offset by one, so the zero State means "nothing
+	// selected, nothing pending".
 	selPlusOne    int
 	scrollPlusOne int
 
-	// viewport is the main-axis size in pixels the most recent layout ran
-	// in, recorded so a caller can move the list by a viewport without
-	// having to hold a layout.Context of its own. See move.go.
+	// In pixels, for the most recent layout. It is recorded so that a caller
+	// can move the list by a viewport without a layout.Context of its own.
 	viewport int
 
-	// heights records the height of each row laid out, which the bar
-	// reads its thumb's length and offset from when heightOfRow is nil.
+	// The bar reads its thumb's length and offset from these heights when
+	// heightOfRow is nil.
 	heights rowHeights
-	// heightOfRow is the caller's height of row i in pixels under metric
-	// m. See SetHeightOfRow.
+	// In pixels under metric m.
 	heightOfRow func(m unit.Metric, i int) int
 
-	// content is the row of a content list, and rowPx its height in pixels
-	// at the most recent layout. See SetContentRows.
 	content contentRows
 	rowPx   int
 
-	// lane is the width in pixels of the lane the most recent scrollbar
-	// layout took beside the rows. See Lane.
+	// In pixels, for the most recent scrollbar layout.
 	lane int
 }
 
-// Lane returns the width in pixels of the lane the most recent
-// [LayoutScrollbar] or [LayoutSelectableScrollbar] took at the list's
-// trailing edge, and 0 when it took none. The bar takes a lane only when it
-// stands and the rows overflow. The rows of that layout were laid out across
-// the width short of the lane, so a caller that aligns something above the
-// rows with them reads the lane here and does not compute the fit again.
+// In pixels, for the most recent [LayoutScrollbar] or
+// [LayoutSelectableScrollbar], and 0 when the bar took no lane. A caller that
+// aligns something above the rows with them reads the lane here and does not
+// compute the fit again.
 func (s *State) Lane() int {
 	return s.lane
 }
 
-// SetHeightOfRow gives the list the height in pixels of row i under metric
-// m, for every row, laid out or not. The bar then reads the content's length
-// and the scrolled distance exactly before a row is drawn, as the platform's
-// table asks its delegate for each row's height. The list still lays out only
-// the rows in view.
-//
-// heightOf must return the height rowFn draws row i at. Without it, or after
-// SetHeightOfRow(nil), the bar counts each row laid out at its recorded
-// height and each row not yet laid out at the mean of those.
+// Heights are in pixels under metric m. heightOf must return the height rowFn
+// draws row i at. After SetHeightOfRow(nil) the bar counts each row laid out
+// at its recorded height and each row not yet laid out at the mean of those.
 //
 // It ends a content list that [State.SetContentRows] set.
 func (s *State) SetHeightOfRow(heightOf func(m unit.Metric, i int) int) {
@@ -153,32 +71,23 @@ func (s *State) SetHeightOfRow(heightOf func(m unit.Metric, i int) int) {
 // address with a neighbouring field, which would break tag identity.
 type focusTag struct{ _ byte }
 
-// Focus returns the list's keyboard focus tag: the one event.Tag that
-// [LayoutSelectable] registers as an event filter, and the tag a caller passes to
-// hand the list the keyboard, or to key.Filter to read keys the list does not
-// itself consume — Enter and Space, typically, since activating a selection is
-// the caller's semantics and not the list's.
-//
-// It is stable for the lifetime of the State and independent of which rows are
-// laid out.
+// A caller passes the tag to hand the list the keyboard, or to key.Filter to
+// read keys the list does not consume, such as Enter and Space: activating a
+// selection is the caller's semantics and not the list's. It is stable for the
+// lifetime of the State and independent of which rows are laid out.
 func (s *State) Focus() event.Tag { return &s.focus }
 
-// Selected returns the index of the selected row, or -1 when nothing is
-// selected. It is an index into the caller's item slice, so it stays
-// meaningful for rows the current frame never laid out.
-//
-// The answer is always either -1 or a row the last [LayoutSelectable] was
-// given: a selection the item slice no longer carries is dropped rather than
-// moved, so a caller driving a detail pane off it never shows a row the user
-// did not choose.
+// -1 means that nothing is selected. It is an index into the caller's item
+// slice, so it stays meaningful for rows the current frame never laid out. A
+// selection that the item slice no longer has is dropped, not moved, so a
+// caller driving a detail pane off it never shows a row the user did not
+// choose.
 func (s *State) Selected() int { return s.selPlusOne - 1 }
 
-// Select sets the selection to row i, or clears it when i is negative. The
-// viewport does not move: pair it with [State.Reveal] when the row may be
-// offscreen. Selecting in response to a pointer click needs no Reveal — the
-// row was visible enough to be clicked.
+// A negative i clears the selection. The viewport does not move: pair it with
+// [State.Reveal] when the row may be offscreen.
 //
-// i is not bounded here — the item count is not known until layout. The next
+// i is not bounded here: the item count is not known until layout. The next
 // [LayoutSelectable] drops a selection its slice does not carry; it does not
 // clamp it to the last row.
 func (s *State) Select(i int) {
@@ -189,14 +98,10 @@ func (s *State) Select(i int) {
 	s.selPlusOne = i + 1
 }
 
-// Reveal schedules row i to be scrolled into view by the next layout, whichever
-// of the four entry points the caller uses. It moves the viewport the short
-// way: a row above the
-// window lands at the leading edge, a row below it at the trailing edge, and a
-// row already in view does not move the list at all.
-//
-// It does not change the selection. Keyboard traversal calls it for every move
-// it makes, so callers need it only when they select programmatically.
+// The next layout scrolls row i into view, whichever of the four entry points
+// the caller uses. It does not change the selection. Keyboard traversal calls
+// it for every move it makes, so callers need it only when they select
+// programmatically.
 func (s *State) Reveal(i int) {
 	if i < 0 {
 		s.scrollPlusOne = 0
@@ -205,14 +110,12 @@ func (s *State) Reveal(i int) {
 	s.scrollPlusOne = i + 1
 }
 
-// NewState returns a State for a vertical list starting at the top.
 func NewState() *State {
 	return &State{l: layout.List{Axis: layout.Vertical}}
 }
 
-// NewStateAt returns a State whose initial first-visible item index is first.
-// Intended for golden-image testing; production code uses NewState and lets
-// pointer events drive scrolling.
+// For golden-image tests: production code uses NewState and lets pointer
+// events drive scrolling.
 func NewStateAt(first int) *State {
 	return &State{l: layout.List{
 		Axis:     layout.Vertical,
@@ -220,16 +123,7 @@ func NewStateAt(first int) *State {
 	}}
 }
 
-// Layout lays out items in a virtual scrolling list. rowFn is called only for
-// items in the current viewport: O(visible), not O(len(items)).
-//
-// rowFn must not retain gtx past its call; the closure is invoked once per
-// visible item inside the layout.List callback.
-//
-// A pending [State.Reveal] is consumed here as it is in the other entry
-// points: a bare list is the one a caller reaches for when the column carries
-// no selection and draws no bar, and a row it cannot ask to be brought into
-// view is a row the caller has to find the pixels of itself.
+// rowFn must not retain gtx past its call.
 func Layout[T any](
 	gtx layout.Context,
 	state *State,
@@ -243,32 +137,16 @@ func Layout[T any](
 	})
 }
 
-// LayoutSelectable lays out items exactly like [Layout] and additionally makes
-// the whole list operable from the keyboard. rowFn is told whether the row it
-// is drawing is the selected one, so the caller renders selection its own way;
-// the list draws nothing extra — a scrollbar included, for which see
-// [LayoutSelectableScrollbar].
+// rowFn is told whether the row it draws is the selected one; the list draws
+// no selection, so the caller draws it.
 //
-// The list is one focus target ([State.Focus]), which is what makes traversal
-// possible at all: it is registered every frame regardless of which rows exist,
-// so the keys below reach rows that were never laid out. While it holds focus:
+// Keys the list does not consume, such as Enter and Space, are left for the
+// caller to filter on [State.Focus].
 //
-//	Up / Down     move the selection one row, stopping at the ends (no wrap).
-//	              With nothing selected, Down selects the first row and Up the
-//	              last.
-//	Home / End    select the first and last row.
-//
-// Every move Reveals the new selection, so the viewport follows it. Keys the
-// list does not consume — Enter, Space, anything else — are left for the
-// caller to filter on [State.Focus]; the list has no notion of activating a
-// row.
-//
-// The focus target covers the list's viewport (gtx.Constraints.Max) and is
-// registered beneath the rows, so per-row pointer handlers keep priority over
-// it. Nothing here moves focus on its own: a caller that wants a pointer click
-// to hand the list the keyboard executes key.FocusCmd{Tag: state.Focus()},
-// which is also what makes subsequent arrow keys land on the list rather than
-// on whatever the click focused.
+// The focus target is registered beneath the rows, so per-row pointer handlers
+// keep priority over it. Nothing here moves focus on its own: a caller that
+// wants a pointer click to hand the list the keyboard executes
+// key.FocusCmd{Tag: state.Focus()}.
 func LayoutSelectable[T any](
 	gtx layout.Context,
 	state *State,
@@ -291,31 +169,22 @@ func LayoutSelectable[T any](
 	})
 }
 
-// dropStaleSelection clears a selection that the current item slice no longer
-// carries. Items shrink between frames — a filter narrowing a hundred rows to
-// three is the ordinary case — and an index past the end names a row that does
-// not exist.
+// A selection past the end is cleared, not clamped. A clamped index is a
+// valid-looking row the user never chose, which a caller driving a detail pane
+// off Selected() cannot tell from a real selection. Clearing also keeps the
+// stale index from reappearing as an unrelated row when the slice grows back.
 //
-// Clearing is what makes that legible: [State.Selected] answers -1, the value
-// every caller already handles, and the stale index cannot reappear as an
-// unrelated row when the slice grows back. Clamping to the last row instead
-// would hand a caller driving a detail pane off Selected() a valid-looking
-// index the user never chose, indistinguishable from a real selection.
-//
-// The pending [State.Reveal] target is deliberately not dropped here:
-// scrollIntoView clamps it to the last row, because "move the viewport to that
-// row" still has a nearest sensible answer once the named row is gone, while
-// "the user chose that row" does not.
+// The pending [State.Reveal] target is not dropped here: scrollIntoView clamps
+// it to the last row, because moving the viewport to the nearest row still has
+// a sensible answer once the named row is gone.
 func (s *State) dropStaleSelection(n int) {
 	if s.selPlusOne > n {
 		s.selPlusOne = 0
 	}
 }
 
-// processKeys drains this frame's traversal keys for the list's focus tag.
-// The FocusFilter is what makes the tag focusable at all — without it the
-// router refuses to hold focus on the list, and every key.Filter below is
-// dead.
+// Without the FocusFilter the router refuses to hold focus on the list, and
+// every key.Filter below is dead.
 func (s *State) processKeys(gtx layout.Context, n int) {
 	tag := &s.focus
 	for {
@@ -361,13 +230,9 @@ func (s *State) processKeys(gtx layout.Context, n int) {
 	}
 }
 
-// scrollIntoView consumes a pending [State.Reveal] target, moving the viewport
-// only as far as it must.
-//
-// The window it measures against is the previous frame's: Position.First and
-// Position.Count are what the last layout resolved. That is enough because the
-// only thing being decided is which edge to land the target on — the layout
-// itself then re-derives everything from First.
+// The window it measures against is the previous frame's. That is enough,
+// because only the edge to land the target on is decided here; the layout then
+// derives everything from First.
 func (s *State) scrollIntoView(n int) {
 	if s.scrollPlusOne == 0 || n == 0 {
 		return
@@ -378,19 +243,15 @@ func (s *State) scrollIntoView(n int) {
 		target = n - 1
 	}
 	p := s.l.Position
-	// visible is how many rows the window shows *whole*. Position.Count is one
-	// more than that whenever the trailing child is only partly visible —
-	// OffsetLast < 0 is exactly that case — and both decisions below need the
-	// whole-row count, not the laid-out count:
+	// Position.Count is one more than the whole rows whenever the trailing
+	// child is only partly visible, which OffsetLast < 0 shows. The window
+	// test needs the whole-row count, because a target that is the clipped
+	// trailing row must still scroll. The landing needs it too, because a
+	// target placed Count-1 rows below the new first row would arrive clipped.
 	//
-	//   - the window test, because a target that *is* the clipped trailing row
-	//     is not "already visible" and must still scroll;
-	//   - the landing, because a target placed Count-1 rows below the new first
-	//     row would arrive clipped, exactly where it started.
-	//
-	// A partly visible *leading* child is not subtracted as well. It is still a
-	// row this window covers, so it must not shift the trailing edge; the case
-	// below catches it by index instead (target == First && Offset > 0).
+	// A partly visible leading child is not subtracted. It is still a row this
+	// window covers, so it must not shift the trailing edge; the case below
+	// catches it by index instead (target == First && Offset > 0).
 	visible := p.Count
 	if p.OffsetLast < 0 {
 		visible--

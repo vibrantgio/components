@@ -9,30 +9,19 @@ import (
 	"github.com/vibrantgio/components/attachment"
 )
 
-// placedRow is one row the list laid out this frame: its size and the
-// surfaces of the tooltips laid out in it.
 type placedRow struct {
 	size     image.Point
 	surfaces *attachment.Surfaces
 }
 
-// layoutRows lays n rows out with the list's layout.List, as every entry point
-// does, and places the floating surfaces of the tooltips laid out in them.
-//
 // The list decides a row's offset only after it has measured the row, and it
-// moves every row by the scroll, so no row can be given the available room
-// as it is: a row's tooltip that read it would be placed against edges moved
-// by the row's offset and the scroll. Where gtx has the available room or a
-// [attachment.Surfaces] set, each row is therefore laid out with a Surfaces of
-// its own, and once the list has placed its rows the surfaces of every row in
-// view are placed with [attachment.PlaceSurfacesAt] at the row's offset, in the
-// room moved by it. The surfaces of a row scrolled out of view are not
-// placed: its anchor is out of view, so its surfaces are dismissed.
-//
-// Where gtx has neither, the rows are laid out with gtx as it is, and a
-// tooltip in a row is placed as one laid out anywhere else under gtx is.
-//
-// Either way the height of every row laid out is recorded in s.heights.
+// moves every row by the scroll. A row's tooltip that read the available room
+// as it is would be placed against edges moved by the row's offset and the
+// scroll. Where gtx has the available room or an [attachment.Surfaces] set,
+// each row is therefore laid out with a Surfaces of its own, and the surfaces
+// of every row in view are placed at the row's offset once the list has placed
+// its rows. A row scrolled out of view has its anchor out of view, so its
+// surfaces are not placed and are dismissed.
 func (s *State) layoutRows(gtx layout.Context, n int, rowFn layout.ListElement) layout.Dimensions {
 	if s.content.height > 0 {
 		rowFn = contentRow(s.content.px(gtx.Metric), rowFn)

@@ -16,10 +16,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// rowTipFrame, rowTipH, rowTipFirst and rowTipScroll are the window, the
-// rows' height, the first row in view and the pixels the list is scrolled
-// past that row's top: row 6 is at -15..25, row 7 at 25..65, and row 11 at
-// 185..225, crossing the window's bottom edge.
+// Row 6 is at -15..25, row 7 at 25..65, and row 11 at 185..225, crossing the
+// window's bottom edge.
 var rowTipFrame = image.Pt(300, 200)
 
 const (
@@ -28,12 +26,9 @@ const (
 	rowTipScroll = 15
 )
 
-// rowTipWindow lays a scrolled list out in the window. With collected set, it
-// does so the way a layout that places its children after measuring them
-// does: under an attachment.Surfaces, whose surfaces it then places in the
-// window's room. Without it, the window sets its room as a shell does and no
-// caller sets a Surfaces. Row tipRow holds an anchored tooltip asked for
-// below the row, shown or not, given the room the context carries.
+// With collected set, the list is laid out under an attachment.Surfaces, as a
+// layout that places its children after measuring them does. Without it, the
+// window sets its room as a shell does and no caller sets a Surfaces.
 func rowTipWindow(t *testing.T, tipRow int, shown, collected bool) *image.RGBA {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	return golden.Capture(t, rowTipFrame, func(gtx layout.Context) layout.Dimensions {
@@ -67,9 +62,8 @@ func rowTipWindow(t *testing.T, tipRow int, shown, collected bool) *image.RGBA {
 	})
 }
 
-// paintedRows returns the first and last pixel rows where shown differs from
-// hidden with the tooltip's fill, -1 where none does. The tooltip's edge and
-// shadow are outside its surface and do not count.
+// -1 where no pixel row differs. The tooltip's edge and shadow are outside its
+// surface and do not count.
 func paintedRows(shown, hidden *image.RGBA) (top, bottom int) {
 	top, bottom = -1, -1
 	b := shown.Bounds()
@@ -89,12 +83,6 @@ func paintedRows(shown, hidden *image.RGBA) (top, bottom int) {
 	return top, bottom
 }
 
-// TestAScrolledRowsTooltipIsPlacedInTheWindowsRoom holds the list's rows to
-// the attachment: a row's tooltip is placed against the row where the scroll
-// placed it, inside the window's room, below a row with room under it and
-// above the row at the window's bottom edge. It holds both under a layout
-// that collects the surfaces and under a window that set its room with no
-// Surfaces set by any caller.
 func TestAScrolledRowsTooltipIsPlacedInTheWindowsRoom(t *testing.T) {
 	for _, collected := range []bool{true, false} {
 		// Row 7 is at 25..65, with room below it.

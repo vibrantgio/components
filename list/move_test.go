@@ -11,12 +11,6 @@ import (
 	"github.com/vibrantgio/components/list"
 )
 
-// movingList is the fixture for the pixel-movement tests: a plain list.Layout
-// over rows of known, deliberately unequal heights, laid out into a discarded
-// op list. The question every test here asks is "where is the leading edge
-// now", in pixels from the top of the content — which is what a reader paging
-// a document experiences, and what a row index cannot express once rows differ
-// in height.
 type movingList struct {
 	state   *list.State
 	heights []int
@@ -45,8 +39,8 @@ func (m *movingList) frame() {
 	})
 }
 
-// top is the absolute scroll offset in pixels: the height of everything above
-// the leading row plus how far into that row the viewport's leading edge sits.
+// In pixels from the top of the content: the height of everything above the
+// leading row plus the viewport's offset into that row.
 func (m *movingList) top() int {
 	p := m.state.Position()
 	px := 0
@@ -56,7 +50,6 @@ func (m *movingList) top() int {
 	return px + p.Offset
 }
 
-// content is the total height of every row.
 func (m *movingList) content() int {
 	px := 0
 	for _, h := range m.heights {
@@ -65,7 +58,6 @@ func (m *movingList) content() int {
 	return px
 }
 
-// atEnd reports whether the viewport's trailing edge rests on the content's.
 func (m *movingList) atEnd() bool {
 	p := m.state.Position()
 	return p.First+p.Count == len(m.heights) && p.OffsetLast >= 0
@@ -79,9 +71,6 @@ func evenHeights(n, h int) []int {
 	return s
 }
 
-// TestViewportIsRecorded checks the pixel height a page is measured against is
-// the one the list actually laid out in, and that it is zero before any layout
-// — a caller asking for a page before the first frame must be able to tell.
 func TestViewportIsRecorded(t *testing.T) {
 	m := newMovingList(evenHeights(20, rowPx), image.Pt(viewW, viewH))
 	if got := m.state.Viewport(); got != 0 {
@@ -93,12 +82,9 @@ func TestViewportIsRecorded(t *testing.T) {
 	}
 }
 
-// TestScrollPixelsMovesByPixels walks a page down and back up over rows of
-// unequal height, where a row count would not name the same distance twice.
 func TestScrollPixelsMovesByPixels(t *testing.T) {
-	// Heights a row-average would get badly wrong: a run of short rows and
-	// one very tall one, exactly the shape of a document with a long code
-	// fence in it.
+	// A row average gets these heights badly wrong: a run of short rows and
+	// one very tall one, as in a document with a long code fence.
 	heights := []int{20, 20, 20, 400, 20, 20, 20, 20, 20, 300, 20, 20}
 	m := newMovingList(heights, image.Pt(viewW, viewH))
 	m.frame()
@@ -122,9 +108,6 @@ func TestScrollPixelsMovesByPixels(t *testing.T) {
 	}
 }
 
-// TestScrollPixelsIsBoundedAtBothEnds is the pair of transitions a reader hits
-// by holding a page key down: asking for more than there is must land on the
-// end, never past it.
 func TestScrollPixelsIsBoundedAtBothEnds(t *testing.T) {
 	heights := []int{20, 20, 400, 20, 20, 20, 300, 20}
 	m := newMovingList(heights, image.Pt(viewW, viewH))
@@ -153,8 +136,6 @@ func TestScrollPixelsIsBoundedAtBothEnds(t *testing.T) {
 	}
 }
 
-// TestScrollToEndAndStart drives the two ends directly, from the middle, in
-// both orders.
 func TestScrollToEndAndStart(t *testing.T) {
 	heights := []int{20, 20, 400, 20, 20, 20, 300, 20, 40}
 	m := newMovingList(heights, image.Pt(viewW, viewH))
@@ -181,9 +162,8 @@ func TestScrollToEndAndStart(t *testing.T) {
 	}
 }
 
-// TestScrollToEndWithATallLastRow is the case a naive "put the last row at the
-// leading edge" implementation gets wrong: the last row is taller than the
-// viewport, so the document's end is inside it, not at its top.
+// The last row is taller than the viewport, so the content's end is inside it,
+// not at its top.
 func TestScrollToEndWithATallLastRow(t *testing.T) {
 	heights := []int{40, 40, 40, 600}
 	m := newMovingList(heights, image.Pt(viewW, viewH))
@@ -195,8 +175,6 @@ func TestScrollToEndWithATallLastRow(t *testing.T) {
 	}
 }
 
-// TestShorterThanTheViewportDoesNotMove is the whole-document-fits case: every
-// movement is a no-op, because there is nowhere to go.
 func TestShorterThanTheViewportDoesNotMove(t *testing.T) {
 	heights := []int{20, 30, 20} // 70 px of content in a 150 px viewport
 	for _, tc := range []struct {
@@ -220,9 +198,6 @@ func TestShorterThanTheViewportDoesNotMove(t *testing.T) {
 	}
 }
 
-// TestScrollPixelsFeedsTheScrollbarFractions checks the movement reaches the
-// same numbers the scroll indicator reads, so a keyboard move wakes the bar
-// exactly as a wheel scroll does.
 func TestScrollPixelsFeedsTheScrollbarFractions(t *testing.T) {
 	m := newMovingList(evenHeights(40, rowPx), image.Pt(viewW, viewH))
 	m.frame()
@@ -238,10 +213,6 @@ func TestScrollPixelsFeedsTheScrollbarFractions(t *testing.T) {
 	}
 }
 
-// TestScrollToPutsTheRowAtTheTop is the movement an outline entry makes: a row
-// named by index goes to the leading edge, from either side of the viewport.
-// Rows of unequal height are the point — the destination is a row, and the
-// distance covered is whatever those rows happen to add up to.
 func TestScrollToPutsTheRowAtTheTop(t *testing.T) {
 	heights := []int{20, 40, 200, 30, 90, 250, 30, 60, 40, 30}
 	m := newMovingList(heights, image.Pt(viewW, viewH))
@@ -254,8 +225,6 @@ func TestScrollToPutsTheRowAtTheTop(t *testing.T) {
 		}
 		return px
 	}
-	// Down to a row below the fold, then back up to one above it: both
-	// land the named row on the viewport's leading edge exactly.
 	for _, i := range []int{5, 2, 4, 1} {
 		m.state.ScrollTo(i)
 		m.frame()
@@ -268,10 +237,6 @@ func TestScrollToPutsTheRowAtTheTop(t *testing.T) {
 	}
 }
 
-// TestScrollToIsBoundedAndLeavesTheSelectionAlone covers the two things a
-// caller may not have checked for itself: an index past the end lands on the
-// content's end rather than past it, a negative index on the start, and neither
-// disturbs which row is selected.
 func TestScrollToIsBoundedAndLeavesTheSelectionAlone(t *testing.T) {
 	heights := []int{20, 40, 200, 30, 90, 250, 30, 60}
 	m := newMovingList(heights, image.Pt(viewW, viewH))
@@ -297,8 +262,6 @@ func TestScrollToIsBoundedAndLeavesTheSelectionAlone(t *testing.T) {
 	}
 }
 
-// TestScrollToOnAListThatFits is the short-document case: every row is already
-// on screen, so naming one moves nothing.
 func TestScrollToOnAListThatFits(t *testing.T) {
 	heights := []int{20, 30, 20}
 	m := newMovingList(heights, image.Pt(viewW, viewH))

@@ -17,29 +17,22 @@ import (
 	"github.com/vibrantgio/components/list"
 )
 
-// viewportHeights is the set of viewport heights every scrolling test here runs
-// at. Only the first is a whole number of rows; the others leave a partial row
-// at the trailing edge, which is the case the window test must get right: it
-// must not count a clipped trailing row as visible, or a selection could land
-// on it and the next arrow press then move the viewport two rows. An exact
-// multiple is the one shape in which no row is ever clipped, and so the one
-// shape that cannot catch that miscount.
+// Only the first height is a whole number of rows. An exact multiple never
+// clips a row, so it cannot catch a window test that counts a clipped trailing
+// row as visible: a selection could then land on that row, and the next arrow
+// press would move the viewport two rows.
 var viewportHeights = []struct {
 	name string
 	h    int
 }{
-	{"exact-5-rows", viewH},             // 150 px: no row is ever clipped here
-	{"4-rows-plus-17px", 137},           // 137 px
-	{"4-rows-plus-23px", viewHPartial},  // 143 px: the permanent fixture height
-	{"5-rows-plus-5px", 155},            // 155 px: barely a sixth row
-	{"5-rows-plus-11px", 161},           // 161 px
+	{"exact-5-rows", viewH}, // 150 px: no row is ever clipped here
+	{"4-rows-plus-17px", 137},
+	{"4-rows-plus-23px", viewHPartial},
+	{"5-rows-plus-5px", 155},
+	{"5-rows-plus-11px", 161},
 	{"1-row-plus-5px", rowPx + rowPx/6}, // 35 px: the window is one whole row
 }
 
-// selectableList is a list driven through a real input.Router, recording which
-// rows each frame actually laid out. It is the fixture for every test here:
-// the question these tests ask is always "which rows exist, and can the
-// keyboard reach the ones that do not".
 type selectableList struct {
 	state *list.State
 	items []int
@@ -47,12 +40,10 @@ type selectableList struct {
 	ops   *op.Ops
 	size  image.Point
 
-	// laidOut holds the item indices rowFn was called with on the most recent
-	// frame, in call order.
+	// Item indices from the most recent frame, in call order.
 	laidOut []int
-	// selectedRows holds the indices rowFn was told were selected. It is a
-	// slice, not an int, because "exactly one row draws as selected" is itself
-	// part of the contract.
+	// A slice, not an int, because "exactly one row draws as selected" is
+	// itself part of the contract.
 	selectedRows []int
 }
 
@@ -66,8 +57,6 @@ func newSelectableList(n int, size image.Point) *selectableList {
 	}
 }
 
-// frame lays out one frame and hands the ops to the router, the way a window
-// would.
 func (s *selectableList) frame() {
 	s.ops.Reset()
 	s.laidOut = s.laidOut[:0]
@@ -88,8 +77,8 @@ func (s *selectableList) frame() {
 	s.r.Frame(s.ops)
 }
 
-// focus hands the list the keyboard the way Tab does, through the router's own
-// traversal rather than by reaching into the state.
+// The keyboard arrives through the router's own traversal, as Tab moves it,
+// and not through the state.
 func (s *selectableList) focus(t *testing.T) {
 	t.Helper()
 	s.frame()
@@ -111,19 +100,15 @@ func (s *selectableList) sawRow(i int) bool {
 	return false
 }
 
-// capture renders the list's present state and returns the pixels.
+// Pixels are the only answer to what the viewport shows. A row clipped by the
+// viewport edge is laid out exactly like one that fits, and the order of the
+// laid-out set is not the scroll position either, since Gio lays out its
+// look-ahead children forwards or backwards depending on where the previous
+// frame left Position.
 //
-// Pixels are the only honest answer to "what does the viewport actually show".
-// The laid-out set cannot say it: a row clipped by the viewport edge is laid out
-// exactly like one that fits, so the laid-out set alone cannot distinguish a
-// clipped row from a whole one — and the *order* of that set is not the scroll
-// position either,
-// since Gio lays out its look-ahead children forwards or backwards depending on
-// where the previous frame left Position.
-//
-// The extra frame is a pure re-render: the pending Reveal was already consumed
-// by the frame under test, and laying out again from the same Position resolves
-// to the same Position.
+// The extra frame is a pure re-render: the frame under test already consumed
+// the pending Reveal, and laying out again from the same Position resolves to
+// the same Position.
 func (s *selectableList) capture(t *testing.T) *image.RGBA {
 	t.Helper()
 	return golden.Capture(t, s.size, func(gtx layout.Context) layout.Dimensions {
@@ -133,11 +118,9 @@ func (s *selectableList) capture(t *testing.T) *image.RGBA {
 	})
 }
 
-// fullyVisible reports whether row i is currently drawn whole, by counting its
-// scanlines. Rows are flat colour and rowPx tall, so a whole row is rowPx
-// scanlines of it and a clipped one fewer. rowColor repeats every 19 items and
-// no viewport here is that tall, so within one frame the colour names the row
-// unambiguously.
+// Rows are flat colour and rowPx tall, so a whole row is rowPx scanlines of it
+// and a clipped one fewer. rowColor repeats every 19 items and no viewport
+// here is that tall, so within one frame the colour names the row.
 func (s *selectableList) fullyVisible(t *testing.T, i int) bool {
 	t.Helper()
 	img := s.capture(t)
@@ -153,14 +136,9 @@ func (s *selectableList) fullyVisible(t *testing.T, i int) bool {
 	return n == rowPx
 }
 
-// TestSelectionReachesRowNeverLaidOut is the test the whole task exists for.
-//
-// A 1000-item list in a 143 px viewport lays out five rows and a look-ahead;
-// rows 6..999 have no focus tag, no clip area and no existence in the op tree,
-// so no amount of Tab reaches them. End must select row 999 anyway, and the
-// list must then scroll it into view so it is laid out — which is the proof
-// that the selection is an index over the whole slice and not a walk over the
-// tags that happen to exist.
+// Rows past the first five and the look-ahead have no focus tag, no clip area
+// and no place in the op tree, so no Tab reaches them. End must still select
+// row 999 and scroll it into view.
 func TestSelectionReachesRowNeverLaidOut(t *testing.T) {
 	const n = 1000
 	s := newSelectableList(n, image.Pt(viewW, viewHPartial))
@@ -191,7 +169,6 @@ func TestSelectionReachesRowNeverLaidOut(t *testing.T) {
 		t.Errorf("rowFn reported selected rows %v; want exactly [%d]", s.selectedRows, last)
 	}
 
-	// And back: Home reaches the other end from 999 rows away.
 	s.press(key.NameHome)
 	if got := s.state.Selected(); got != 0 {
 		t.Fatalf("after Home, Selected() = %d; want 0", got)
@@ -201,9 +178,6 @@ func TestSelectionReachesRowNeverLaidOut(t *testing.T) {
 	}
 }
 
-// TestArrowTraversalMovesOneRow pins the arrow key map: Down from no selection
-// picks the first row, each further Down advances one, Up retreats one, and
-// both stop at the ends rather than wrapping.
 func TestArrowTraversalMovesOneRow(t *testing.T) {
 	const n = 20
 	s := newSelectableList(n, image.Pt(viewW, viewHPartial))
@@ -223,21 +197,18 @@ func TestArrowTraversalMovesOneRow(t *testing.T) {
 		t.Fatalf("after Up, Selected() = %d; want 1", got)
 	}
 
-	// Up at the leading end stays put.
 	s.press(key.NameUpArrow)
 	s.press(key.NameUpArrow)
 	if got := s.state.Selected(); got != 0 {
 		t.Fatalf("after Up past the first row, Selected() = %d; want 0 (no wrap)", got)
 	}
 
-	// Down at the trailing end stays put.
 	s.press(key.NameEnd)
 	s.press(key.NameDownArrow)
 	if got := s.state.Selected(); got != n-1 {
 		t.Fatalf("after Down past the last row, Selected() = %d; want %d (no wrap)", got, n-1)
 	}
 
-	// Up from nothing selected picks the last row.
 	fresh := newSelectableList(n, image.Pt(viewW, viewHPartial))
 	fresh.focus(t)
 	fresh.press(key.NameUpArrow)
@@ -246,16 +217,10 @@ func TestArrowTraversalMovesOneRow(t *testing.T) {
 	}
 }
 
-// TestSelectionScrollsIntoViewOneRowAtATime checks the viewport follows the
-// selection by the smallest move that works: stepping Down past the trailing
-// edge scrolls one row, not one page, every intermediate selection is actually
-// laid out — and it is laid out *whole*. A list that jumped the selection to
-// the top of the viewport on every step would pass "the row is visible" and
-// still be useless; a list that stops one row short leaves the selection on a
-// clipped row and then moves two rows on the next press.
-//
-// It runs at every height in viewportHeights, because at an exact multiple of
-// the row height no row is ever clipped and the two-row jump cannot occur.
+// A list that stops one row short leaves the selection on a clipped row and
+// then moves two rows on the next press. The test runs at every height in
+// viewportHeights, because at an exact multiple of the row height no row is
+// clipped and the two-row jump cannot occur.
 func TestSelectionScrollsIntoViewOneRowAtATime(t *testing.T) {
 	const n = 40
 	for _, vh := range viewportHeights {
@@ -287,8 +252,6 @@ func TestSelectionScrollsIntoViewOneRowAtATime(t *testing.T) {
 				t.Fatalf("twelve Down presses never scrolled the list; a %d px viewport cannot hold twelve %d px rows", vh.h, rowPx)
 			}
 
-			// Scrolling back up lands the selection at the leading edge, not the
-			// trailing one.
 			for i := 11; i >= 0; i-- {
 				s.press(key.NameUpArrow)
 			}
@@ -302,13 +265,9 @@ func TestSelectionScrollsIntoViewOneRowAtATime(t *testing.T) {
 	}
 }
 
-// TestRevealLandsRowFullyInView states the contract in one line: whatever the
-// viewport height, the row Reveal names is drawn whole afterwards.
-//
-// The targets walk deliberately through the awkward ones — the clipped row at
-// the trailing edge of the first window, the row just past it, a row far below,
-// the last row (where the list end-aligns instead of honouring First), and back
-// to the top.
+// The targets are the clipped row at the trailing edge of the first window,
+// the row just past it, a row far below, the last row (where the list
+// end-aligns instead of honouring First), and back to the top.
 func TestRevealLandsRowFullyInView(t *testing.T) {
 	const n = 60
 	targets := []int{4, 5, 12, 40, n - 1, 0}
@@ -327,9 +286,8 @@ func TestRevealLandsRowFullyInView(t *testing.T) {
 						target, vh.h, rowPx)
 				}
 				// A second Reveal of a row already whole in view must not move
-				// the list at all — the "already visible" half of the same test,
-				// and the half the fix must not break: widening the window test
-				// by one row would scroll rows that were fine where they were.
+				// the list: widening the window test by one row would scroll
+				// rows that were fine where they were.
 				before := s.capture(t)
 				s.state.Reveal(target)
 				s.frame()
@@ -341,10 +299,8 @@ func TestRevealLandsRowFullyInView(t *testing.T) {
 	}
 }
 
-// TestSelectionIgnoresKeysWithoutFocus guards the other half of the focus
-// contract: the list moves nothing while the keyboard is somewhere else. The
-// decoy is a widget.Clickable laid out beside the list and given focus, so the
-// router has a real alternative to route to.
+// The decoy is a widget.Clickable laid out beside the list and given focus, so
+// the router has a real alternative to route to.
 func TestSelectionIgnoresKeysWithoutFocus(t *testing.T) {
 	state := list.NewState()
 	items := makeItems(20)
@@ -386,16 +342,6 @@ func TestSelectionIgnoresKeysWithoutFocus(t *testing.T) {
 	}
 }
 
-// TestSelectionDroppedWhenItemsShrink pins the documented behaviour: a
-// selection the item slice no longer carries is dropped, not clamped to the
-// last row.
-//
-// The case that decides it is a filtered list narrowing from 100 rows to 3.
-// Clamping answers 2 — a valid-looking index the user never chose, which a
-// caller driving a detail pane off Selected() cannot tell from a real
-// selection. Dropping answers -1, which every caller already handles, and it
-// keeps the stale index from reappearing as an unrelated row when the filter is
-// cleared again.
 func TestSelectionDroppedWhenItemsShrink(t *testing.T) {
 	newGtx := func(ops *op.Ops) layout.Context {
 		return layout.Context{
@@ -422,8 +368,6 @@ func TestSelectionDroppedWhenItemsShrink(t *testing.T) {
 		t.Fatalf("Selected() = %d after laying out 10 items; want -1 (row 30 does not exist, so nothing is selected)", got)
 	}
 
-	// The filter case, end to end: a selection deep in a long list, then the
-	// list narrows, then it widens again. The old index must not come back.
 	state.Select(87)
 	layoutN(state, 100)
 	if got := state.Selected(); got != 87 {
@@ -444,10 +388,6 @@ func TestSelectionDroppedWhenItemsShrink(t *testing.T) {
 	}
 }
 
-// TestRevealSurvivesShrinkingToTheLastRow is the other half of that decision:
-// the pending Reveal target is clamped where the selection is dropped. "Move
-// the viewport to that row" still has a nearest sensible answer once the named
-// row is gone; "the user chose that row" does not.
 func TestRevealSurvivesShrinkingToTheLastRow(t *testing.T) {
 	s := newSelectableList(100, image.Pt(viewW, viewHPartial))
 	s.frame()
@@ -462,8 +402,6 @@ func TestRevealSurvivesShrinkingToTheLastRow(t *testing.T) {
 	}
 }
 
-// TestRevealScrollsWithoutSelecting keeps the two primitives orthogonal:
-// Reveal moves the viewport and leaves the selection alone.
 func TestRevealScrollsWithoutSelecting(t *testing.T) {
 	s := newSelectableList(200, image.Pt(viewW, viewHPartial))
 	s.frame()

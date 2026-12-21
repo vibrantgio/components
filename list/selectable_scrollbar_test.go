@@ -16,11 +16,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// barredList is selectableList's counterpart for LayoutSelectableScrollbar:
-// the same list driven through a real router, laid out with a bar on its
-// trailing edge. The question these tests ask is whether adding the bar cost
-// the keyboard anything — the two halves are laid out by one call, and a
-// caller reaching for it is reaching for both.
 type barredList struct {
 	state  *list.State
 	items  []int
@@ -88,9 +83,6 @@ func (s *barredList) sawRow(i int) bool {
 	return false
 }
 
-// TestSelectableScrollbarKeepsTheKeyboard is the reason the entry point
-// exists: a list that shows its scroll position must still be traversable
-// over every row, including the ones virtualisation never laid out.
 func TestSelectableScrollbarKeepsTheKeyboard(t *testing.T) {
 	for _, anchor := range []struct {
 		name string
@@ -131,10 +123,8 @@ func TestSelectableScrollbarKeepsTheKeyboard(t *testing.T) {
 	}
 }
 
-// TestSelectableScrollbarMovesTheBarWithTheSelection is the other half: the
-// keyboard's own Reveal moves the viewport, and the bar reads that position
-// rather than one of its own. The thumb's pixels are the only honest witness —
-// a bar wired to a stale position draws in the same place every frame.
+// The thumb's pixels are the only honest witness: a bar wired to a stale
+// position draws in the same place every frame.
 func TestSelectableScrollbarMovesTheBarWithTheSelection(t *testing.T) {
 	const n = 200
 	s := newBarredList(n, image.Pt(viewW, viewHPartial), list.Overlay)
@@ -156,10 +146,6 @@ func TestSelectableScrollbarMovesTheBarWithTheSelection(t *testing.T) {
 	}
 }
 
-// TestSelectableScrollbarDrawsNothingExtraWhenEverythingFits pins the bar's
-// own rule through the new entry point: a list that does not scroll shows no
-// indicator at all, and an Overlay bar that draws nothing costs the rows
-// nothing either.
 func TestSelectableScrollbarDrawsNothingExtraWhenEverythingFits(t *testing.T) {
 	size := image.Pt(viewW, 300) // three 30 px rows in a 300 px viewport
 	bar := scrollbar.FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)

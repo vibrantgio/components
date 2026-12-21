@@ -13,9 +13,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Rows of unequal height: the first five are 40 px tall and the other fifteen
-// 10 px, so the content is 5×40 + 15×10 = 350 px in a 100 px viewport. A
-// mean taken over the rows at the start is four times the mean over the rest.
+// The first five rows are 40 px tall and the other fifteen 10 px, so a mean
+// taken over the rows at the start is four times the mean over the rest.
 const (
 	unequalRows    = 20
 	unequalView    = 100
@@ -29,8 +28,6 @@ func unequalHeight(_ unit.Metric, i int) int {
 	return 10
 }
 
-// layoutUnequal lays the rows out once under a fading bar and returns the
-// span the bar reads.
 func layoutUnequal(state *State) (start, end float32) {
 	gtx := layout.Context{
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
@@ -46,9 +43,6 @@ func layoutUnequal(state *State) (start, end float32) {
 
 func near(a, b float32) bool { return math.Abs(float64(a-b)) < 1e-6 }
 
-// TestSpanReadsTheHeightOfRowExactly gives the list the rows' heights. The
-// bar's span is then the exact fraction of the content in view: at rest
-// before a row past the first screen is laid out, and after a scroll.
 func TestSpanReadsTheHeightOfRowExactly(t *testing.T) {
 	state := NewState()
 	state.SetHeightOfRow(unequalHeight)
@@ -71,10 +65,6 @@ func TestSpanReadsTheHeightOfRowExactly(t *testing.T) {
 	}
 }
 
-// TestSpanRecordsTheHeightsLaidOut gives the list no heights. At rest the
-// rows not yet laid out count at the mean of the tall rows in view; once the
-// list has laid every row out, the recorded heights replace the mean and the
-// span is exact.
 func TestSpanRecordsTheHeightsLaidOut(t *testing.T) {
 	state := NewState()
 
