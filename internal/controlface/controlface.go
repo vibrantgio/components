@@ -1,17 +1,5 @@
-// Package controlface holds the geometry the platform's bordered control is
-// drawn from, in both of the variants it stands in: the fill it carries and
-// the overlays the platform lays on it, the hairline around it where the
-// platform draws one, the focus ring it has over that hairline, the shape each variant
-// takes, the drop shadow the chrome variant casts on its band, and the pop-up
-// mark that says the control holds one of several values.
-//
-// [Capsule] is the chrome variant's shape and [PushButton] the form's; the
-// colours split the same way, [Fill] and [Mark] answering for the chrome
-// variant and [FormFill] and [FormForeground] for the form.
-//
-// It is internal because it is a seam and not a component: a caller reaches
-// for components/picker or components/button, and those document the controls
-// this draws.
+// Package controlface is internal because it is a seam and not a component: a
+// caller uses components/picker or components/button.
 package controlface
 
 import (
@@ -36,15 +24,10 @@ import (
 	"github.com/vibrantgio/components/pointershape"
 )
 
-// edgeDp is the rim's width — one hair at every density, the width every
-// other derived edge in this library is drawn at (components/paragraph's
-// chipEdge, components/input's field bezel). It is a width rather than a
-// token because no scale in the system carries line weights.
+// One hair at every density. It is a width rather than a token because no scale
+// in the system carries line weights.
 const edgeDp = unit.Dp(1)
 
-// The trigger draws the platform's pop-up mark — the stacked chevron pair —
-// at the one size the platform draws it: see [control.DrawMark].
-//
 // MEASURED, finder-window-light.png: the Finder toolbar's view pop-up draws
 // the pair 8 px wide and 11 px tall (x 726-733, upper y 21-25, lower y 27-31)
 // in a control 36 px tall, which is the same eight by eleven the Save panel's
@@ -54,34 +37,24 @@ const edgeDp = unit.Dp(1)
 // PULL-DOWN — a menu of actions rather than a choice — and this component has
 // no pull-down: a picker is single-choice by contract, so both of its
 // triggers are drawn in the pop-up's pair.
-//
-// The clearance between the mark's last column and the control's trailing
-// edge is the pop-up's own [control.PopupMarkTrailDp], and the title's origin is
-// [control.PopupLeadDp]: the two triggers are one control drawn in two places
-// and spend one pair of insets.
 
-// State is the explicit visual state a static render draws in. The zero value
-// is a resting control.
+// The zero value is a resting control.
 type State struct {
 	Hovered bool
 	Pressed bool
 	Focused bool
 
-	// StandsOn is the opaque fill the control stands on — its band. A
-	// focused control's ring lies half past its own box, so the half out
-	// there has to be flattened onto what is actually there. Alpha zero is
-	// no answer, and the ring takes the control's own fill on both halves.
+	// A focused control's ring lies half past its own box, so the half out
+	// there has to be flattened onto what is actually there. Alpha zero is no
+	// answer, and the ring takes the control's own fill on both halves.
 	StandsOn color.NRGBA
 
-	// Checked is the persistent state of a control that records a yes — a
-	// toolbar toggle that says whether the thing it governs stands. It is
-	// not an interaction: it outlives the pointer, and the control draws it
-	// as the platform draws the chosen segment of a segmented control. See
-	// [CheckedPatch].
+	// The state of a control that records a yes, such as a toolbar toggle. It
+	// is not an interaction: it outlives the pointer, and the control draws it
+	// as the platform draws the chosen segment of a segmented control.
 	Checked bool
 }
 
-// state is the token vocabulary's name for the interaction the control is in.
 // Press wins over hover, because a pressed control is under the pointer by
 // definition and the deeper walk is the one that has something to say.
 func (s State) state() tokens.State {
@@ -94,10 +67,6 @@ func (s State) state() tokens.State {
 	return tokens.StateNormal
 }
 
-// Fill is the control's own fill: the platform's measured toolbar control
-// fill at rest, that fill under the platform's hover overlay while the
-// pointer is on it, and under its press overlay while it is held.
-//
 // The control is a figure on its band and not part of it. MEASURED,
 // finder-window-untinted-dark.png, a frontmost window: every bordered control
 // in its toolbar reads #262626 against a band of #1e1e1e, eight levels
@@ -111,10 +80,9 @@ func (s State) state() tokens.State {
 // The fill does not depend on what the control stands on, which is why this
 // takes no surface: the platform gives its toolbar control a fill of its own.
 //
-// The toolbar control tints under the pointer: the hover overlay and the
-// press overlay lie over its fill, and this function applies both. The light
-// hover value equals the capture's value to the byte: control-hover-light.png
-// holds the #f2f2f2 that the hover overlay makes over #ffffff.
+// The light hover value equals the capture's value to the byte:
+// control-hover-light.png holds the #f2f2f2 that the hover overlay makes over
+// #ffffff.
 func Fill(p tokens.PlatformColors, state tokens.State) color.NRGBA {
 	switch state {
 	case tokens.StatePressed:
@@ -125,10 +93,6 @@ func Fill(p tokens.PlatformColors, state tokens.State) color.NRGBA {
 	return p.ToolbarControlFill
 }
 
-// FormFill is the push button's fill in a sheet's or a pane's BODY: the
-// platform's measured push-button fill, with the press overlay over it while
-// it is held and no overlay under the pointer.
-//
 // MEASURED, save-panel-untinted-{light,dark}.png: the sheet's "Cancel" is
 // filled #ececec light and #2f2f2f dark, which is
 // [tokens.PlatformColors.PushButtonFill]. It is a step off the sheet in both
@@ -148,41 +112,27 @@ func FormFill(p tokens.PlatformColors, state tokens.State) color.NRGBA {
 	return p.PushButtonFill
 }
 
-// FormForeground is the colour a body control's wording and its mark read in:
-// the platform's control text over whatever fill the control ended up with.
-//
 // MEASURED, save-dialog-{light,dark}.png: the "File Format:" pop-up's mark
-// reads 36 light and (224,225,226) dark on fills of #ececec and #333a3f,
-// which is ControlText's 216 of 255 flattened onto each to the byte. A
-// toolbar control reads a different name — see [Mark].
+// reads 36 light and (224,225,226) dark on fills of #ececec and #333a3f, which
+// is ControlText's 216 of 255 flattened onto each to the byte.
 func FormForeground(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 	return vgcolor.Flatten(p.ControlText, beneath)
 }
 
-// Rim is the hairline around the control, and it is
-// [control.ToolbarControlRim]: the platform's measured #404040 in the dark
-// appearance and no colour in the light one, where it draws none. The
-// measurement lives with that name.
+// It is no colour in the light appearance, where the platform draws no rim.
 func Rim(p tokens.PlatformColors) color.NRGBA {
 	return control.ToolbarControlRim(p)
 }
 
-// Label is the colour the control's own wording reads in: what the TOOLBAR
-// draws its own words in. It is opaque, so what it stands on does not change
-// it; beneath is taken for the signature [Mark] and every other face colour
-// here shares and for the day a coverage is measured.
-//
-// MEASURED, finder-window-light.png: the band's own title "Applications"
-// standing bare over a #ffffff band plateaus at #4d4d4d over 131 pixels, which
-// is no name in the catalogue — ControlText's 216 of 255 gives #272727 there.
-// The measurement lives with [tokens.PlatformColors.ToolbarLabel].
+// The toolbar label is opaque, so beneath does not change it. beneath is in the
+// signature that [Mark] and every other face colour here shares, for the day a
+// coverage is measured.
 func Label(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 	return p.ToolbarLabel
 }
 
-// Mark is the colour a chrome control's mark reads in, and it is the colour
-// its wording reads in: one control, one foreground, and one name for
-// everything a toolbar says.
+// A chrome control's mark is in the colour its text is in: one control, one
+// foreground, and one name for everything a toolbar shows.
 //
 // MEASURED, finder-window-light.png: the group pull-down's grid symbol
 // (x 769-786, y 17-34) plateaus at #4d4d4d over 24 pixels and the search
@@ -197,12 +147,8 @@ func Mark(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 	return p.ToolbarLabel
 }
 
-// Pin is the edge of the offered box that a drawn shape is pinned to.
-//
-// It is a placement, not a stretch: the shape stays sized to its content and
-// what changes is where in the offered box it is drawn and how much of that
-// box is reported as used. Only the horizontal axis is pinned, because the
-// vertical one is already settled by whatever row the shape stands in.
+// Only the horizontal axis is pinned, because the vertical one is already
+// settled by whatever row the shape stands in.
 //
 // The seam exists because a shape alone can be placed by its container and
 // one handed on to a container that centres whatever it is given cannot: the
@@ -217,22 +163,20 @@ func Mark(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 type Pin uint8
 
 const (
-	// PinNone is the zero value: only the shape drawn is reported, so a row
-	// of them is laid out at their own scale and the box around them is the
-	// container's business.
+	// The zero value reports only the shape drawn, so a row of them is laid out
+	// at their own scale and the box around them is the container's business.
 	PinNone Pin = iota
 
-	// PinLeading draws the shape at the leading edge of the offered box.
+	// The shape is drawn at the leading edge of the offered box.
 	PinLeading
 
-	// PinTrailing draws the shape at the trailing edge of the offered box.
+	// The shape is drawn at the trailing edge of the offered box.
 	PinTrailing
 )
 
-// Layout draws w at p's edge of the offered box — the horizontal half of
-// gtx.Constraints.Max — and reports that box rather than w's own size, which
-// is what lets a caller upstream find the pinned edge where it asked for it.
-// PinNone lays w out untouched, so pinning nothing costs nothing.
+// It reports the offered box, the horizontal half of gtx.Constraints.Max,
+// rather than w's own size, which is what lets a caller upstream find the
+// pinned edge where it asked for it.
 //
 // The whole of w is offset, so the pointer area registered over it travels
 // with the shape it belongs to.
@@ -256,9 +200,6 @@ func (p Pin) Layout(gtx layout.Context, w layout.Widget) layout.Dimensions {
 	return layout.Dimensions{Size: box, Baseline: dims.Baseline}
 }
 
-// Draw paints the chrome variant's trigger: the fill it stands off its band
-// with and tints under the pointer, the hairline and the focus ring that
-// replaces it, the title, and the pop-up mark.
 func Draw(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -276,13 +217,6 @@ func Draw(
 	titleForeground := Label(p, fill)
 	markForeground := Mark(p, fill)
 
-	// The two triggers spend one pair of insets, both MEASURED off the Save
-	// dialog's "File Format:" pop-up: the title's origin eleven columns in
-	// from the fill's edge, and nine clear columns between the mark's last
-	// column and the trailing edge. The same nine stands in the Finder
-	// toolbar's 36 px pop-up (finder-window-light.png, the pair ending at
-	// x=733 against a fill ending at x=742), so the clearance is fixed and not
-	// a ratio of the control's height.
 	lead := gtx.Dp(control.PopupLeadDp)
 	trail := gtx.Dp(control.PopupMarkTrailDp)
 	minH := gtx.Dp(unit.Dp(d.ToolbarControlHeight))
@@ -317,54 +251,32 @@ func Draw(
 	size := image.Pt(w, h)
 	box := image.Rectangle{Max: size}
 
-	// The corner is fully rounded — half the control's height, so it follows
-	// the toolbar height the box was just measured to. MEASURED,
-	// finder-window-untinted-light.png: the toolbar's group pull-down spans
-	// y 34-69 and its sub-pixel left edge reaches its extreme over rows 50-53,
-	// the control's own middle, which is a capsule; circular fits to that
-	// edge run 17.4 to 19.1 about the half-height's 18, the spread the
-	// platform's continuous corner puts on a circular fit everywhere else in
-	// this reference. finder-window.png's view pop-up agrees: 36 px tall,
-	// its edge 12 columns in on its first row against a capsule's 13.8.
-	//
-	// This is the one place the two variants differ in shape. The form
-	// trigger is the dialog's pop-up, which draws the button's rounded
-	// rectangle; the toolbar's is a capsule, and the platform draws every
-	// bordered control in a toolbar band that way.
+	// MEASURED, finder-window.png: the view pop-up is a capsule too, 36 px
+	// tall, its edge 12 columns in on its first row against a capsule's 13.8.
 	outer := Capsule(gtx, box, p, fill, s)
 
-	// The title at its own origin, clipped to the control's shape so a line
-	// box taller than the control is cut by the control rather than drawn
-	// past it.
+	// The title is clipped to the control's shape so a line box taller than the
+	// control is cut by the control rather than drawn past it.
 	area := outer.Push(gtx.Ops)
 	lo := op.Offset(image.Pt(lead, (h-titleDims.Size.Y)/2)).Push(gtx.Ops)
 	titleCall.Add(gtx.Ops)
 	lo.Pop()
 	area.Pop()
 
-	// The mark is handed its own column at the shape's full height and
-	// centres itself in it, at the one size the platform draws it.
 	control.DrawMark(gtx, image.Rect(w-trail-mark, 0, w-trail, h), markForeground)
 
 	pointershape.OverSize(gtx.Ops, size, pointer.CursorPointer)
 	return layout.Dimensions{Size: size}
 }
 
-// Capsule paints the CHROME variant's box into box: the capsule every
-// bordered control in a stored toolbar band is drawn as, at its fill, with
-// the rim the platform draws around it where it draws one and the focus ring
-// on that outline while it holds the keyboard. It reports the rounded shape
-// it drew, which a caller pushes to clip whatever stands inside that box.
+// It reports the rounded shape it drew, which a caller pushes to clip whatever
+// stands inside that box.
 //
 // MEASURED, finder-window-untinted-light.png: the toolbar's group pull-down
 // spans y 34-69 and its sub-pixel left edge reaches its extreme over rows
 // 50-53, the control's own middle, which is a capsule; circular fits to that
 // edge run 17.4 to 19.1 about the half-height's 18. So the corner is half the
 // control's own height and the caller names no radius.
-//
-// The picker's chrome trigger and components/button's chrome symbol button
-// and segmented control are all drawn through it, so every bordered control
-// standing in a band is one box. The form variant's box is [PushButton].
 //
 // The shadow the control casts on its band is NOT drawn here: it falls
 // outside the box and so outside the clip a widget.Clickable puts around
@@ -373,18 +285,13 @@ func Capsule(gtx layout.Context, box image.Rectangle, p tokens.PlatformColors, f
 	return face(gtx, box, box.Dy()/2, Rim(p), p, fill, s)
 }
 
-// EdgedCapsule paints [Capsule]'s box with an edge the caller names in
-// place of the toolbar control's rim, at the width the caller names. The
-// find button is drawn through it: its edge is a value of its own in both
+// The find button is drawn through it: its edge is a value of its own in both
 // schemes. An alpha-zero edge draws no edge at all.
 func EdgedCapsule(gtx layout.Context, box image.Rectangle, p tokens.PlatformColors, fill, edge color.NRGBA, width unit.Dp, s State) clip.RRect {
 	return edgedFace(gtx, box, box.Dy()/2, edge, width, p, fill, s)
 }
 
-// PushButton paints the FORM variant's box into box at the radius it is
-// handed: the push button's rounded rectangle, at its fill, with no rim and
-// the focus ring on its outline while it holds the keyboard. It reports the
-// rounded shape it drew, the way [Capsule] does.
+// It reports the rounded shape it drew, as [Capsule] does.
 //
 // MEASURED, save-dialog-{light,dark}.png: the sheet's "Cancel" fits r = 6.11
 // light and 6.17 dark, which is [tokens.RadiusScale.Md], and the radius is
@@ -394,14 +301,12 @@ func EdgedCapsule(gtx layout.Context, box image.Rectangle, p tokens.PlatformColo
 // that draws an edge at all.
 //
 // A form control casts no drop shadow: the shadow was measured on a band and
-// belongs to the chrome variant. See [Shadow].
+// belongs to the chrome variant.
 func PushButton(gtx layout.Context, box image.Rectangle, radius int, p tokens.PlatformColors, fill color.NRGBA, s State) clip.RRect {
 	return face(gtx, box, radius, color.NRGBA{}, p, fill, s)
 }
 
-// face is the drawing both variants share: the fill as the whole shape, the
-// checked patch over it, the rim where the variant carries one, and the focus
-// ring on the outline. An alpha-zero rim is no edge at all.
+// An alpha-zero rim is no edge at all.
 //
 // The control keeps its own rim whatever the keyboard is doing: focus is the
 // ring laid on the outline and not a second answer to what the edge is.
@@ -409,7 +314,6 @@ func face(gtx layout.Context, box image.Rectangle, radius int, rim color.NRGBA, 
 	return edgedFace(gtx, box, radius, rim, edgeDp, p, fill, s)
 }
 
-// edgedFace is [face] with the rim at the width the caller names.
 func edgedFace(gtx layout.Context, box image.Rectangle, radius int, rim color.NRGBA, width unit.Dp, p tokens.PlatformColors, fill color.NRGBA, s State) clip.RRect {
 	band := max(gtx.Dp(width), 1)
 	if rim.A == 0 {
@@ -441,11 +345,6 @@ func edgedFace(gtx layout.Context, box image.Rectangle, radius int, rim color.NR
 	return outer
 }
 
-// CheckedPatch paints what a bordered toolbar control lays over its own fill
-// while it records a yes: the patch the platform fills the chosen segment of
-// a segmented control with, inset inside the control's box and cornered at
-// half its own height.
-//
 // MEASURED, finder-window-untinted-dark.png, the four-segment view control at
 // x 796-943, y 46-81 with its list segment chosen: the patch spans x 836-867,
 // y 51-76 — 32 by 26 in a segment 37 wide and a control 36 tall, so five rows
@@ -477,16 +376,10 @@ func CheckedPatch(gtx layout.Context, box image.Rectangle, p tokens.PlatformColo
 	}.Op(gtx.Ops))
 }
 
-// Shadow is the drop shadow a bordered toolbar control casts on its band
-// under p's appearance: the peak coverage with the reach and the offset
-// measured beside it. [Cast] spreads it.
 func Shadow(p tokens.PlatformColors) tokens.DropShadow {
 	return control.ToolbarShadowOf(p)
 }
 
-// Cast lays w out and paints the drop shadow the bordered toolbar control w
-// drew casts on the band it stands on, sized to what w reported.
-//
 // The shadow is handed to [op.Defer], which is what makes a band's shadows
 // one pass: every one of them is painted after every column of the window has
 // laid out, so a control's shadow is not covered over one column and left

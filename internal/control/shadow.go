@@ -16,13 +16,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The drop shadow a BORDERED TOOLBAR CONTROL casts on the band it stands in.
-//
-// It is what tells a light control from its band: the platform draws no edge
-// there and fills the control with the band's own white, so the shadow is the
-// whole of the step. Dark it is one 255th deep and the control is told by its
-// fill and its rim instead — one drawing, and the coverage the appearance
-// carries is what makes it show or not.
+// The drop shadow of a bordered toolbar control is what tells a light control
+// from its band: the platform draws no edge there and fills the control with
+// the band's own white, so the shadow is the whole of the step. Dark it is one
+// 255th deep and the control is told by its fill and its rim instead.
 //
 // MEASURED, finder-window-light.png, the view pop-up at x 694-742, y 8-43 on a
 // band flat at #ffffff. The band reads 244 in the row under the control, 250
@@ -42,10 +39,10 @@ import (
 // surface. This package draws its own because the module graph runs the other
 // way: effects imports components.
 
-// ToolbarShadowRiseDp bounds how far ABOVE a bordered toolbar control its
-// shadow is drawn. The fitted rectangle carries its ramp 14 px up, which no
-// capture holds: the band gives the control 8 px above it and the window's
-// own top edge cuts the reading there.
+// The bound on how far above a bordered toolbar control its shadow is drawn.
+// The fitted rectangle carries its ramp 14 px up, which no capture holds: the
+// band gives the control 8 px above it and the window's own top edge cuts the
+// reading there.
 //
 // MEASURED at 1x on four controls in two light captures, the band flat at
 // #ffffff. finder-window-light.png, the view pop-up at x 694-742, y 8-43,
@@ -62,9 +59,6 @@ import (
 // leaves a step of the two 255ths the eighth row measures.
 const ToolbarShadowRiseDp unit.Dp = 8
 
-// ToolbarShadowOf is the shadow a bordered toolbar control casts under p's
-// appearance: the reading p carries, whole.
-//
 // Which reading answers is the platform's own behaviour and not an appearance
 // this code tests for. Where the platform gives the control an edge — the
 // hairline [ToolbarControlRim] answers a colour for — the control is told
@@ -75,23 +69,17 @@ func ToolbarShadowOf(p tokens.PlatformColors) tokens.DropShadow {
 	return p.ToolbarControlShadow
 }
 
-// FadedShadow is the shadow a switched-off control casts: the same geometry
-// at the platform's measured disabled coverage. A control that is not
-// offering itself does not stand off its band as one that is.
+// A control that is not offering itself does not stand off its band as one that
+// is.
 func FadedShadow(s tokens.DropShadow) tokens.DropShadow {
 	return s.WithPeak(vgcolor.Fade(s.Peak, tokens.DisabledCoverage))
 }
 
-// DrawFloatingShadow paints the shadow a floating surface casts around
-// bounds: the reading tokens.PlatformColors.FloatingShadow carries, at its own
-// coverage at the surface's edge and falling linearly to nothing its reach
-// away.
-//
-// It takes the same ramp [DrawToolbarShadow] draws, because there is one ramp
-// and a [tokens.DropShadow] is the value it is handed. What differs is the
-// offset the reading carries: a floating surface's shadow is centred on it,
-// where a bordered toolbar control's is sunk below it, which is what those
-// captures measure.
+// The floating shadow takes the same ramp [DrawToolbarShadow] draws, because
+// there is one ramp and a [tokens.DropShadow] is the value it is handed. What
+// differs is the offset the reading carries: a floating surface's shadow is
+// centred on it, where a bordered toolbar control's is sunk below it, which is
+// what those captures measure.
 //
 // radius rounds the shadow's corners, in pixels: a caller passes the radius it
 // rounds its own fill to, so the interior cannot show through the rounding as
@@ -100,14 +88,10 @@ func DrawFloatingShadow(gtx layout.Context, bounds image.Rectangle, radius int, 
 	DrawToolbarShadow(gtx, bounds, radius, p.FloatingShadow)
 }
 
-// bezierCircle is the cubic-Bézier control-point ratio that best approximates
-// a quarter circle: 4/3·(√2−1).
+// The cubic-Bézier control-point ratio that best approximates a quarter circle:
+// 4/3·(√2−1).
 const bezierCircle = 0.55228475
 
-// DrawToolbarShadow paints the shadow the control occupying bounds casts: sh
-// at its own coverage at the sunk rectangle's edge, falling linearly to
-// nothing sh.Reach away.
-//
 // radius rounds the shadow's corners, in pixels: a caller passes the radius it
 // rounds its own fill to, so the interior cannot show through the rounding as
 // square wedges. The caller paints its fill over this, which is what covers
@@ -141,16 +125,14 @@ func DrawToolbarShadow(gtx layout.Context, bounds image.Rectangle, radius int, s
 	rho := radius
 	bMin, bMax := shadowBounds.Min, shadowBounds.Max
 
-	// The interior less its four corner squares, as rectangles on whole
-	// pixels. The corner fans paint the quarter discs, so no curve has to
-	// meet another curve.
+	// The corner fans paint the quarter discs, so no curve has to meet another
+	// curve.
 	fillRect(gtx, image.Rect(bMin.X+rho, bMin.Y, bMax.X-rho, bMax.Y), inner)
 	fillRect(gtx, image.Rect(bMin.X, bMin.Y+rho, bMin.X+rho, bMax.Y-rho), inner)
 	fillRect(gtx, image.Rect(bMax.X-rho, bMin.Y+rho, bMax.X, bMax.Y-rho), inner)
 
-	// Edge bands, shortened by the corner radius so the corner fans own the
-	// rounded ends. The inner stop is flush with the rectangle's edge, which
-	// is where the interior fill leaves off; the outer stop is the reach.
+	// The edge bands are shortened by the corner radius so the corner fans own
+	// the rounded ends.
 	shadowTile(gtx,
 		image.Rect(bMin.X+rho, bMin.Y-r, bMax.X-rho, bMin.Y),
 		f32.Pt(0, float32(bMin.Y-r)), outer,
@@ -183,9 +165,8 @@ func DrawToolbarShadow(gtx layout.Context, bounds image.Rectangle, radius int, s
 // light toolbar shadow's peak and reach, 0.1 px is 0.04 of a 255th.
 const cornerFanError = 0.1
 
-// shadowCorner fills one corner of the penumbra and the quarter disc of the
-// interior inside it. corner is the shadow rectangle's square corner point
-// and sx, sy its outward direction (±1 each).
+// corner is the shadow rectangle's square corner point and sx, sy its outward
+// direction (±1 each).
 //
 // The darkening falls with the straight-line distance from the corner
 // circle's centre. So a line of equal darkening is an arc on that centre,
@@ -246,9 +227,8 @@ func shadowTile(gtx layout.Context, rect image.Rectangle, stop1 f32.Point, c1 co
 	paint.PaintOp{}.Add(gtx.Ops)
 }
 
-// DrawToolbarShadowAround paints the same shadow as [DrawToolbarShadow] with
-// cut removed from it, for a caller painting the shadow AFTER the control
-// rather than under it.
+// It is for a caller that paints the shadow after the control rather than under
+// it.
 //
 // A band paints its controls' shadows in one pass after the window's columns
 // have laid out — otherwise a shadow is covered over one column and left
@@ -290,9 +270,7 @@ func DrawToolbarShadowAround(gtx layout.Context, bounds image.Rectangle, radius 
 	if m := min(cut.Dx(), cut.Dy()) / 2; cutRadius > m {
 		cutRadius = m
 	}
-	// The whole drawing's extent: the sunk rectangle, the control's own box
-	// and whatever is cut out of it, grown by the reach. One pixel of slack
-	// keeps the ramp's last column inside the outer contour.
+	// One pixel of slack keeps the ramp's last column inside the outer contour.
 	reachAll := bounds.Union(cut).Union(bounds.Add(image.Pt(0, gtx.Dp(unit.Dp(sh.Offset))))).Inset(-extent - 1)
 	// Bounded above at the measured rise, never inside whatever the cut
 	// itself reaches: a hole lying outside the outer contour would be wound
@@ -304,10 +282,8 @@ func DrawToolbarShadowAround(gtx layout.Context, bounds image.Rectangle, radius 
 	DrawToolbarShadow(gtx, bounds, radius, sh)
 }
 
-// ringPath is outer with the rounded rectangle box cut out of it: the outer
-// contour wound one way and the inner the other, so the inner is a hole under
-// the non-zero winding rule Gio fills outlines by. Corners are the
-// quarter-circle Bézier.
+// The outer contour is wound one way and the inner the other, so the inner is a
+// hole under the non-zero winding rule Gio fills outlines by.
 func ringPath(ops *op.Ops, outer, box image.Rectangle, radius int) clip.PathSpec {
 	var p clip.Path
 	p.Begin(ops)
@@ -319,8 +295,7 @@ func ringPath(ops *op.Ops, outer, box image.Rectangle, radius int) clip.PathSpec
 	p.LineTo(f32.Pt(float32(outer.Min.X), float32(outer.Max.Y)))
 	p.Close()
 
-	// The control's box, counter-clockwise: down the leading side, along the
-	// foot, up the trailing side and back across the top.
+	// The control's box, counter-clockwise.
 	x0, y0 := float32(box.Min.X), float32(box.Min.Y)
 	x1, y1 := float32(box.Max.X), float32(box.Max.Y)
 	r := float32(radius)

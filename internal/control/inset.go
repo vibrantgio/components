@@ -2,11 +2,9 @@ package control
 
 import "gioui.org/unit"
 
-// TextLeadDp is the leading inset a control spends on the text standing in
-// it: its inner edge to the origin that text is laid from. The text field,
-// the picker's field trigger and the rows of the menu that trigger drops all
-// spend it, which is what puts a picker's value on the same column as the
-// value of a text field beside it.
+// The text field, the picker's field trigger and the rows of the menu that
+// trigger opens all use this inset, which puts a picker's value on the same
+// column as the value of a text field beside it.
 //
 // MEASURED, save-dialog-{light,dark}.png, the "Save As:" field at 1x: the
 // field's box runs x 264–495, the columns the unfocused "Tags:" field below
@@ -22,13 +20,10 @@ import "gioui.org/unit"
 // letter carries — six here, and a face whose glyph bears one column then
 // covers the platform's column exactly.
 //
-// It is spent at the control's resting edge whatever the control's state, so
-// focus — which draws a wider ring in the edge's place — does not move the
-// text.
+// The control uses it at its resting edge whatever its state, so focus, which
+// draws a wider ring in the edge's place, does not move the text.
 const TextLeadDp unit.Dp = 6
 
-// TextTrailDp is the trailing inset, [TextLeadDp] mirrored.
-//
 // MIRRORED, not measured: no stored capture holds a value that reaches a
 // field's trailing edge. The save panel's only filled field is the focused
 // "Save As:", whose "Untitled" ends at x=317 against an inner edge at x=494;
@@ -38,11 +33,9 @@ const TextLeadDp unit.Dp = 6
 // capture that would say so is on the reference's capture list.
 const TextTrailDp unit.Dp = 6
 
-// PopupLeadDp is the leading inset the platform's pop-up button spends on its
-// own title — a different control from the text field above, and a deeper
-// inset. The picker's form trigger is drawn as that pop-up, so it spends this
-// rather than [TextLeadDp]; the rows of the menu it opens are not pop-ups and
-// take columns of their own, which lead with the one the check stands in.
+// The picker's form trigger is drawn as the platform's pop-up button, so it
+// uses this deeper inset rather than [TextLeadDp]. The rows of the menu it
+// opens are not pop-ups and take columns of their own.
 //
 // MEASURED, save-dialog-{light,dark}.png, the "File Format:" pop-up at 1x: its
 // fill runs x 264–451 with no edge column — a run down x=350 gives #ececec
@@ -62,9 +55,8 @@ const TextTrailDp unit.Dp = 6
 // cannot separate the origin from the bearing on its own.
 const PopupLeadDp unit.Dp = 11
 
-// PopupMarkTrailDp is the clear room a pop-up leaves between the last pixel of
-// its mark and its inner trailing edge. It is the trigger's trailing inset:
-// what a pop-up puts at that end is the mark, not a value.
+// The clear room between the last pixel of a pop-up's mark and its inner
+// trailing edge: what a pop-up puts at that end is the mark, not a value.
 //
 // MEASURED, save-dialog-{light,dark}.png: the "File Format:" pop-up's chevron
 // pair spans x 435–442 against a fill ending at x=451, nine clear columns.
@@ -73,9 +65,8 @@ const PopupLeadDp unit.Dp = 11
 // fixed one and not a ratio of the control's height.
 const PopupMarkTrailDp unit.Dp = 9
 
-// ChromeMarkDp is the box a symbol standing alone in a toolbar control is
-// drawn in — the size the chrome variant hands its mark, and the top of the
-// range components/icons is authored for.
+// The box of a symbol alone in a toolbar control, and the top of the range
+// components/icons is authored for.
 //
 // MEASURED at 1x, the toolbar bands of finder-window-light.png,
 // notes-toolbar.png and voicememos-window.png. A symbol's covered extent
@@ -97,9 +88,8 @@ const PopupMarkTrailDp unit.Dp = 9
 // at part coverage and components/icons records what each mark reaches.
 const ChromeMarkDp unit.Dp = 24
 
-// ChromeMarkSideDp is the clear room a toolbar control leaves on each side of
-// that box, and so the width the chrome variant draws: [ChromeMarkDp] plus
-// twice this.
+// The clear room on each side of [ChromeMarkDp]'s box: the chrome variant is
+// [ChromeMarkDp] plus twice this wide.
 //
 // MEASURED at 1x: a toolbar control carrying one symbol and nothing else
 // measures 38 px wide against its 36 px height in mail-window.png (the

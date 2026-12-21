@@ -1,15 +1,7 @@
-// Package control holds what every Vibrant Gio form control draws its box
-// by: the colours — the interior it fills, the edge it draws around it, and
-// the foreground of the prompt it shows where a value is not there yet — the
-// two insets it spends on the text standing inside that box, and the pop-up
-// mark both of the picker's triggers are drawn with. They live here rather than in
+// The colours, insets and mark of a control's box are here rather than in
 // components/input because components/picker's field trigger is the same box
-// under a different package — one control family, one set of names and
-// numbers, and no second answer to keep in step.
-//
-// Each colour is the platform's own name for what that part of a field is;
-// each inset and the mark's whole geometry are read off a stored capture at
-// 1x. Nothing here walks or derives.
+// under a different package: one control family, one set of names and numbers,
+// and no second answer to keep in step.
 package control
 
 import (
@@ -20,20 +12,14 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Border is the hairline a control draws around itself at rest — the
-// unchecked box, the unselected radio, the text field, the picker's field
-// trigger: the platform's field edge, measured off the Save panel's
-// unfocused field in both appearances.
+// The edge of the unchecked box, the unselected radio, the text field and the
+// picker's field trigger at rest, measured off the Save panel's unfocused field
+// in both appearances.
 func Border(p tokens.PlatformColors) color.NRGBA { return p.FieldEdge }
 
-// Fill is the interior of a control that paints a box of its own — the
-// unchecked box, the unselected radio's gap ring: the platform's text
-// background, which is what it fills a box with.
+// The interior of the unchecked box and of the unselected radio's gap ring.
 func Fill(p tokens.PlatformColors) color.NRGBA { return p.TextBackground }
 
-// FieldFill is the interior of a text field: the surface the field stands
-// on, with [Border] the only thing the field draws of its own.
-//
 // MEASURED, save-dialog-light.png and save-dialog-dark.png, the unfocused
 // "Tags:" field: its interior reads its sheet's own fill in both
 // appearances — #ffffff light and #232a2f dark — where the platform's text
@@ -42,17 +28,15 @@ func Fill(p tokens.PlatformColors) color.NRGBA { return p.TextBackground }
 // field on a sidebar material is that material inside its hairline, not a
 // white box standing on it.
 //
-// standsOn is the caller's stated surface; alpha zero is no answer, and the
-// platform's text background stands in — which is the window's own plane and
-// the content's fill alike on this platform.
+// When standsOn has alpha zero, the platform's text background stands in: on
+// this platform it is the window's own plane and the content's fill alike.
 func FieldFill(p tokens.PlatformColors, standsOn color.NRGBA) color.NRGBA {
 	return surface.Or(standsOn, p.TextBackground)
 }
 
-// Recess is the interior of a search field standing on chrome — a sidebar, a
-// toolbar: the platform's flat recess, a fill of its own rather than the
-// chrome material showing through the way [FieldFill] has a form field
-// show it.
+// The fill of a search field on chrome, a sidebar or a toolbar: a fill of its
+// own rather than the chrome material showing through the way [FieldFill] has a
+// form field show it.
 //
 // MEASURED, system-settings-grouped-box-light.png and -dark.png, the field at
 // the top of System Settings' sidebar: #e8e8e8 over a #fafaf9 sidebar light
@@ -61,9 +45,8 @@ func FieldFill(p tokens.PlatformColors, standsOn color.NRGBA) color.NRGBA {
 // over what the field stands on.
 func Recess(p tokens.PlatformColors) color.NRGBA { return p.SidebarSearchFill }
 
-// ToolbarRecess is the interior of a search field standing in a TOOLBAR: the
-// platform's second recess, a different fill from the sidebar's [Recess] and
-// from the bordered control beside it in the same band.
+// The fill of a search field in a toolbar: a different fill from the sidebar's
+// [Recess] and from the bordered control beside it in the same band.
 //
 // MEASURED, voicememos-sidebar-light.png and voicememos-window.png, the
 // search field at the trailing end of a frontmost Voice Memos toolbar: its
@@ -74,16 +57,14 @@ func Recess(p tokens.PlatformColors) color.NRGBA { return p.SidebarSearchFill }
 // its own.
 func ToolbarRecess(p tokens.PlatformColors) color.NRGBA { return p.ToolbarSearchFill }
 
-// ToolbarSearchRim is the hairline that recess has round its own edge: the
-// platform's measured value for it and not an alpha name flattened, because
-// no name lands the pixel. It answers no colour in the light appearance,
-// where the platform draws no rim at all, and a caller draws nothing there.
+// The edge of the toolbar's search recess is the platform's measured value and
+// not an alpha name flattened, because no name lands the pixel. It is no colour
+// in the light appearance, where the platform draws no rim at all, and a caller
+// draws nothing there.
 //
-// It is apart from [ToolbarControlRim], which is what a BORDERED toolbar
-// control has: that one is #404040 over the control's own #262626, where
-// this is #4d4d4d over the recess's #363636. The two are different pixels
-// over different fills, so each carries its own name rather than borrowing
-// the other.
+// It is apart from [ToolbarControlRim]: that one is #404040 over the control's
+// own #262626, where this is #4d4d4d over the recess's #363636. The two are
+// different pixels over different fills.
 //
 // MEASURED, voicememos-window.png, the search field at x 643-967, y 8-43 of a
 // frontmost dark toolbar: #4d4d4d flat along y=8 and y=43 over x 669-941, and
@@ -92,15 +73,10 @@ func ToolbarRecess(p tokens.PlatformColors) color.NRGBA { return p.ToolbarSearch
 // steps straight to the fill with no stroke row on any side.
 func ToolbarSearchRim(p tokens.PlatformColors) color.NRGBA { return p.ToolbarSearchRim }
 
-// ToolbarControlRim is the hairline a BORDERED TOOLBAR CONTROL has round
-// its own edge: the platform's measured value for it and not an alpha name
-// flattened, because no name lands the pixel. It answers no colour in the
-// light appearance, where the platform draws no rim at all, and a caller
+// The edge of a bordered toolbar control is the platform's measured value and
+// not an alpha name flattened, because no name lands the pixel. It is no colour
+// in the light appearance, where the platform draws no rim at all, and a caller
 // draws nothing there.
-//
-// It is apart from [ToolbarSearchRim], which is what the toolbar's search
-// RECESS has. The two are different pixels over different fills, so each
-// carries its own name.
 //
 // MEASURED, finder-window-untinted-dark.png, a frontmost window: a bordered
 // toolbar control has a 1 px rim reading #404040 over its #262626 fill,
@@ -113,30 +89,19 @@ func ToolbarSearchRim(p tokens.PlatformColors) color.NRGBA { return p.ToolbarSea
 // the platform does not draw.
 func ToolbarControlRim(p tokens.PlatformColors) color.NRGBA { return p.ToolbarControlRim }
 
-// Placeholder is the foreground a control's prompt is drawn in: the wording
-// a text field or a picker's field trigger shows in the space its value will
-// occupy, while there is no value there yet. It is the platform's
-// placeholder text flattened over beneath — the control's own fill, which is
-// [Fill] for a text field and the push button's for a picker's trigger.
+// The colour of the prompt that a text field or a picker's field trigger shows
+// while it has no value. beneath is the control's own fill.
 func Placeholder(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 	return vgcolor.Flatten(p.PlaceholderText, beneath)
 }
 
-// Faded is what a switched-off control paints one part of itself in: that
-// part's own colour at the platform's measured disabled coverage
-// ([tokens.DisabledCoverage]), landed on the surface the control stands on.
+// beneath is what the part is drawn on: the surface for the control's own fill,
+// and the faded fill itself for anything drawn over it.
 //
-// One call covers a fill and an edge alike. An opaque fill — the push
-// button's — comes back as that fill mixed toward the surface; a part that
-// already carries a coverage — the seam a button's hairline is drawn in —
-// comes back at that coverage scaled down and then landed, which is the same
-// arithmetic. beneath is what the part is drawn on: the surface for the
-// control's own fill, and the faded fill itself for anything drawn over it.
-//
-// Text does not go through here. A switched-off control's wording is
+// Text does not go through here. A switched-off control's text is
 // [tokens.PlatformColors.DisabledControlText], the platform's own reduced
-// coverage, which the Save panel's two switched-off checkboxes read at
-// without any further fading.
+// coverage, which the Save panel's two switched-off checkboxes read at without
+// any further fading.
 func Faded(part, beneath color.NRGBA) color.NRGBA {
 	return vgcolor.Flatten(vgcolor.Fade(part, tokens.DisabledCoverage), beneath)
 }

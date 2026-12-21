@@ -12,8 +12,6 @@ import (
 	"gioui.org/op/clip"
 )
 
-// TestFocusGroupTraversal verifies that FocusGroup.Focused() tracks which item
-// has focus as the router advances focus with MoveFocus.
 func TestFocusGroupTraversal(t *testing.T) {
 	var r input.Router
 	var g FocusGroup
@@ -24,7 +22,6 @@ func TestFocusGroupTraversal(t *testing.T) {
 		Source: r.Source(),
 	}
 
-	// frame processes one layout frame: Update, register the event tags, submit to router.
 	frame := func() {
 		gtx.Reset()
 		g.Update(gtx)
@@ -40,41 +37,35 @@ func TestFocusGroupTraversal(t *testing.T) {
 		r.Frame(gtx.Ops)
 	}
 
-	// No focus yet.
 	frame()
 	if got := g.Focused(); got != -1 {
 		t.Fatalf("initial: Focused() = %d, want -1", got)
 	}
 
-	// Explicitly focus item 0.
 	gtx.Execute(key.FocusCmd{Tag: g.Tag(0)})
 	frame()
 	if got := g.Focused(); got != 0 {
 		t.Fatalf("after Focus(0): Focused() = %d, want 0", got)
 	}
 
-	// Tab (FocusForward) → item 1.
 	r.MoveFocus(key.FocusForward)
 	frame()
 	if got := g.Focused(); got != 1 {
 		t.Errorf("after Tab: Focused() = %d, want 1", got)
 	}
 
-	// Tab → item 2.
 	r.MoveFocus(key.FocusForward)
 	frame()
 	if got := g.Focused(); got != 2 {
 		t.Errorf("after Tab: Focused() = %d, want 2", got)
 	}
 
-	// Shift+Tab (FocusBackward) → item 1.
 	r.MoveFocus(key.FocusBackward)
 	frame()
 	if got := g.Focused(); got != 1 {
 		t.Errorf("after Shift+Tab: Focused() = %d, want 1", got)
 	}
 
-	// Shift+Tab → item 0.
 	r.MoveFocus(key.FocusBackward)
 	frame()
 	if got := g.Focused(); got != 0 {
@@ -82,8 +73,6 @@ func TestFocusGroupTraversal(t *testing.T) {
 	}
 }
 
-// TestFocusGroupFocusedReportsNoneWhenFocusLost verifies that Focused() returns
-// -1 after focus leaves the group entirely (e.g. FocusCmd{Tag: nil}).
 func TestFocusGroupFocusedReportsNoneWhenFocusLost(t *testing.T) {
 	var r input.Router
 	var g FocusGroup
@@ -106,14 +95,12 @@ func TestFocusGroupFocusedReportsNoneWhenFocusLost(t *testing.T) {
 		r.Frame(gtx.Ops)
 	}
 
-	// Focus item 0.
 	gtx.Execute(key.FocusCmd{Tag: g.Tag(0)})
 	frame()
 	if got := g.Focused(); got != 0 {
 		t.Fatalf("after Focus(0): Focused() = %d, want 0", got)
 	}
 
-	// Clear focus.
 	gtx.Execute(key.FocusCmd{Tag: nil})
 	frame()
 	if got := g.Focused(); got != -1 {

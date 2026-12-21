@@ -9,9 +9,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// One control family, one set of names: the text field, the checkbox, the
-// radio and the picker's field trigger all draw their box from these, and
-// each is the platform's own name for that part of a field.
 func TestTheBoxTakesThePlatformsNames(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -39,11 +36,8 @@ func TestTheBoxTakesThePlatformsNames(t *testing.T) {
 	}
 }
 
-// The prompt has to be visibly not a value, and the platform says how far:
-// its placeholder carries a coverage over the field's own fill rather than
-// being a second opaque colour. What this package hands back is that
-// coverage resolved against the fill, because the platform composites it in
-// encoded sRGB and Gio's rasterizer would not.
+// The package resolves the placeholder's coverage against the fill because the
+// platform composites it in encoded sRGB and Gio's rasterizer would not.
 func TestThePlaceholderResolvesACoverageAgainstTheFill(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		if a := p.PlaceholderText.A; a == 0 || a == 0xff {

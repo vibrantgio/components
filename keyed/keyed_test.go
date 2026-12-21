@@ -16,8 +16,7 @@ type RowState struct {
 	Checked  bool
 }
 
-// frame gives each item's state in list order, as one frame's layout of
-// the list asks for it.
+// It stands in for one frame's layout of the list.
 func frame(d *keyed.Deferred[string, *RowState], list []Item) []*RowState {
 	states := make([]*RowState, len(list))
 	for i, item := range list {
@@ -70,8 +69,6 @@ func TestInsertionPreservesExistingState(t *testing.T) {
 	}
 }
 
-// TestDeletionAndSweep checks that a deleted key keeps its value until
-// Sweep, and comes back with a fresh value after Sweep.
 func TestDeletionAndSweep(t *testing.T) {
 	d := newDeferred()
 

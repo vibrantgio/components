@@ -14,20 +14,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestRingStraddlesTheBoxAndOutlivesTheClip is the pixel proof of the two
-// claims the ring is built on.
-//
-// The first is the measurement: the band straddles the control's own box,
-// [focus.Outside] of it past that box and the rest over it, so a control
-// keeps the box it reports and gains a band on both sides of that boundary.
-//
-// The second is the mechanism. A control reports the same box focused as at
-// rest — the footprint is the pointer target and taking the keyboard may not
-// grow it — so the half past the box would be cut away by the clip
-// gioui.org/widget's Clickable puts around whatever it wraps. [focus.Ring]
-// hands the band to the sink [focus.Around] publishes outside that clip, and
-// the band lands whole. The test draws the ring inside exactly such a clip,
-// under exactly such a sink, and reads the columns beyond it.
+// A control reports the same box focused as at rest, so the clip a
+// gioui.org/widget Clickable puts around it would cut the half of the band past
+// the box. The test draws the ring inside such a clip, under the sink that
+// [focus.Around] publishes outside that clip, and reads the columns beyond it.
 func TestRingStraddlesTheBoxAndOutlivesTheClip(t *testing.T) {
 	const frame, origin, side = 40, 10, 20
 	out := int(focus.Outside)
@@ -73,8 +63,8 @@ func TestRingStraddlesTheBoxAndOutlivesTheClip(t *testing.T) {
 	}
 }
 
-// nearlyEqual allows the rasterizer's rounding on an opaque pixel: the claim
-// is which colour a column carries, not which byte a blend landed on.
+// The rasterizer's rounding on an opaque pixel passes: the claim is which
+// colour a column carries, not which byte a blend landed on.
 func nearlyEqual(got color.RGBA, want color.NRGBA) bool {
 	const slack = 3
 	off := func(a, b uint8) bool {

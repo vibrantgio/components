@@ -8,8 +8,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Every colour the chrome-variant trigger draws is a platform name. This is
-// the table that says which.
 func TestTheTriggerTakesThePlatformsNames(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -46,9 +44,8 @@ func TestTheTriggerTakesThePlatformsNames(t *testing.T) {
 			if rim.R <= fill.R || rim.G <= fill.G || rim.B <= fill.B {
 				t.Errorf("dark: Rim %v does not lift the fill %v; the platform's rim there is a highlight", rim, fill)
 			}
-			// The seam over the fill is the answer this name replaced: it
-			// falls five of 255 short of the measured pixel, which is why
-			// the rim is a value of its own.
+			// The separator flattened over the fill falls five of 255 short of
+			// the measured pixel, which is why the rim is a value of its own.
 			if seam := vgcolor.Flatten(p.Separator, fill); seam == rim {
 				t.Errorf("dark: the seam over the fill %v lands the measured rim; the name is carried because it does not", seam)
 			}
@@ -73,9 +70,6 @@ func TestTheTriggerTakesThePlatformsNames(t *testing.T) {
 	}
 }
 
-// At rest the trigger draws the platform's measured toolbar control fill,
-// which stands lighter than the chrome band it is on: the control is a figure
-// on its band and not part of it.
 func TestRestingFillStandsOffTheChrome(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		rest := Fill(p, tokens.StateNormal)
@@ -92,9 +86,8 @@ func TestRestingFillStandsOffTheChrome(t *testing.T) {
 	}
 }
 
-// The light hover lands on the capture to the byte: control-hover-light.png
-// holds a Finder toolbar control moving from #ffffff to #f2f2f2 under the
-// pointer, which is the overlay over the fill this control draws at rest.
+// control-hover-light.png holds a Finder toolbar control moving from #ffffff to
+// #f2f2f2 under the pointer.
 func TestLightHoverIsTheCapturedPixel(t *testing.T) {
 	want := color.NRGBA{R: 0xf2, G: 0xf2, B: 0xf2, A: 0xff}
 	if got := Fill(tokens.PlatformLight, tokens.StateHover); got != want {
@@ -116,10 +109,9 @@ func TestPressLiesBeyondHover(t *testing.T) {
 	}
 }
 
-// Both overlays are the platform's own black or white at a coverage, and what
-// the control paints is that coverage resolved against its own fill: an opaque
-// answer, because the platform composites in encoded sRGB and Gio's rasterizer
-// would not.
+// The control paints each overlay's coverage resolved against its own fill
+// because the platform composites in encoded sRGB and Gio's rasterizer would
+// not.
 func TestBothOverlaysResolveAgainstTheFill(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		for _, st := range []tokens.State{tokens.StateHover, tokens.StatePressed} {
@@ -136,8 +128,7 @@ func TestBothOverlaysResolveAgainstTheFill(t *testing.T) {
 	}
 }
 
-// The push button's fill under the pointer is its resting fill, and held it
-// is the press overlay over that fill. MEASURED,
+// The resting and the held fill: MEASURED,
 // save-panel-cancel-{rest,hover,pressed}-light.png: #ececec and #d5d5d5.
 // MEASURED, save-panel-untinted-dark.png and
 // save-panel-cancel-pressed-untinted-dark.png: #2f2f2f and #434343.

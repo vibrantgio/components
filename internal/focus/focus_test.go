@@ -10,10 +10,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Every control in this library draws one ring, and the ring is the
-// platform's own keyboard focus indicator. A control that reached for
-// anything else would teach a keyboard user a second appearance for one
-// state.
 func TestRingIsThePlatformsFocusIndicator(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -30,10 +26,9 @@ func TestRingIsThePlatformsFocusIndicator(t *testing.T) {
 	}
 }
 
-// The indicator carries a coverage of its own, which is what lets one value
-// read on every fill a control can put under it — and what the ring hands
-// back is that coverage resolved against one of them, opaque, because the
-// platform composites it in encoded sRGB and Gio's rasterizer would not.
+// The ring hands back the indicator's coverage resolved against one fill,
+// opaque, because the platform composites it in encoded sRGB and Gio's
+// rasterizer would not.
 func TestTheRingResolvesTheCoverageAgainstWhatIsBeneathIt(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		if p.KeyboardFocusIndicator.A == 0 || p.KeyboardFocusIndicator.A == 0xff {
@@ -48,9 +43,6 @@ func TestTheRingResolvesTheCoverageAgainstWhatIsBeneathIt(t *testing.T) {
 	}
 }
 
-// The ring is a keyboard affordance rather than an ornament, so it does not
-// thin out when the controls around it tighten: one width at every density.
-//
 // MEASURED, save-dialog-{light,dark}.png, the focused "Save As:" field: four
 // px on every side of a box running x 264-495, covering x 262-265 and x
 // 494-497 across and y 205-208 and y 231-234 down, with the sheet unblended

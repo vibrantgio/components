@@ -1,62 +1,3 @@
-// Package focus holds the one focus idiom every control in this library
-// is drawn with, so that "what a focused control looks like" is written once.
-//
-// # The idiom
-//
-// A focused control has a ring: a [Width] band in the platform's keyboard
-// focus indicator lying across its own outline, part of it past the control
-// and part over the control's own outermost band. The control keeps its edge
-// and its fill, and measures the same box focused as at rest. A keyboard user
-// learns one width and one colour, and learns them once.
-//
-// How much of the band lies over the control follows the control's kind, as
-// the platform draws it. A field's ring is [FieldOver] over the box and
-// [Outside] past it. A checkbox's ring is 1 dp over and 3 dp past it, which
-// components/input measures. A kind with no capture of its own focused takes
-// the field's placement, and its caller says that it is unmeasured.
-//
-// MEASURED, save-dialog-light.png and save-dialog-dark.png, the focused
-// "Save As:" field, whose box runs x 264-495 and whose ring is the only one
-// in the reference: the band covers x 262-265 at the leading end and x
-// 494-497 at the trailing one, and y 205-208 and y 231-234 down the column
-// at x=350, with the sheet's own fill unblended at x=261, x=266, x=493,
-// x=498, y=204, y=209, y=230 and y=235. Four px on every side, hard-edged,
-// straddling the box: two px outside it and two px over it. The two px over
-// it do not hide what is there — the field's own #f3f3f3 edge column reads
-// through the band at x=264 — because the platform's name carries a
-// coverage, which is why [RingColor] flattens it onto what it lands on rather
-// than replacing it.
-//
-// # Where the ring goes
-//
-// On the control's own outline, whatever the control is: a text field, a
-// pop-up trigger, a chip and a button ring at the box they fill; a checkbox
-// and a radio ring at their symbol's box, in the slack their footprint holds
-// around it; a link rings at its text padded [Outside] clear, a link having
-// no box of its own to take. Nothing reports a larger box to make room — the
-// footprint is the pointer target and taking the keyboard may not grow it —
-// so the band has to outlive the clip a gioui.org/widget.Clickable puts
-// around whatever it wraps.
-//
-// # How the band outlives that clip, and only that clip
-//
-// [Ring] records the band into a macro and hands it to the nearest [Sink] the
-// context carries. A control publishes one just OUTSIDE the clip its band has
-// to escape — [Around] is that call — and the sink paints what it collected
-// the moment the clip is popped, which lands the band exactly where it was
-// drawn: a Clickable pushes a clip and no transform, so inside it and outside
-// it are one coordinate space.
-//
-// It is done this way rather than through op.Defer, which ran the band after
-// the whole frame. Defer restores the transform and RESETS the clip, so a
-// band deferred out of a scrolling area escaped that area too and painted
-// over whatever stood beyond it: a focused control scrolled half out of a
-// list drew its ring across the window. There is no giving a deferred drawing
-// its area back — a clip recorded with the macro is written in the control's
-// own coordinate space, and nothing in Gio 0.10 tells a control where that
-// space sits, so a viewport handed down the context cuts at the control's own
-// origin instead of the area's. Escaping one named clip and keeping every
-// other is what the band actually wants, and it needs no coordinates at all.
 package focus
 
 import (
@@ -74,29 +15,33 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Width is the ring's thickness: 4 dp, at every density and on every control.
-// A ring is a keyboard affordance rather than an ornament, so it does not
-// thin out when the controls around it tighten.
+// A ring is a keyboard affordance rather than an ornament, so it does not thin
+// out when the controls around it tighten.
 //
-// MEASURED, save-dialog-{light,dark}.png: see the package doc.
+// MEASURED, save-dialog-light.png and save-dialog-dark.png, the focused
+// "Save As:" field, whose box runs x 264-495 and whose ring is the only one
+// in the reference: the band covers x 262-265 at the leading end and x
+// 494-497 at the trailing one, and y 205-208 and y 231-234 down the column
+// at x=350, with the sheet's own fill unblended at x=261, x=266, x=493,
+// x=498, y=204, y=209, y=230 and y=235. Four px on every side, hard-edged,
+// straddling the box: two px outside it and two px over it. The two px over
+// it do not hide what is there — the field's own #f3f3f3 edge column reads
+// through the band at x=264 — because the platform's name carries a
+// coverage, which is why [RingColor] flattens it onto what it lands on rather
+// than replacing it.
 const Width = unit.Dp(4)
 
-// Outside is how much of [Width] lies past a field's own box: 2 dp, half
-// the band. The other half, [FieldOver], lies over the field's outermost
-// 2 dp.
+// The half of [Width] that lies past a field's own box.
 const Outside = Width / 2
 
-// FieldOver is how much of [Width] lies over a field's own box: 2 dp.
-// MEASURED, save-dialog-{light,dark}.png: see the package doc.
+// The half of [Width] that lies over a field's outermost 2 dp.
 const FieldOver = Width - Outside
 
-// OutsidePx is how far past a control's own box the field's placement of the
-// ring reaches, in device pixels at gtx's metric: half of [Width], rounded
-// out so the band's own antialiased edge falls inside it.
+// In device pixels at gtx's metric, rounded out so the band's own antialiased
+// edge falls inside it.
 //
-// A caller drawing anything that must not appear under the band needs the
-// footprint rather than the box — the toolbar control's deferred drop shadow
-// is the one that does.
+// A caller that draws anything that must not appear under the band needs the
+// footprint rather than the box.
 func OutsidePx(gtx layout.Context) int {
 	w := gtx.Dp(Width)
 	if w < 1 {
@@ -105,16 +50,12 @@ func OutsidePx(gtx layout.Context) int {
 	return (w + 1) / 2
 }
 
-// Footprint is the box the ring drawn on box's outline covers: box grown by
-// [OutsidePx] on every side.
 func Footprint(gtx layout.Context, box image.Rectangle) image.Rectangle {
 	return box.Inset(-OutsidePx(gtx))
 }
 
-// RingColor is the colour a focused control draws its ring in: the platform's
-// keyboard focus indicator, flattened over beneath — the opaque fill that
-// part of the band lies on, which is the surface the control stands on
-// outside its box and the control's own fill inside it.
+// beneath is the opaque fill that part of the band lies on: the surface the
+// control stands on outside its box and the control's own fill inside it.
 //
 // One name for every control on every surface. The platform's value carries
 // its coverage, so what the band lands as is the coverage and the fill under
@@ -123,9 +64,8 @@ func RingColor(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 	return vgcolor.Flatten(p.KeyboardFocusIndicator, beneath)
 }
 
-// Ring paints the focus ring on box's outline with corner radius radius:
-// [Width] wide, [Outside] of it past box and the rest over box's own edge.
-// It is [RingOver] at [FieldOver].
+// A control kind with no capture of its own focused takes this placement, the
+// field's, and its caller says that it is unmeasured.
 //
 // outside is the colour the half past the box takes and over the colour the
 // half on the box takes; they are [RingColor] flattened onto the surface the
@@ -151,10 +91,8 @@ func Ring(gtx layout.Context, box image.Rectangle, radius int, outside, over col
 	RingOver(gtx, FieldOver, box, radius, outside, over, fills...)
 }
 
-// RingOver is [Ring] with overBox of the band over box and the rest of
-// [Width] past it: the placement of the control's own kind. The band's
-// centre line is box's outline grown by half of [Width] less overBox, its
-// corner radius grown by the same amount.
+// overBox is how much of the band lies over box; the rest of [Width] lies past
+// it.
 func RingOver(gtx layout.Context, overBox unit.Dp, box image.Rectangle, radius int, outside, over color.NRGBA, fills ...Fill) {
 	ring(gtx, overBox, func(grow int) outline {
 		r := radius + grow
@@ -162,10 +100,9 @@ func RingOver(gtx layout.Context, overBox unit.Dp, box image.Rectangle, radius i
 	}, box, outside, over, fills)
 }
 
-// Fill is one of the fills the ring's over half lies on where a control's own
-// box carries more than one: Box is the part of the control's box that fill
-// covers, in the ring's own coordinates, and Band the colour the band lands
-// as over it — [RingColor] flattened onto that fill.
+// Box is the part of the control's box that the fill covers, in the ring's own
+// coordinates, and Band the colour the band lands as over it: [RingColor]
+// flattened onto that fill.
 //
 // The band is the platform's indicator at its own coverage over whatever each
 // pixel stands on, so a box of two fills reads as two colours: a focused list
@@ -180,25 +117,15 @@ type Fill struct {
 	Band color.NRGBA
 }
 
-// RingEllipse is [Ring] around an elliptical control — the radio's disc,
-// which has no corner radius to take.
 func RingEllipse(gtx layout.Context, box image.Rectangle, outside, over color.NRGBA) {
 	ring(gtx, FieldOver, func(grow int) outline { return clip.Ellipse(box.Inset(-grow)) }, box, outside, over, nil)
 }
 
-// outline is the shape a control's box is drawn as: a rounded rectangle for
-// every control but the radio, an ellipse for that one.
 type outline interface {
 	Op(*op.Ops) clip.Op
 	Path(*op.Ops) clip.PathSpec
 }
 
-// ring paints the band on the outline shapeAt answers, grown so overBox of
-// the band lies over the control, in two passes: the whole band in outside,
-// then the part of it lying on the control in over, clipped to the control's
-// own shape, shapeAt(0) — and once more per fill, clipped to that fill's box
-// as well, so the over part lands on each fill the colour it lands as there.
-//
 // Two passes rather than two strokes. A stroke is centred on the path it
 // follows, so the only way to lay a part of the band exactly on the control
 // is to stroke the grown outline at the full width again under a clip of the
@@ -248,27 +175,32 @@ func ring(gtx layout.Context, overBox unit.Dp, shapeAt func(grow int) outline, b
 	band.Add(gtx.Ops)
 }
 
-// sinkKey is what a [Sink] travels under in gioui.org/layout.Context's
-// Values. It is spelled with this package's import path so no other
-// program-wide value can collide with it.
+// It is spelled with this package's import path so no other program-wide value
+// in gioui.org/layout.Context's Values can collide with it.
 const sinkKey = "github.com/vibrantgio/components/internal/focus.sink"
 
-// Sink collects the ring bands drawn under it, for a control about to wrap
-// what it draws in a clip the band has to outlive.
-//
 // A control allocates one per layout, hands it down with [Collecting] around
 // the call that pushes that clip, and calls [Sink.Draw] once it is popped —
 // which is what [Around] does. The band is recorded in the coordinate space
 // it is drawn in and replayed in that same space, so the control draws what
 // it always drew and the clip it names is the one thing the band is no longer
 // inside.
+//
+// A gioui.org/widget.Clickable pushes a clip and no transform, so inside it and
+// outside it are one coordinate space, and the band lands exactly where it was
+// drawn.
+//
+// A sink is used rather than op.Defer. Defer restores the transform and resets
+// the clip, so a band deferred out of a scrolling area escapes that area too
+// and paints over whatever stands beyond it. A deferred drawing cannot get its
+// area back: a clip recorded with the macro is in the control's own coordinate
+// space, and nothing in Gio 0.10 tells a control where that space sits.
 type Sink struct {
 	bands []op.CallOp
 }
 
-// Collecting returns gtx with s collecting every ring drawn under it. A sink
-// already on gtx is replaced: the nearest one owns the clip the band has to
-// escape, and the clips outside it are the ones the band must keep.
+// A sink already on gtx is replaced: the nearest one owns the clip the band has
+// to escape, and the clips outside it are the ones the band must keep.
 //
 // The context's Values map is copied rather than written into: it is shared
 // with every ancestor that handed it down, and a sink published for one
@@ -283,8 +215,7 @@ func Collecting(gtx layout.Context, s *Sink) layout.Context {
 	return gtx
 }
 
-// Draw paints the bands s collected, in the order they were drawn, and empties
-// it. A control calls it immediately after the clip its band had to escape is
+// A control calls it immediately after the clip its band had to escape is
 // popped, at the transform the band was recorded at.
 func (s *Sink) Draw(gtx layout.Context) {
 	for _, band := range s.bands {
@@ -293,9 +224,6 @@ func (s *Sink) Draw(gtx layout.Context) {
 	s.bands = s.bands[:0]
 }
 
-// Around lays w out with a sink of its own collecting the rings drawn inside
-// it, and paints them once w is done.
-//
 // It is the one call a control makes: the band lands over everything the
 // control drew and outside every clip the control pushed within itself, which
 // is what a band straddling the control's own box needs and all it needs. A
@@ -307,7 +235,7 @@ func Around(gtx layout.Context, w layout.Widget) layout.Dimensions {
 	return dims
 }
 
-// sinkOf answers the nearest sink gtx carries, or nil.
+// nil when gtx carries no sink.
 func sinkOf(gtx layout.Context) *Sink {
 	s, _ := gtx.Values[sinkKey].(*Sink)
 	return s
