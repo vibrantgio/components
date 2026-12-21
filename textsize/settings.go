@@ -124,14 +124,17 @@ func (s *State) settingsWindow() *settingsWindow {
 
 // layer is the window's one layer: the window's content in the platform's
 // colours at the latest Value of values. The window draws again each time
-// the appearance or the text size changes.
+// the appearance or the text size changes. Each window calls layer once and
+// gets a shaper of its own, because each window lays out on its own
+// goroutine and Gio's shaper is not safe on two goroutines.
 func (sw *settingsWindow) layer(values rx.Observable[Value]) rx.Observable[layout.Widget] {
+	typ := new(tokens.Shapers).Of(tokens.DefaultTypography)
 	colors := rx.SwitchMap(settingsTheme(), func(t theme.Theme) rx.Observable[tokens.PlatformColors] {
 		return t.Platform
 	})
 	return rx.Map(rx.CombineLatest2(colors, values), func(c rx.Tuple2[tokens.PlatformColors, Value]) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
-			return layoutSettings(gtx, tokens.DefaultTypography.Shaper(), sw.slider, c.First, c.Second)
+			return layoutSettings(gtx, typ.Shaper(), sw.slider, c.First, c.Second)
 		}
 	})
 }

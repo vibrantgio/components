@@ -539,8 +539,10 @@ type SliderStyle struct {
 	// Disabled draws the slider disabled. It then takes no input.
 	Disabled bool
 
-	// Shaper draws the symbols. The zero value is the theme's shaper,
-	// tokens.DefaultTypography.Shaper().
+	// Shaper draws the symbols. The zero value is
+	// tokens.DefaultTypography.Shaper(). Gio's shaper is not safe on two
+	// goroutines, so a slider in a second window takes the shaper of that
+	// window's theme.
 	Shaper *text.Shaper
 
 	// Body is the role the symbols are drawn in, at the platform's text

@@ -11,7 +11,7 @@ require (
 	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207151518-82b7db4c9fbd
 	github.com/vibrantgio/svg v0.1.3
 	github.com/vibrantgio/svg/driver/gio v0.1.3
-	github.com/vibrantgio/theme v1.6.2
+	github.com/vibrantgio/theme v1.6.3-0.20261221012807-d64c0cae746a
 	golang.org/x/image v0.44.0
 )
 
