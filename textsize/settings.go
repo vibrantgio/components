@@ -66,9 +66,10 @@ func (s *State) SettingsContent(th rx.Observable[theme.Theme]) rx.Observable[lay
 }
 
 // layoutRow lays out the row as wide as the constraints and as tall as
-// the row, and reports that size. The surface is the fill that the frame
-// holds, or else the window's fill: a group of the Settings window gives
-// its content no fill, and the label's weight follows the fill.
+// the row, and reports that size. The label beside the slider takes its
+// weight from the fill that the frame holds. The Settings window gives
+// its fill to each group's content; a host that gives none gets the
+// window's fill here.
 func layoutRow(gtx layout.Context, sl *Slider, lk rowLook, v Value) layout.Dimensions {
 	p := lk.colors
 	surface, ok := typeset.Fill(gtx)
