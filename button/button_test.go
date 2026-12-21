@@ -26,9 +26,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// crossIcon is a deterministic "×" symbol painter — two diagonal clip.Stroke
-// lines filling a sizePx×sizePx box — used to exercise the icon-only button.
-// Vector strokes (no font/SVG rasterisation) keep golden output stable.
+// Vector strokes (no font or SVG rasterisation) keep golden output stable.
 func crossIcon(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	stroke := float32(gtx.Dp(2))
@@ -47,19 +45,12 @@ func crossIcon(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: stroke}.Op())
 }
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// System fonts are off, so the stored images are the same on every machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// ---- Golden-image tests ----
-
-// TestButtonGolden records or diffs the four canonical button states:
-// light-normal, dark-normal, light-focused, light-pressed.
 func TestButtonGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -67,9 +58,9 @@ func TestButtonGolden(t *testing.T) {
 	// Zero corner radius keeps the edges sharp: anti-aliased rounded corners
 	// vary slightly between GPU context initialisations. The title is real
 	// text: Latin text in the pinned Roboto faces rasterises identically
-	// everywhere, so this exercises typography regressions that an empty
-	// title would hide.
-	sharpRadius := tokens.RadiusScale{} // all zeros → sharp corners, no AA
+	// everywhere, so this exercises typography regressions that an empty title
+	// would hide.
+	sharpRadius := tokens.RadiusScale{}
 	cases := []struct {
 		name   string
 		colors tokens.PlatformColors
@@ -92,14 +83,10 @@ func TestButtonGolden(t *testing.T) {
 	}
 }
 
-// ---- Emphasis (G0A.1) ----
-
-// onWindowSurface paints the whole frame in the scheme's app-background pin
-// before drawing w over it. Every emphasis golden is recorded this way, and it
-// has to be: a ghost button paints no fill of its own, so against the headless
-// window's own clear colour its emphasis would be indistinguishable from a
-// component that failed to draw. It is the window's own plane, which is what
-// a dialog's buttons stand on.
+// Every emphasis golden is recorded on the window's plane, and it has to be: a
+// ghost button paints no fill of its own, so against the headless window's own
+// clear colour its emphasis would be indistinguishable from a component that
+// failed to draw.
 func onWindowSurface(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, p.WindowBackground, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -107,9 +94,7 @@ func onWindowSurface(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	}
 }
 
-// The emphasis matrix: every emphasis, in every interaction state, at both
-// densities. Names come from Emphasis.String, so the stored files read
-// emph-ghost-compact-hovered.png and the golden names cannot drift from the
+// Names come from Emphasis.String, so the golden names cannot drift from the
 // vocabulary the rest of the design system uses.
 var (
 	emphases = []button.Emphasis{button.Filled, button.Tonal, button.Ghost}
@@ -134,11 +119,8 @@ var (
 	}
 )
 
-// TestButtonEmphasisGolden records or diffs the text button across the whole
-// emphasis × state × density matrix. The pre-existing goldens are untouched
-// by design: they are the proof that the zero emphasis still renders exactly
-// today's filled button, so this test stores its own files under an emph-
-// prefix rather than re-recording theirs.
+// The test stores its own files under an emph- prefix, so the other goldens
+// stay the proof that the zero emphasis renders the filled button.
 func TestButtonEmphasisGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -164,12 +146,7 @@ func TestButtonEmphasisGolden(t *testing.T) {
 	}
 }
 
-// TestIconButtonEmphasisGolden records or diffs the icon-only button in every
-// emphasis, idle and focused, at both densities: icon-only composes with the
-// emphasis axis rather than being an emphasis of its own. The focused row is
-// the visible half of the rule that the focus ring does not scale down with
-// emphasis — the ring is the same 2 dp of the same colour on the ghost square
-// as on the filled one.
+// The focused row shows that the focus ring does not scale down with emphasis.
 func TestIconButtonEmphasisGolden(t *testing.T) {
 	size := image.Pt(60, 60)
 	sharpRadius := tokens.RadiusScale{}
@@ -197,9 +174,8 @@ func TestIconButtonEmphasisGolden(t *testing.T) {
 	}
 }
 
-// TestEmphasesAreVisuallyDistinct confirms the three emphases are
-// three different pictures. Without it the matrix above could record the same
-// filled button thirty times and still pass on every future run.
+// Without this test the emphasis matrix could record the same filled button
+// thirty times and still pass on every future run.
 func TestEmphasesAreVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -230,10 +206,6 @@ func TestEmphasesAreVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestGhostRestsTransparent confirms the least pronounced emphasis paints no
-// fill:
-// a ghost button at rest is pixel-identical to the bare surface it sits on,
-// everywhere except where its title is.
 func TestGhostRestsTransparent(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -255,9 +227,8 @@ func TestGhostRestsTransparent(t *testing.T) {
 	if bare == nil || ghost == nil || filled == nil {
 		return
 	}
-	// The title is roughly a tenth of a 300×60 frame; the filled fill is
-	// most of it. The ghost must be far closer to the bare surface than the
-	// filled button is — and it must still draw a title.
+	// The title is roughly a tenth of a 300×60 frame; the filled fill is most
+	// of it.
 	ghostDiff := golden.PixelDiff(bare, ghost)
 	filledDiff := golden.PixelDiff(bare, filled)
 	if ghostDiff == 0 {
@@ -268,25 +239,13 @@ func TestGhostRestsTransparent(t *testing.T) {
 	}
 }
 
-// ---- A pinned fill on the Filled emphasis ----
-
-// pinnedFill and pinnedForeground are a pair no scheme carries: a fixed red of the
-// kind a caller pins when the meaning of an action, rather than the palette,
-// chooses its colour, and the foreground that reads over it. They are ordinary
-// colour values on purpose — the point of the pair is that nothing in the
-// theme decides them.
+// They are ordinary colour values on purpose: the point of the pair is that
+// nothing in the theme decides them.
 var (
 	pinnedFill       = color.NRGBA{0xb3, 0x26, 0x1e, 0xff}
 	pinnedForeground = color.NRGBA{0xff, 0xff, 0xff, 0xff}
 )
 
-// TestPinnedFillGolden records or diffs the pinned filled button through
-// every interaction state in both schemes. Both schemes because that is
-// where the pair earns its keep: the two tiles hold the same red at rest
-// while the stock filled goldens beside them hold two different violets, and
-// the walked states are the same red taken toward each scheme's own 900 end
-// — down in light, up in dark, which is what "the register's treatments,
-// applied to the caller's colours" looks like in pixels.
 func TestPinnedFillGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -315,11 +274,8 @@ func TestPinnedFillGolden(t *testing.T) {
 	}
 }
 
-// TestUnpinnedFillDrawsTheStockButton is the zero-value proof in pixels: a
-// state that names no pin, or only half of one, renders the filled button
-// byte for byte as it rendered before the pair existed. It is the assertion
-// the pre-existing goldens make across the whole matrix, made here against
-// the two half-written pins those goldens cannot reach.
+// No golden holds the two half-written pins, so this test holds that a state
+// with no pin, or only half of one, renders the filled button byte for byte.
 func TestUnpinnedFillDrawsTheStockButton(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -348,17 +304,15 @@ func TestUnpinnedFillDrawsTheStockButton(t *testing.T) {
 			t.Errorf("%s moved %d pixels; an unset pair must leave the emphasis exactly where it was", c.name, n)
 		}
 	}
-	// The control: a whole pair does move the picture, so the assertions
-	// above are about the pair being unset rather than about it being inert.
+	// A whole pair does move the picture, so the assertions above are about the
+	// pair being unset rather than about it being inert.
 	if n := golden.PixelDiff(stock, shot(button.RenderState{Fill: pinnedFill, Foreground: pinnedForeground})); n == 0 {
 		t.Error("a pinned pair rendered the stock button; the pin reached nothing")
 	}
 }
 
-// TestPinnedFillCarriesARingThatReadsOnIt holds the half of the emphasis a
-// pinned fill could silently break: the ring composites over whatever fill
-// is there, so a caller's pin must show through it exactly as the accent
-// fill does.
+// The ring composites over whatever fill is there, so a caller's pin must show
+// through it exactly as the accent fill does.
 func TestPinnedFillCarriesARingThatReadsOnIt(t *testing.T) {
 	size := image.Pt(60, 60)
 	side := int(tokens.Comfortable.ControlHeight) // 1 px per dp in the harness
@@ -383,9 +337,8 @@ func TestPinnedFillCarriesARingThatReadsOnIt(t *testing.T) {
 		if img == nil {
 			return // headless unavailable; Capture called t.Skip
 		}
-		// A pixel on the half of the ring that lies over the button, clear
-		// of both corners: the leading columns 0 to Outside of the button's
-		// own square.
+		// The pixel is clear of both corners: it is in the leading columns 0 to
+		// Outside of the button's own square.
 		if at := img.RGBAAt(out-1, side/2); !nearlyEqual(at, ring) {
 			t.Errorf("%s: ring pixel at (%d,%d) = %v, want the focus indicator over the pin %v",
 				scheme.name, out-1, side/2, at, ring)
@@ -393,14 +346,9 @@ func TestPinnedFillCarriesARingThatReadsOnIt(t *testing.T) {
 	}
 }
 
-// beneathTheRing is what the half of a focused button's ring that lies over
-// the button rests on: the variant's own resting fill. It is the test's own copy of the
-// rule drawButton applies, kept here so the assertion below reads a value
-// written independently of the code that painted it. Focus keeps the resting
-// fill in every variant, so the fill under the band is the resting one.
-//
-// Every one of these is opaque, so the plane under it does not reach the
-// pixel; the ring's own coverage is resolved against them by focus.RingColor.
+// It is the test's own copy of the rule drawButton applies, so the assertion
+// reads a value written independently of the code that painted it. Every one of
+// these is opaque, so the plane under it does not reach the pixel.
 func beneathTheRing(p tokens.PlatformColors, e button.Emphasis) color.NRGBA {
 	switch e {
 	case button.Tonal:
@@ -412,35 +360,18 @@ func beneathTheRing(p tokens.PlatformColors, e button.Emphasis) color.NRGBA {
 	}
 }
 
-// TestFocusRingIsTheSameRingInEveryEmphasis is the pixel proof of the rule
-// that keyboard visibility does not scale down with emphasis: the ring is the
-// same shape, in the same place, at the same width in all three emphases. So
-// a ghost button's ring is neither thinner, dimmer nor smaller than a filled
-// one's.
-//
-// The geometry is stated here rather than compared between emphases — a band
-// straddling the button's own square, focus.Outside of it past that square
-// and focus.Outside of it over it, and nothing anywhere else — so "the same
-// ring" is a claim about a band written down once and held by all three.
-//
-// The colour is the platform's one focus indicator in every variant, and it
-// carries a coverage, so each half is that indicator over what that half
-// lands on: the variant's own resting fill inside the square, the window's
-// plane outside it. The corners of both halves are excused: a stroke's corner
-// is anti-aliased against whatever is behind it.
-//
-// Both appearances, because the platform answers the indicator per
-// appearance.
+// The geometry is stated here rather than compared between emphases, so "the
+// same ring" is a claim about a band written down once and held by all three.
+// The corners of both halves are excused: a stroke's corner is anti-aliased
+// against whatever is behind it. Both appearances, because the platform answers
+// the indicator per appearance.
 func TestFocusRingIsTheSameRingInEveryEmphasis(t *testing.T) {
 	size := image.Pt(60, 60)
 	side := int(tokens.Comfortable.ControlHeight) // 1 px per dp in the harness
 	out := int(focus.Outside)
 
-	// band reports which half of the ring p falls in — inside the button's
-	// square or past it — and whether it is one of the anti-aliased corners
-	// the colour check excuses. The button is drawn at the frame's origin, so
-	// the leading and top halves that lie past the square fall outside the
-	// image and are simply not scanned.
+	// The button is drawn at the frame's origin, so the leading and top halves
+	// that lie past the square fall outside the image and are not scanned.
 	band := func(p image.Point) (inside, outside, corner bool) {
 		nearX := p.X >= -out && p.X < side+out
 		nearY := p.Y >= -out && p.Y < side+out
@@ -476,10 +407,10 @@ func TestFocusRingIsTheSameRingInEveryEmphasis(t *testing.T) {
 			over := focus.RingColor(colors, beneathTheRing(colors, e))
 			past := focus.RingColor(colors, colors.WindowBackground)
 
-			// No symbol: at the platform's control height the padding is
-			// 2 dp and the ring reaches 2 dp in, so a symbol inset by the
-			// padding reaches into the band and a colour scan of the band
-			// would be reading the symbol. The claim here is about the band.
+			// No symbol: at the platform's control height the padding is 2 dp
+			// and the ring reaches 2 dp in, so a symbol inset by the padding
+			// reaches into the band and a colour scan of the band would be
+			// reading the symbol.
 			img := golden.Capture(t, size, onWindowSurface(colors, button.RenderIcon(
 				nil, colors, tokens.Spacing, tokens.RadiusScale{}, tokens.Comfortable,
 				button.RenderState{Emphasis: e, Focused: true},
@@ -517,11 +448,9 @@ func TestFocusRingIsTheSameRingInEveryEmphasis(t *testing.T) {
 	}
 }
 
-// nearlyEqual reports whether a captured pixel is the given token colour, to
-// within the three units per channel the GPU's own rounding moves a flat fill
-// by: a solid band comes back with its last row or column a step or three off
-// in one channel. Nothing else drawn on these frames is within an order of
-// that distance from the ring, so the slack costs the assertion nothing.
+// The tolerance is the three units per channel the GPU's own rounding moves a
+// flat fill by. Nothing else drawn on these frames is within an order of that
+// distance from the ring.
 func nearlyEqual(got color.RGBA, want color.NRGBA) bool {
 	const slack = 3
 	off := func(a, b uint8) bool {
@@ -533,10 +462,6 @@ func nearlyEqual(got color.RGBA, want color.NRGBA) bool {
 	return !off(got.R, want.R) && !off(got.G, want.G) && !off(got.B, want.B) && got.A == want.A
 }
 
-// TestGhostIconButtonKeepsFullTarget is the rule the dialog's close button
-// depends on next: making a button's colours less pronounced must not shrink
-// what the pointer can land on. A ghost icon button draws the density's
-// control-height square and accepts a click anywhere inside it.
 func TestGhostIconButtonKeepsFullTarget(t *testing.T) {
 	var clicked int
 	w := materialize(t, button.Button(rx.Of(theme.Default()), button.Props{
@@ -568,8 +493,8 @@ func TestGhostIconButtonKeepsFullTarget(t *testing.T) {
 		t.Fatalf("ghost icon button visual = %v, want %dx%d (the emphasis must not resize the control)", dims.Size, side, side)
 	}
 
-	// The pointer target is the drawn square. Click just inside its bottom
-	// edge, where a shrunken target would already have ended.
+	// Click just inside its bottom edge, where a shrunken target would already
+	// have ended.
 	pos := f32.Pt(float32(side)/2, float32(side)-1)
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
@@ -580,8 +505,8 @@ func TestGhostIconButtonKeepsFullTarget(t *testing.T) {
 		t.Errorf("click at the bottom edge of a ghost icon button: OnClick fired %d times, want 1", clicked)
 	}
 
-	// And nothing outside it: a control claims the pixels it draws and no
-	// more, so the air below the square belongs to whatever is laid out there.
+	// A control claims the pixels it draws and no more, so the air below the
+	// square belongs to whatever is laid out there.
 	outside := f32.Pt(float32(side)/2, float32(side)+6)
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: outside, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
@@ -593,11 +518,8 @@ func TestGhostIconButtonKeepsFullTarget(t *testing.T) {
 	}
 }
 
-// ---- Density ----
-
-// densityTheme returns a theme whose density is d, with sharp corners for
-// golden determinism (anti-aliased rounded corners vary between GPU context
-// initialisations).
+// The corners are sharp for golden determinism: anti-aliased rounded corners
+// vary between GPU context initialisations.
 func densityTheme(d tokens.Density) theme.Theme {
 	th := theme.Default()
 	th.Density = rx.Of(d)
@@ -605,8 +527,6 @@ func densityTheme(d tokens.Density) theme.Theme {
 	return th
 }
 
-// materialize subscribes to a component observable and returns the last
-// layout.Widget it emitted.
 func materialize(t *testing.T, obs rx.Observable[layout.Widget]) layout.Widget {
 	t.Helper()
 	var w layout.Widget
@@ -623,10 +543,6 @@ func materialize(t *testing.T, obs rx.Observable[layout.Widget]) layout.Widget {
 	return w
 }
 
-// TestButtonCompactGolden records or diffs the text button at tokens.Compact
-// through the live pipeline (the density observable is the only way in; the
-// static Render path is pinned to Comfortable). The 28 dp bar against the
-// 36 dp light-normal golden is the density divergence landing.
 func TestButtonCompactGolden(t *testing.T) {
 	w := materialize(t, button.Button(rx.Of(densityTheme(tokens.Compact)), button.Props{
 		Title: "Save Changes",
@@ -637,15 +553,8 @@ func TestButtonCompactGolden(t *testing.T) {
 	golden.Render(t, "light-compact", image.Pt(300, 60), w)
 }
 
-// ---- Accessibility tests ----
-
-// TestButtonVisualHeightIsControlHeight checks the drawn button is exactly
-// the density's control height, which is also its pointer target.
-//
 // At Comfortable the System font role's line box is under
 // ComfortableControlHeight, so the button draws at that floor.
-// TestCompactButtonDrawsAtTheControlHeightFloor pins the same rule at
-// Compact.
 func TestButtonVisualHeightIsControlHeight(t *testing.T) {
 	shaper := defaultShaper(t)
 
@@ -668,13 +577,8 @@ func TestButtonVisualHeightIsControlHeight(t *testing.T) {
 	}
 }
 
-// TestCompactButtonDrawsAtTheControlHeightFloor pins the rule that a button's
-// height is max(ControlHeight, line box). ControlHeight is a floor and not a
-// height. The System font role's 16 dp line box is under the 19 dp floor, so
-// a Compact button is the floor's height.
-//
-// The title is deliberately empty. A control's height must not depend on which
-// letters it happens to contain, and this is the assertion that says so.
+// The title is deliberately empty: a control's height must not depend on which
+// letters it happens to contain.
 func TestCompactButtonDrawsAtTheControlHeightFloor(t *testing.T) {
 	shaper := defaultShaper(t)
 
@@ -704,9 +608,6 @@ func TestCompactButtonDrawsAtTheControlHeightFloor(t *testing.T) {
 	}
 }
 
-// TestButtonTargetIsTheControl checks the live button's pointer target is the
-// drawn control and nothing else: a click inside the drawn bounds activates
-// it, a click below them does not.
 func TestButtonTargetIsTheControl(t *testing.T) {
 	var clicked int
 	w := materialize(t, button.Button(rx.Of(theme.Default()), button.Props{
@@ -759,8 +660,6 @@ func TestButtonTargetIsTheControl(t *testing.T) {
 	}
 }
 
-// TestButtonDisabledIsVisuallyDistinct confirms disabled state produces
-// different pixels from enabled state.
 func TestButtonDisabledIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -784,8 +683,6 @@ func TestButtonDisabledIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestButtonFocusRingIsVisuallyDistinct confirms focused state renders
-// differently from normal state (the focus ring must add pixels).
 func TestButtonFocusRingIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -809,8 +706,6 @@ func TestButtonFocusRingIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestButtonPressedIsVisuallyDistinct confirms pressed state renders
-// differently from normal state.
 func TestButtonPressedIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -834,11 +729,8 @@ func TestButtonPressedIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// ---- Icon-only variant (GX.3) ----
-
-// TestIconButtonGolden records or diffs the icon-only variant in its idle and
-// focused states. Zero corner radius keeps edges sharp; the symbol is a
-// clip.Stroke "×" so the render is deterministic.
+// Zero corner radius keeps edges sharp; the symbol is a clip.Stroke "×" so the
+// render is deterministic.
 func TestIconButtonGolden(t *testing.T) {
 	size := image.Pt(60, 60)
 	sharpRadius := tokens.RadiusScale{} // all zeros → sharp corners, no AA
@@ -862,9 +754,6 @@ func TestIconButtonGolden(t *testing.T) {
 	}
 }
 
-// TestIconButtonVisualIsControlHeightSquare checks the icon-only button draws
-// as a square the density's control height on a side. That square is the
-// pointer target too, which TestButtonTargetIsTheControl exercises.
 func TestIconButtonVisualIsControlHeightSquare(t *testing.T) {
 	var ops op.Ops
 	gtx := layout.Context{
@@ -884,8 +773,6 @@ func TestIconButtonVisualIsControlHeightSquare(t *testing.T) {
 	}
 }
 
-// TestIconButtonCompactGolden records or diffs the icon-only button at
-// tokens.Compact through the live pipeline: a 28 dp square with a 16 dp symbol.
 func TestIconButtonCompactGolden(t *testing.T) {
 	w := materialize(t, button.Button(rx.Of(densityTheme(tokens.Compact)), button.Props{
 		Icon:        crossIcon,
@@ -894,8 +781,6 @@ func TestIconButtonCompactGolden(t *testing.T) {
 	golden.Render(t, "icon-light-compact", image.Pt(60, 60), w)
 }
 
-// TestIconButtonFocusRingIsVisuallyDistinct confirms the icon-only button's
-// focused state renders differently from idle (the focus ring must add pixels).
 func TestIconButtonFocusRingIsVisuallyDistinct(t *testing.T) {
 	size := image.Pt(60, 60)
 
@@ -918,10 +803,6 @@ func TestIconButtonFocusRingIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestButtonInjectedClickableFocusAndActivate proves the caller-owned-clickable
-// path (GX.3): a container drives focus to the supplied *widget.Clickable via
-// key.FocusCmd, and Space activation flows through it to OnClick. This is the
-// mechanism patterns/dialog's focus trap relies on for the close button.
 func TestButtonInjectedClickableFocusAndActivate(t *testing.T) {
 	shaper := defaultShaper(t)
 	var clicked int
@@ -962,8 +843,7 @@ func TestButtonInjectedClickableFocusAndActivate(t *testing.T) {
 		r.Frame(ops)
 	}
 
-	// Frame 1: lay out the button (registers the clickable's focus filter),
-	// then a container drives focus to the caller-owned tag.
+	// Lay out the button first: that registers the clickable's focus filter.
 	focusOnce := true
 	composed := func(gtx layout.Context) layout.Dimensions {
 		dims := w(gtx)
@@ -987,8 +867,6 @@ func TestButtonInjectedClickableFocusAndActivate(t *testing.T) {
 		t.Fatal("injected clickable not focused after key.FocusCmd; container-driven focus failed")
 	}
 
-	// Space while focused activates the button → OnClick fires through the
-	// caller-owned clickable.
 	r.Queue(
 		key.Event{Name: key.NameSpace, State: key.Press},
 		key.Event{Name: key.NameSpace, State: key.Release},
@@ -999,11 +877,9 @@ func TestButtonInjectedClickableFocusAndActivate(t *testing.T) {
 	}
 }
 
-// TestTonalPaintsExactlyTheBoxItReports pins a Tonal button's painted
-// footprint to the box it reports: offset from the frame's corner so anything
-// leaving its bounds has somewhere to land, it paints exactly the rows it
-// reports and no more, and measures what the Filled button beside it measures.
-// Two buttons in a row would otherwise paint into each other's pixels.
+// The button is offset from the frame's corner so anything leaving its bounds
+// has somewhere to land. Two buttons in a row would otherwise paint into each
+// other's pixels.
 func TestTonalPaintsExactlyTheBoxItReports(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -1046,9 +922,6 @@ func TestTonalPaintsExactlyTheBoxItReports(t *testing.T) {
 	}
 }
 
-// paintedBounds is the bounding box of everything in shot that is not the
-// given surface: what the control actually painted, as against the size it
-// reported.
 func paintedBounds(shot *image.RGBA, surface color.NRGBA) image.Rectangle {
 	b := shot.Bounds()
 	out := image.Rectangle{Min: b.Max, Max: b.Min}

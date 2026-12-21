@@ -16,8 +16,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// segmentPair lays a two-segment control out on the chrome material and
-// answers the image and the box it reported.
 func segmentPair(t *testing.T, p tokens.PlatformColors, segs []button.BorderedSegment, size image.Point) (*image.RGBA, image.Point) {
 	t.Helper()
 	var got image.Point
@@ -33,17 +31,11 @@ func segmentPair(t *testing.T, p tokens.PlatformColors, segs []button.BorderedSe
 	return img, got
 }
 
-// TestTheSegmentedPairIsTheMeasuredControl reads Finder's back/forward pair
-// back off the drawing.
-//
-// MEASURED at 1x, finder-window-untinted-dark.png: the control spans x
-// 326–398 and y 8–43 — 73 by 36 — with its rim at both ends, and the seam
-// is the single column at x=362 running y 16–35. So two segments of the
-// chrome variant's own width with one hairline between them, and the seam
-// leaves eight rows clear at the top and eight at the foot.
-// finder-window-light.png draws the same pair at the same columns, its
-// seam #f2f2f2 over the control's #ffffff against the dark capture's
-// #3a3a3a over its #262626.
+// MEASURED at 1x, finder-window-untinted-dark.png: the control spans x 326–398
+// and y 8–43 (73 by 36) with its rim at both ends, and the seam is the single
+// column at x=362 running y 16–35. finder-window-light.png draws the same pair
+// at the same columns, its seam #f2f2f2 over the control's #ffffff against the
+// dark capture's #3a3a3a over its #262626.
 func TestTheSegmentedPairIsTheMeasuredControl(t *testing.T) {
 	size := image.Pt(160, 60)
 	for _, tc := range []struct {
@@ -75,8 +67,6 @@ func TestTheSegmentedPairIsTheMeasuredControl(t *testing.T) {
 				c := img.RGBAAt(x, y)
 				return c.R == want.R && c.G == want.G && c.B == want.B
 			}
-			// The seam: one column at the segments' boundary, running the
-			// control's middle rows with the measured clearance at each end.
 			clear := int(button.SegmentSeamClearDp)
 			for y := 0; y < h; y++ {
 				inside := y >= clear && y < h-clear
@@ -86,16 +76,12 @@ func TestTheSegmentedPairIsTheMeasuredControl(t *testing.T) {
 					break
 				}
 			}
-			// Either side of it is the control's own fill: the pair is one
-			// box divided, not two boxes side by side.
 			for _, x := range []int{seg - 1, seg + 1} {
 				if !is(x, h/2, fill) {
 					t.Errorf("the column beside the seam at x=%d draws %v, want the control's own fill %v",
 						x, img.RGBAAt(x, h/2), fill)
 				}
 			}
-			// And the fill runs unbroken across the boundary's own rows
-			// above and below the seam, which is what says one capsule.
 			if !is(seg, clear-1, fill) || !is(seg, h-clear, fill) {
 				t.Error("the seam runs to the control's top or foot; the platform leaves both clear")
 			}
@@ -103,14 +89,11 @@ func TestTheSegmentedPairIsTheMeasuredControl(t *testing.T) {
 	}
 }
 
-// TestASwitchedOffSegmentFadesItsSymbolAlone requires the end of the stack to
-// read as it does on the platform: the symbol drops to the platform's
-// disabled control text and the control's own box does not move.
 func TestASwitchedOffSegmentFadesItsSymbolAlone(t *testing.T) {
 	p := tokens.PlatformLight
 	size := image.Pt(160, 60)
-	// A plain filled square standing in for a symbol: what is read back is
-	// the colour the segment hands its drawing, not the drawing.
+	// A plain filled square stands in for a symbol: what is read back is the
+	// colour the segment hands its drawing, not the drawing.
 	mark := func(gtx layout.Context, sizePx int, col color.NRGBA) {
 		paint.FillShape(gtx.Ops, col, clip.Rect{Max: image.Pt(sizePx, sizePx)}.Op())
 	}
@@ -135,8 +118,6 @@ func TestASwitchedOffSegmentFadesItsSymbolAlone(t *testing.T) {
 	}
 }
 
-// segmentRow lays a segmented control out at a stated width — the shape a
-// form's own column asks for — and answers the image and the box it reported.
 func segmentRow(t *testing.T, p tokens.PlatformColors, segs []button.BorderedSegment, size image.Point, width int) (*image.RGBA, image.Point) {
 	t.Helper()
 	var got image.Point
@@ -150,14 +131,11 @@ func segmentRow(t *testing.T, p tokens.PlatformColors, segs []button.BorderedSeg
 	return img, got
 }
 
-// TestAWordedControlDividesTheWidthItIsAskedFor pins the one measured
-// property a worded segmented control has: every segment of one control is
-// the same width. MEASURED, finder-window-untinted-dark.png: the four-segment
-// view control spans x 796–943, 148 px over four segments, 37 each.
-//
-// The word's own inset is NOT measured — not one control in the five stored
-// toolbar bands carries a word — so what is read back here is the division
-// and the seams, not a padding.
+// MEASURED, finder-window-untinted-dark.png: the four-segment view control
+// spans x 796–943, 148 px over four segments, 37 each. The word's own inset is
+// NOT measured (not one control in the five stored toolbar bands carries a
+// word), so what is read back here is the division and the seams, not a
+// padding.
 func TestAWordedControlDividesTheWidthItIsAskedFor(t *testing.T) {
 	p := tokens.PlatformLight
 	chrome := button.RenderState{Variant: button.Chrome}
@@ -174,10 +152,8 @@ func TestAWordedControlDividesTheWidthItIsAskedFor(t *testing.T) {
 	if box.Y != h {
 		t.Errorf("the control measures %d tall, want the toolbar control's own %d", box.Y, h)
 	}
-	// The three seams stand at the quarter columns, one pixel each, and the
-	// four segments they part are equal to the pixel. A seam column holds the
-	// rule's colour on every row of a run across the middle row; a glyph's
-	// edge pixel can hold that colour on one row only.
+	// A seam column holds the rule's colour on every row of a run across the
+	// middle row; a glyph's edge pixel can hold that colour on one row only.
 	rule := p.ToolbarControlSeam
 	isRule := func(x, y int) bool {
 		c := img.RGBAAt(x, y)
@@ -204,10 +180,9 @@ func TestAWordedControlDividesTheWidthItIsAskedFor(t *testing.T) {
 	}
 }
 
-// TestTheChosenSegmentIsDrawnInTheMeasuredPatch reads the on-state off the
-// drawing. MEASURED, finder-window-untinted-dark.png: the chosen segment of
-// the four-segment view control carries a 32 by 26 patch inside its 37 by 36
-// box, five rows clear above and below, at
+// MEASURED, finder-window-untinted-dark.png: the chosen segment of the
+// four-segment view control carries a 32 by 26 patch inside its 37 by 36 box,
+// five rows clear above and below, at
 // tokens.PlatformColors.ToolbarCheckedOverlay over the control's own fill.
 func TestTheChosenSegmentIsDrawnInTheMeasuredPatch(t *testing.T) {
 	for _, tc := range []struct {

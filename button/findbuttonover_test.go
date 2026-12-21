@@ -22,11 +22,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// bandFill is the fixed band's fill in these tests: a value the find
-// button's face and shadow never draw, so the band's top row reads off it.
+// It is a value the find button's face and shadow never draw, so the band's top
+// row reads off it.
 var bandFill = color.NRGBA{R: 0x20, G: 0x80, B: 0x20, A: 0xff}
 
-// paintAll fills the whole of its constraints with col.
 func paintAll(col color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, col, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -34,7 +33,6 @@ func paintAll(col color.NRGBA) layout.Widget {
 	}
 }
 
-// fixedBand is a band of height h across the width it is given.
 func fixedBand(h int) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := image.Pt(gtx.Constraints.Max.X, h)
@@ -43,9 +41,9 @@ func fixedBand(h int) layout.Widget {
 	}
 }
 
-// stand is a stand-in for the find button: an opaque block of the measured
-// 84 by 24 in a value the content and the band never draw, so its box reads
-// off the frame exactly.
+// The stand-in for the find button is an opaque block of the measured 84 by 24
+// in a value the content and the band never draw, so its box reads off the
+// frame exactly.
 var standFill = color.NRGBA{R: 0xc0, G: 0x30, B: 0x30, A: 0xff}
 
 func stand(gtx layout.Context) layout.Dimensions {
@@ -54,8 +52,6 @@ func stand(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{Size: size}
 }
 
-// placeFindButton lays the stand-in over a content column of size, with the
-// band when band is non-nil, and answers the frame and the stand-in's box.
 func placeFindButton(t *testing.T, size image.Point, band layout.Widget) (*image.RGBA, image.Rectangle) {
 	t.Helper()
 	c := tokens.PlatformLight
@@ -75,18 +71,13 @@ func placeFindButton(t *testing.T, size image.Point, band layout.Widget) (*image
 	return img, box
 }
 
-// trackFill is the band's track in these tests, another value the find
-// button never draws.
+// It is another value the find button never draws.
 var trackFill = color.NRGBA{R: 0x20, G: 0x20, B: 0x80, A: 0xff}
 
-// trackDp is the height of the band's track in these tests.
-//
-// MEASURED, voicememos-collection-search-light.png: the waveform's track runs
-// y 1312-1355.
+// MEASURED, voicememos-collection-search-light.png: the waveform's track runs y
+// 1312-1355.
 const trackDp = 44
 
-// trackedBand is a band that keeps the find button's room above its track:
-// fill over the room and the track under it, across the width it is given.
 func trackedBand(fill color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		room := gtx.Dp(button.FindButtonRoomDp)
@@ -97,16 +88,10 @@ func trackedBand(fill color.NRGBA) layout.Widget {
 	}
 }
 
-// TestTheFindButtonStandsInTheBand places the find button over a content
-// column with a fixed band at its foot. The scrolling region ends at the
-// band's top. The find button stands in the band, the measured 10 below the
-// region's foot and the measured 35 above the track, and it is centred on the
-// column with the odd pixel to the trailing side.
-//
 // MEASURED, voicememos-collection-search-light.png: the shadow above the find
 // button stops at y=1243, the find button's box runs y 1253-1276, and the
-// waveform's track starts at y=1312. Its box runs x 1013-1097 in a column
-// that runs x 377-1732, 636 columns leading it and 635 trailing it.
+// waveform's track starts at y=1312. Its box runs x 1013-1097 in a column that
+// runs x 377-1732, 636 columns leading it and 635 trailing it.
 func TestTheFindButtonStandsInTheBand(t *testing.T) {
 	for _, width := range []int{400, 401} {
 		size := image.Pt(width, 300)
@@ -135,14 +120,9 @@ func TestTheFindButtonStandsInTheBand(t *testing.T) {
 	}
 }
 
-// TestTheFindButtonsShadowStaysInTheBand draws the find button in a band
-// whose fill is the content's. The row above the band's top is the content's
-// own value at every column, and in the light scheme the shadow runs in the
-// band beside the find button.
-//
-// MEASURED, voicememos-collection-search-light.png: y=1242 is #ffffff at
-// every column, the row above the region's foot. Across y=1265 the shadow
-// reads 7/255 at 1 px out beside the find button.
+// MEASURED, voicememos-collection-search-light.png: y=1242 is #ffffff at every
+// column, the row above the region's foot. Across y=1265 the shadow reads 7/255
+// at 1 px out beside the find button.
 func TestTheFindButtonsShadowStaysInTheBand(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -179,9 +159,6 @@ func TestTheFindButtonsShadowStaysInTheBand(t *testing.T) {
 	}
 }
 
-// TestTheFindButtonStandsAboveTheColumnsFoot places the find button over a
-// content column that keeps no band: its bottom stands the measured 35 above
-// the column's foot.
 func TestTheFindButtonStandsAboveTheColumnsFoot(t *testing.T) {
 	size := image.Pt(400, 300)
 	_, box := placeFindButton(t, size, nil)
@@ -190,8 +167,6 @@ func TestTheFindButtonStandsAboveTheColumnsFoot(t *testing.T) {
 	}
 }
 
-// TestNoFindButtonLeavesTheContentWhole lays the column out with no find
-// button: every pixel is the content's or the band's.
 func TestNoFindButtonLeavesTheContentWhole(t *testing.T) {
 	c := tokens.PlatformLight
 	size := image.Pt(200, 200)
@@ -209,9 +184,6 @@ func TestNoFindButtonLeavesTheContentWhole(t *testing.T) {
 	}
 }
 
-// TestTheFindButtonTakesThePointerInTheBand presses the live find button
-// where it stands in the band of a content column that takes presses itself:
-// the find button acts and the content does not.
 func TestTheFindButtonTakesThePointerInTheBand(t *testing.T) {
 	var pressed int
 	find := materialize(t, button.FindButton(rx.Of(theme.Default()), button.FindButtonProps{

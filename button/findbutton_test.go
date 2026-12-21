@@ -22,12 +22,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// findButtonAt is where the find button's box starts in each capture below:
-// far enough in that its shadow lands inside the frame.
+// It is far enough in that the find button's shadow lands inside the frame.
 var findButtonAt = image.Pt(40, 40)
 
-// captureFindButton draws the find button at rest over the window's own
-// fill, the content it stands over, and answers the frame and the box.
 func captureFindButton(t *testing.T, c tokens.PlatformColors, s button.RenderState) (*image.RGBA, image.Rectangle) {
 	t.Helper()
 	w := button.RenderFindButton(defaultShaper(t), "", c, tokens.DefaultTypography.SystemFont, s)
@@ -42,9 +39,8 @@ func captureFindButton(t *testing.T, c tokens.PlatformColors, s button.RenderSta
 	return img, image.Rectangle{Min: findButtonAt, Max: findButtonAt.Add(dims.Size)}
 }
 
-// covered answers the first and last columns and rows inside r where a
-// pixel differs from fill by more than 2 in any channel: the extent of a
-// symbol or a title drawn on that fill, as the search field's tests read it.
+// A pixel counts when it differs from fill by more than 2 in any channel, as
+// the search field's tests read it.
 func covered(img *image.RGBA, r image.Rectangle, fill color.NRGBA) (x0, x1, y0, y1 int) {
 	x0, y0, x1, y1 = r.Max.X, r.Max.Y, -1, -1
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -65,16 +61,13 @@ func absDiff(a, b uint8) int {
 	return int(b - a)
 }
 
-// TestTheFindButtonIsTheMeasuredButton reads the find button off the drawn
-// pixels in the light scheme and holds it to the reference.
-//
-// MEASURED, voicememos-collection-search-light.png, a 1x capture: the button
-// is 84 × 24. Its fill reads #fdfdfd and its rim #ffffff. The title's
-// darkest pixel reads #000000, the platform's text colour. The magnifier
-// covers 13 × 13 from 13 columns in and 6 rows down. The title's first
-// covered column stands 4 clear columns past the magnifier's last, and 13
-// clear columns trail the title's last. The shadow under the button is the
-// toolbar control's to within 1/255 at every row.
+// MEASURED, voicememos-collection-search-light.png, a 1x capture: the button is
+// 84 × 24. Its fill reads #fdfdfd and its rim #ffffff. The title's darkest
+// pixel reads #000000, the platform's text colour. The magnifier covers 13 × 13
+// from 13 columns in and 6 rows down. The title's first covered column stands 4
+// clear columns past the magnifier's last, and 13 clear columns trail the
+// title's last. The shadow under the button is the toolbar control's to within
+// 1/255 at every row.
 func TestTheFindButtonIsTheMeasuredButton(t *testing.T) {
 	c := tokens.PlatformLight
 	img, box := captureFindButton(t, c, button.RenderState{})
@@ -130,9 +123,8 @@ func TestTheFindButtonIsTheMeasuredButton(t *testing.T) {
 	}
 }
 
-// TestTheFindButtonTakesTheToolbarControlsDarkFace holds the dark scheme to
-// the toolbar control's own values, because the reference holds no dark
-// reading of the find button.
+// The dark scheme is held to the toolbar control's own values, because the
+// reference holds no dark reading of the find button.
 func TestTheFindButtonTakesTheToolbarControlsDarkFace(t *testing.T) {
 	c := tokens.PlatformDark
 	if c.FindButtonFill != c.ToolbarControlFill || c.FindButtonRim != c.ToolbarControlRim || c.FindButtonForeground != c.ToolbarLabel {
@@ -148,12 +140,9 @@ func TestTheFindButtonTakesTheToolbarControlsDarkFace(t *testing.T) {
 	checkRim(t, img, box, c.FindButtonRim, c.FindButtonFill)
 }
 
-// checkRim reads the rim at the find button's top, bottom and middle row:
-// two rows and two columns of rim, then the fill.
-//
-// MEASURED, voicememos-collection-search-light.png, a 1x capture: two
-// columns at x 1013-1014 and x 1095-1096 and two rows at y 1253-1254 and
-// y 1275-1276 read #ffffff between the shadow and the #fdfdfd fill.
+// MEASURED, voicememos-collection-search-light.png, a 1x capture: two columns
+// at x 1013-1014 and x 1095-1096 and two rows at y 1253-1254 and y 1275-1276
+// read #ffffff between the shadow and the #fdfdfd fill.
 func checkRim(t *testing.T, img *image.RGBA, box image.Rectangle, rim, fill color.NRGBA) {
 	t.Helper()
 	x, y := box.Min.X+40, box.Min.Y+box.Dy()/2
@@ -178,8 +167,6 @@ func checkRim(t *testing.T, img *image.RGBA, box image.Rectangle, rim, fill colo
 	}
 }
 
-// TestFindButtonGolden stores the find button over the content in both
-// schemes.
 func TestFindButtonGolden(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -192,8 +179,6 @@ func TestFindButtonGolden(t *testing.T) {
 	}
 }
 
-// TestTheFindButtonActsOnPress presses the live find button: each press
-// calls OnClick once and posts nothing else.
 func TestTheFindButtonActsOnPress(t *testing.T) {
 	var pressed int
 	w := materialize(t, button.FindButton(rx.Of(theme.Default()), button.FindButtonProps{

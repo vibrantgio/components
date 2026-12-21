@@ -17,41 +17,35 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The body control's measured numbers at the 1:1 metric golden.Capture
-// renders at.
-// bodyH is the dialog control's height, which is what the form variant draws a
-// bordered control at.
+// These are the body control's measured numbers, at the 1:1 metric
+// golden.Capture renders at.
 var bodyH = int(tokens.Comfortable.ControlHeight)
 
 const (
-	// bodyCorner is the push button's corner. MEASURED,
-	// save-dialog-{light,dark}.png: a circular fit to the per-row coverage of
-	// "Cancel"'s corners, the box's own extremes pinned, gives r = 6.11 light
-	// (rms 0.088 px) and 6.17 dark (rms 0.069), all four corners agreeing to
-	// the hundredth. That is tokens.RadiusScale.Md.
+	// MEASURED, save-dialog-{light,dark}.png: a circular fit to the per-row
+	// coverage of "Cancel"'s corners, the box's own extremes pinned, gives r =
+	// 6.11 light (rms 0.088 px) and 6.17 dark (rms 0.069), all four corners
+	// agreeing to the hundredth. That is tokens.RadiusScale.Md.
 	bodyCorner = 6.0
 
-	// bodyMarkTop and bodyMarkBottom are the room the platform leaves above
-	// and below a mark inside the control it stands in. MEASURED, the same
-	// captures: the "File Format:" pop-up runs y 336-359 and its pair covers
-	// y 343-353.
+	// MEASURED, save-dialog-{light,dark}.png: the "File Format:" pop-up runs y
+	// 336-359 and its pair covers y 343-353.
 	bodyMarkTop    = int(control.MarkClearTopDp)
 	bodyMarkBottom = int(control.MarkClearBottomDp)
 
-	// cornerRows is the corner's own reach: every row the arc can bend in.
+	// It is the corner's own reach: every row the arc can bend in.
 	cornerRows = 8
 )
 
-// square fills the whole box a mark is handed, so what is read back off a
+// The square fills the whole box a mark is handed, so what is read back off a
 // capture is the box the control gave the symbol and not the keyline a drawn
 // symbol would hold inside it.
 func square(gtx layout.Context, sizePx int, col stdcolor.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Rect{Max: image.Pt(sizePx, sizePx)}.Op())
 }
 
-// bareBody lays a body control out at the capture's own origin with nothing
-// painted under it, which is what leaves the rasterizer's coverage in the
-// capture's alpha channel for a corner to be read off.
+// Nothing is painted under the control, which is what leaves the rasterizer's
+// coverage in the capture's alpha channel for a corner to be read off.
 func bareBody(t *testing.T, p tokens.PlatformColors, icon func(layout.Context, int, stdcolor.NRGBA), size image.Point) (*image.RGBA, image.Point) {
 	t.Helper()
 	var box image.Point
@@ -68,7 +62,6 @@ func bareBody(t *testing.T, p tokens.PlatformColors, icon func(layout.Context, i
 	return img, box
 }
 
-// bodyReadings are the two appearances every reading below is taken in.
 var bodyReadings = []struct {
 	name string
 	p    tokens.PlatformColors
@@ -77,15 +70,11 @@ var bodyReadings = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// TestABodyControlDrawsTheFormsCorner reads the corner of a bordered control
-// standing in a sheet's or a pane's body off a capture, in both appearances.
-//
-// A body control is the form's shape and not the band's. MEASURED,
-// save-dialog-{light,dark}.png: the sheet's "Cancel" fits r = 6.11 light and
-// 6.17 dark against a control 24 px tall, where the same sheet's toolbar-band
-// neighbours are capsules at half their height. So a control that took the
-// body's height and kept the band's capsule drew a 12 px corner where the
-// platform draws 6. Read back off the drawing the same fit answers r = 5.97
+// MEASURED, save-dialog-{light,dark}.png: the sheet's "Cancel" fits r = 6.11
+// light and 6.17 dark against a control 24 px tall, where the same sheet's
+// toolbar-band neighbours are capsules at half their height. So a control that
+// took the body's height and kept the band's capsule drew a 12 px corner where
+// the platform draws 6. Read back off the drawing the same fit answers r = 5.97
 // at an rms of 0.010 px over eight rows, in both appearances.
 func TestABodyControlDrawsTheFormsCorner(t *testing.T) {
 	for _, tc := range bodyReadings {
@@ -118,16 +107,11 @@ func TestABodyControlDrawsTheFormsCorner(t *testing.T) {
 	}
 }
 
-// TestABodyControlsMarkKeepsThePlatformsRoom reads the room a body control
-// leaves above and below its mark off a capture, in both appearances.
-//
-// MEASURED, save-dialog-{light,dark}.png: the "File Format:" pop-up runs
-// y 336-359, 24 px tall, and its mark covers y 343-353 — seven rows above it
-// and six below, leaving an eleven-row band for an eight by eleven mark. The
-// band's own 24 dp mark box in a 24 dp control leaves none of that: the
-// symbol runs the control's whole height. Read back off the drawing the mark
-// stands seven rows down from the control's top with six clear under it, in
-// both appearances.
+// MEASURED, save-dialog-{light,dark}.png: the "File Format:" pop-up runs y
+// 336-359, 24 px tall, and its mark covers y 343-353: seven rows above it and
+// six below, leaving an eleven-row band for an eight by eleven mark. The band's
+// own 24 dp mark box in a 24 dp control leaves none of that: the symbol runs
+// the control's whole height.
 func TestABodyControlsMarkKeepsThePlatformsRoom(t *testing.T) {
 	for _, tc := range bodyReadings {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,12 +145,8 @@ func TestABodyControlsMarkKeepsThePlatformsRoom(t *testing.T) {
 	}
 }
 
-// TestABodySegmentedControlRoundsItsOuterCornersOnly reads the shape of a
-// segmented control standing in a body: the control's outer corners take the
-// push button's measured 6 and the seam between two segments stays the
-// straight hairline it is in a band, running to neither corner. Read back off
-// the drawing the outer corner fits r = 5.97 at an rms of 0.010 px over eight
-// rows, in both appearances.
+// Read back off the drawing the outer corner fits r = 5.97 at an rms of 0.010
+// px over eight rows, in both appearances.
 func TestABodySegmentedControlRoundsItsOuterCornersOnly(t *testing.T) {
 	for _, tc := range bodyReadings {
 		t.Run(tc.name, func(t *testing.T) {

@@ -13,56 +13,35 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// specimen is the string every typography golden draws. It is deliberately
-// dull: ASCII only, so the pinned Roboto and Roboto Mono faces both carry
-// every rune and no symbol face is involved. It is also deliberately chosen
-// to make the four properties legible
-// — "Il1" and "Wm" separate a proportional face from a monospaced one at a
-// glance, and the "g" descender shows where the line box sits.
+// The specimen is ASCII only, so the pinned Roboto and Roboto Mono faces both
+// carry every rune and no symbol face is involved. "Il1" and "Wm" separate a
+// proportional face from a monospaced one at a glance, and the "g" descender
+// shows where the line box sits.
 const specimen = "Il1 Wm gj 018"
 
-// typographyCases are the typography goldens: a baseline in the shipped
-// SystemFont role, then one variant per property the role promises, each
-// differing from the baseline in exactly that one field.
+// button.Render is the subject because it is the canonical consumer of a whole
+// tokens.TextStyle.
 //
-// button.Render is the subject because it is the canonical consumer of a
-// whole tokens.TextStyle: drawButton reads Typeface, Weight, Size and
-// LineHeight off the style and puts all four into the shaping call.
-//
-// All four properties are exercised here, LineHeight included.
 // gioui.org/text's calculateYOffsets baselines the first line at that line's
 // own ascent and spends the line height only on the gap to the next one, and
-// widget.Label reports the drawn glyph extent as its size — so a MaxLines:1 title
-// rendered through widget.Label is identical at any LineHeight. The title
-// box must instead be sized as the role's line box via theme/typeset, so the
-// property is observable exactly where it is documented to arrive.
+// widget.Label reports the drawn glyph extent as its size. So a MaxLines:1
+// title rendered through widget.Label is identical at any LineHeight.
 var typographyCases = []struct {
 	name  string
 	style tokens.TextStyle
 }{
-	// SystemFont as shipped: Roboto, weight 400, 13 dp on a 16 dp line.
 	{"type-system-font", tokens.DefaultTypography.SystemFont},
-	// Typeface only: the same metrics on Roboto Mono — the monospace case,
-	// Code's face — and the one image where every advance is uniform.
-	//
-	// This is also the case that exposes a hazard in measuring a role's
-	// natural line by shaping the empty string: an empty string has no run
-	// in the face it names, so the probe falls back to the shaper's default
-	// face and reads that face's line, not Roboto Mono's. Measuring the text
-	// actually being laid out puts the title box back on the role's line
-	// height.
+	// This case exposes a hazard in measuring a role's natural line by shaping
+	// the empty string: an empty string has no run in the face it names, so the
+	// probe falls back to the shaper's default face and reads that face's line,
+	// not Roboto Mono's.
 	{"type-typeface-mono", withTypeface(tokens.DefaultTypography.SystemFont, tokens.DefaultTypography.Code.Typeface)},
-	// Weight only: 700 instead of 400. Thicker stems.
 	{"type-weight-bold", withWeight(tokens.DefaultTypography.SystemFont, tokens.WeightBold)},
-	// Size only: 11 dp instead of 13 — SmallSystemFont's size on SystemFont's
-	// face and weight, so nothing but the scale differs.
+	// The case takes SmallSystemFont's size on SystemFont's face and weight, so
+	// nothing but the scale differs.
 	{"type-size-small", withSize(tokens.DefaultTypography.SystemFont, 11)},
-	// Line height only: 32 dp instead of 16, at the same 13 dp size. The
-	// glyphs are identical to the baseline's — same face, same weight, same
-	// scale — and everything that moves moves because the line box grew: the
-	// title box is 32 px rather than 16, so the button is 32 tall rather
-	// than the density's floor, and the text sits lower by the extra leading
-	// above it.
+	// The glyphs are identical to the baseline's, so everything that moves
+	// moves because the line box grew.
 	{"type-line-height-loose", withLineHeight(tokens.DefaultTypography.SystemFont, 32)},
 }
 
@@ -86,13 +65,11 @@ func withLineHeight(s tokens.TextStyle, lh float32) tokens.TextStyle {
 	return s
 }
 
-// typographySize is the capture window every typography golden uses. It is
-// the same for all of them so the stored images are directly comparable.
+// Every typography golden uses the same window, so the stored images are
+// directly comparable.
 var typographySize = image.Pt(300, 60)
 
-// typographyWidget renders the specimen string as a button title in style, on
-// the light theme with sharp corners so nothing but the text moves between
-// cases.
+// The corners are sharp, so nothing but the text moves between cases.
 func typographyWidget(t *testing.T, style tokens.TextStyle) layout.Widget {
 	t.Helper()
 	return button.Render(
@@ -102,9 +79,6 @@ func typographyWidget(t *testing.T, style tokens.TextStyle) layout.Widget {
 	)
 }
 
-// TestTypographyGolden records or diffs one image per typography property.
-// Together they are the first goldens in this repo that would fail if a role's
-// typeface, weight, size or line height changed.
 func TestTypographyGolden(t *testing.T) {
 	for _, tc := range typographyCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -113,17 +87,8 @@ func TestTypographyGolden(t *testing.T) {
 	}
 }
 
-// TestLineHeightSizesTheTitleBox is the numeric half of the line-height
-// constraint: gioui.org/widget.Label reports glyph ink as its size, and
-// gioui.org/text spends the line height only on the gap to a next line that
-// a MaxLines:1 title never has, so a naive title box does not move with
-// LineHeight at all. The title box must instead be sized as the role's line
-// box, so the button's height is max(ControlHeight, the line height) — and
-// every number below is derived from the tokens rather than from the
-// letters in the title.
-//
-// The golden above shows the same fact in pixels; this one says which number
-// is wrong when it moves.
+// The golden shows the same fact in pixels; this test says which number is
+// wrong when it moves.
 func TestLineHeightSizesTheTitleBox(t *testing.T) {
 	shaper := defaultShaper(t)
 	d := tokens.Comfortable
@@ -161,11 +126,9 @@ func TestLineHeightSizesTheTitleBox(t *testing.T) {
 	}
 }
 
-// TestTypographyPropertiesAreDetectable proves the goldens above are an
-// instrument and not decoration: changing exactly one field of the role must
-// change pixels. If a property were dropped on the way from tokens.TextStyle
-// into the shaping call, its variant would render identically to the baseline
-// and this test — not a stale golden — says which one.
+// If a property were dropped on the way from tokens.TextStyle into the shaping
+// call, its variant would render identically to the baseline, and this test,
+// not a stale golden, says which one.
 func TestTypographyPropertiesAreDetectable(t *testing.T) {
 	base := golden.Capture(t, typographySize, typographyWidget(t, tokens.DefaultTypography.SystemFont))
 	if base == nil {

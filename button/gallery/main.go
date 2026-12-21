@@ -1,7 +1,3 @@
-// Gallery demonstrates the Components Button component in every visual state:
-// light/dark × normal, hovered, focused, pressed, disabled.
-//
-// Run with: go run ./gallery
 package main
 
 import (
@@ -98,11 +94,9 @@ func frame(gtx layout.Context, shaper *text.Shaper) layout.Dimensions {
 		rh := gtx.Dp(rowHeightDp)
 		size := image.Pt(gtx.Constraints.Max.X, rh)
 
-		// Row background
 		paint.FillShape(gtx.Ops, rowBg, clip.Rect{Max: size}.Op())
 		gtx = typeset.WithFill(gtx, rowBg)
 
-		// Layout row content
 		layout.Inset{
 			Left:   padHDp,
 			Right:  padHDp,
@@ -110,7 +104,6 @@ func frame(gtx layout.Context, shaper *text.Shaper) layout.Dimensions {
 			Bottom: padVDp,
 		}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				// State label column
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					lw := gtx.Dp(labelWDp)
 					gtx.Constraints.Min.X = lw
@@ -124,7 +117,6 @@ func frame(gtx layout.Context, shaper *text.Shaper) layout.Dimensions {
 					role := tokens.DefaultTypography.SystemFont
 					return lbl.Layout(gtx, shaper, typeset.FontOn(gtx, role, font.Normal, colors.Label), unit.Sp(role.Size), r.label, mat)
 				}),
-				// Button column
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					bw := gtx.Dp(btnWDp)
 					gtx.Constraints.Min.X = bw

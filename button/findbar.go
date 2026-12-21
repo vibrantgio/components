@@ -16,43 +16,28 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// FindBarStepsProps configures the find bar's previous and next control.
 type FindBarStepsProps struct {
-	// PreviousDescription and NextDescription are the screen-reader labels
-	// of the two segments.
+	// The screen reader reads them.
 	PreviousDescription string
 	NextDescription     string
 
-	// HasQuery, if non-nil, is asked on every frame whether there is a query
-	// to step through. While it answers false both segments are disabled.
-	// A nil HasQuery keeps both segments enabled.
+	// It is asked on every frame. While it answers false both segments are
+	// disabled. A nil HasQuery keeps both segments enabled.
 	HasQuery func() bool
 
-	// OnPrevious and OnNext are called when the matching segment is
-	// pressed. This is the FRP callback path.
 	OnPrevious func(gtx layout.Context)
 	OnNext     func(gtx layout.Context)
 
-	// PreviousMessage and NextMessage, if non-nil, are emitted as
-	// mvu.MessageOp when the matching segment is pressed. This is the MVU
-	// integration path.
+	// A nil message emits nothing.
 	PreviousMessage any
 	NextMessage     any
 
-	// Surface is the opaque fill the control stands on: the find bar's own
-	// fill. A switched-off segment fades toward it, and the focus ring
-	// composites over it.
+	// It is the find bar's own fill: a switched-off segment fades toward it,
+	// and the focus ring composites over it.
 	Surface color.NRGBA
 }
 
-// FindBarSteps returns the find bar's previous and next control: the
-// segmented control's [FindBar] variant, two segments that each act when
-// pressed and keep no choice. Nothing it draws records which segment was
-// pressed last. Both segments are disabled while
-// [FindBarStepsProps.HasQuery] answers false.
-//
-// The chevrons are [icons.ChevronLeft] for previous and [icons.ChevronRight]
-// for next.
+// Nothing it draws records which segment was pressed last.
 func FindBarSteps(th rx.Observable[theme.Theme], props FindBarStepsProps) rx.Observable[layout.Widget] {
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(

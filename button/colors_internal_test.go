@@ -8,31 +8,21 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// pinFill and pinForeground are a pair no appearance carries: a fixed red of
-// the kind a caller pins when the meaning of an action, rather than the
-// platform, chooses its colour, and the foreground that reads over it.
+// It is a fixed red of the kind a caller pins when the meaning of an action,
+// rather than the platform, chooses its colour.
 var (
 	pinFill       = color.NRGBA{0xb3, 0x26, 0x1e, 0xff}
 	pinForeground = color.NRGBA{0xff, 0xff, 0xff, 0xff}
 )
 
-// transparent is what buttonColors returns for a part the variant does not
-// draw: alpha zero, which is no colour a fill could use.
 var transparent = color.NRGBA{}
 
-// on is the table's own copy of the rule buttonColors applies, kept here so
-// each expectation is written independently of the code that resolved it.
+// It is the table's own copy of the rule buttonColors applies, so each
+// expectation is written independently of the code that resolved it.
 func on(name, beneath color.NRGBA) color.NRGBA { return vgcolor.Flatten(name, beneath) }
 
-// Every colour this component draws is one field of the platform's set, and
-// this is the table that says which. It is asserted in both appearances
-// because the platform answers each name per appearance and the mapping must
-// be the same one in both.
-//
-// Each answer is that field resolved against the fill it lands on: the
-// platform composites a coverage in encoded sRGB, so what the button paints
-// is opaque and what this table names is the pair — the field and what is
-// under it.
+// It is asserted in both appearances because the platform answers each name per
+// appearance and the mapping must be the same one in both.
 func TestEmphasisTakesThePlatformsNames(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -43,13 +33,9 @@ func TestEmphasisTakesThePlatformsNames(t *testing.T) {
 	} {
 		p := sc.p
 		plane := p.WindowBackground
-		// The fill each variant carries, and the press overlay laid onto it.
-		// Under the pointer the push button keeps its resting fill; only the
-		// ghost button lays the hover overlay.
 		var (
-			// The default push button's measured fill, which is what the
-			// Filled emphasis paints — not the accent the platform
-			// publishes under it.
+			// It is the default push button's measured fill, not the accent the
+			// platform publishes under it.
 			deflt     = p.DefaultButtonFill
 			defltHit  = on(p.PressOverlay, deflt)
 			push      = p.PushButtonFill
@@ -57,10 +43,7 @@ func TestEmphasisTakesThePlatformsNames(t *testing.T) {
 			ghostHit  = on(p.PressOverlay, plane)
 			ghostOver = on(p.HoverOverlay, plane)
 			pinHit    = on(p.PressOverlay, pinFill)
-			// Switched off, a fill falls back to the push button's and
-			// fades toward the surface at the platform's measured
-			// coverage.
-			pushOff = vgcolor.Flatten(vgcolor.Fade(push, tokens.DisabledCoverage), plane)
+			pushOff   = vgcolor.Flatten(vgcolor.Fade(push, tokens.DisabledCoverage), plane)
 		)
 		for _, tc := range []struct {
 			name  string
@@ -88,8 +71,6 @@ func TestEmphasisTakesThePlatformsNames(t *testing.T) {
 			{"pinned rest", RenderState{Fill: pinFill, Foreground: pinForeground}, pinFill, pinForeground, on(p.KeyboardFocusIndicator, pinFill)},
 			{"pinned pressed", RenderState{Fill: pinFill, Foreground: pinForeground, Pressed: true}, pinHit, pinForeground, on(p.KeyboardFocusIndicator, pinHit)},
 
-			// A press wins over a hover: the two overlays are one
-			// answer and are never laid on each other.
 			{"tonal held under the pointer", RenderState{Emphasis: Tonal, Hovered: true, Pressed: true}, pushHit, on(p.ControlText, pushHit), on(p.KeyboardFocusIndicator, pushHit)},
 			{"tonal switched off under the pointer", RenderState{Emphasis: Tonal, Hovered: true, Disabled: true}, pushOff, on(p.DisabledControlText, pushOff), on(p.KeyboardFocusIndicator, pushOff)},
 		} {
@@ -102,9 +83,6 @@ func TestEmphasisTakesThePlatformsNames(t *testing.T) {
 	}
 }
 
-// Nothing the button hands Gio carries a coverage: the platform's names are
-// resolved here, in the space the platform composites in, and a part the
-// variant does not draw comes back at alpha zero rather than translucent.
 func TestNothingTheButtonPaintsCarriesACoverage(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		for _, e := range []Emphasis{Filled, Tonal, Ghost} {
@@ -123,15 +101,12 @@ func TestNothingTheButtonPaintsCarriesACoverage(t *testing.T) {
 	}
 }
 
-// The push button lays no hover overlay. MEASURED,
-// save-panel-cancel-{rest,hover}-{light,dark}.png: "Cancel" at rest and under
-// the pointer differ in 0 pixels. MEASURED, save-panel-untinted-{light,dark}.png:
-// its fill reads #ececec light and #2f2f2f dark. Held, it reads #d5d5d5 light
+// MEASURED, save-panel-cancel-{rest,hover}-{light,dark}.png: "Cancel" at rest
+// and under the pointer differ in 0 pixels. MEASURED,
+// save-panel-untinted-{light,dark}.png: its fill reads #ececec light and
+// #2f2f2f dark. Held, it reads #d5d5d5 light
 // (save-panel-cancel-pressed-light.png) and #434343 dark
 // (save-panel-cancel-pressed-untinted-dark.png).
-//
-// The filled and tonal buttons are the push button; the ghost button lays
-// the hover overlay over the surface it stands on.
 func TestPushButtonLaysNoHoverOverlay(t *testing.T) {
 	for _, sc := range []struct {
 		name          string
@@ -159,7 +134,6 @@ func TestPushButtonLaysNoHoverOverlay(t *testing.T) {
 		if want := vgcolor.Flatten(p.HoverOverlay, p.WindowBackground); ghost != want {
 			t.Errorf("%s: ghost under the pointer = %v, want the hover overlay over the surface, %v", sc.name, ghost, want)
 		}
-		// The symbol push button and the form segmented control.
 		if got := variantFill(p, Form, tokens.StateHover); got != sc.tonal {
 			t.Errorf("%s: form symbol button under the pointer = %v, want the measured %v", sc.name, got, sc.tonal)
 		}
@@ -169,11 +143,8 @@ func TestPushButtonLaysNoHoverOverlay(t *testing.T) {
 	}
 }
 
-// A switched-off button is no longer the pixel an enabled Tonal one is. Both
-// carry the push button's fill, and the switched-off one fades it toward the
-// surface it stands on at the platform's measured coverage — the whole point
-// of the reading: the Save panel's switched-off checkbox reads #f2f2f2 where
-// the enabled pop-up seventeen rows above it reads #ececec.
+// The Save panel's switched-off checkbox reads #f2f2f2 where the enabled pop-up
+// seventeen rows above it reads #ececec.
 func TestSwitchedOffPartsFromTheEnabledTonal(t *testing.T) {
 	for _, p := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		tonal, _, _, _ := buttonColors(p, RenderState{Emphasis: Tonal})
@@ -190,8 +161,7 @@ func TestSwitchedOffPartsFromTheEnabledTonal(t *testing.T) {
 	}
 }
 
-// The light appearance's switched-off fill is the pixel the capture holds. On
-// the white the Save sheet carries, the push button's #ececec at the
+// On the white the Save sheet carries, the push button's #ececec at the
 // platform's disabled coverage lands on the #f2f2f2 the sheet's switched-off
 // checkbox reads.
 func TestTheSwitchedOffFillIsTheCapturedPixel(t *testing.T) {
@@ -203,9 +173,8 @@ func TestTheSwitchedOffFillIsTheCapturedPixel(t *testing.T) {
 	}
 }
 
-// A transparent fill is the ghost emphasis' whole mechanism: alpha zero
-// composites as a no-op, so the surface behind the button survives it. Any
-// non-zero alpha here would mean a ghost fills whatever it sits on.
+// Alpha zero composites as a no-op, so the surface behind the button survives
+// it.
 func TestGhostRestingFillIsFullyTransparent(t *testing.T) {
 	for _, s := range []RenderState{
 		{Emphasis: Ghost},
@@ -219,9 +188,6 @@ func TestGhostRestingFillIsFullyTransparent(t *testing.T) {
 	}
 }
 
-// A pinned pair is the caller's own colours in both appearances: a fill
-// fixed from outside the platform's set answers to neither appearance, which
-// is the whole reason the pair exists.
 func TestPinnedFillIsTheCallersPairInBothAppearances(t *testing.T) {
 	pinned := RenderState{Fill: pinFill, Foreground: pinForeground}
 	lightBG, lightFG, _, _ := buttonColors(tokens.PlatformLight, pinned)
@@ -236,9 +202,6 @@ func TestPinnedFillIsTheCallersPairInBothAppearances(t *testing.T) {
 	}
 }
 
-// Half a pin is no pin: the variant falls back to the platform's
-// default-button pair rather than drawing a fill nobody chose or a title
-// nobody can read.
 func TestHalfAPinIsNoPin(t *testing.T) {
 	p := tokens.PlatformLight
 	for _, s := range []RenderState{
@@ -253,8 +216,8 @@ func TestHalfAPinIsNoPin(t *testing.T) {
 	}
 }
 
-// The zero value must be Filled emphasis: that is what makes every Props
-// and RenderState written without one draw the default action.
+// The zero value must be Filled: that is what makes every Props and RenderState
+// written without one draw the default action.
 func TestZeroEmphasisIsFilled(t *testing.T) {
 	var e Emphasis
 	if e != Filled {

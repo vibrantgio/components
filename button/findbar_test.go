@@ -22,8 +22,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// findBarSchemes holds the reference rows of "What the platform's find bar
-// measures": the bar's fill and the find bar button's fill, per scheme. The
+// The rows are the reference's "What the platform's find bar measures". The
 // dark row is the reading with wallpaper tinting off,
 // textedit-find-untinted-dark.png.
 var findBarSchemes = []struct {
@@ -35,7 +34,6 @@ var findBarSchemes = []struct {
 	{"dark", tokens.PlatformDark, color.NRGBA{R: 0x1e, G: 0x1e, B: 0x1e, A: 0xff}, color.NRGBA{R: 0x2f, G: 0x2f, B: 0x2f, A: 0xff}},
 }
 
-// onBar stands w on the bar's fill, 10 px in from the frame's edges.
 func onBar(bar color.NRGBA, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bar, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -50,15 +48,11 @@ func pixel(img *image.RGBA, x, y int) color.NRGBA {
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: uint8(a >> 8)}
 }
 
-// TestFindBarButtonIsTheMeasuredButton reads Done off the drawn pixels in
-// both schemes: 20 px tall, the push button's fill from its first row to its
-// last with no edge row, nothing cast on the bar around it, and a corner of
-// about 5 px.
-//
 // MEASURED, textedit-find-empty-light.png and textedit-find-untinted-dark.png:
 // Done is 48 by 20, fill #ececec light and #2f2f2f dark, no edge. The push
-// button's fill is both readings to the byte. The top row's coverage at the leading end leaves 3.1 px missing,
-// against 3.05 for a 5 px circle and 3.85 for 6 px.
+// button's fill is both readings to the byte. The top row's coverage at the
+// leading end leaves 3.1 px missing, against 3.05 for a 5 px circle and 3.85
+// for 6 px.
 func TestFindBarButtonIsTheMeasuredButton(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, sc := range findBarSchemes {
@@ -100,11 +94,6 @@ func TestFindBarButtonIsTheMeasuredButton(t *testing.T) {
 	}
 }
 
-// TestFindBarStepsActOnPressAndKeepNoChoice presses each segment of the find
-// bar's previous and next control: each press calls its own callback once,
-// and after it both segments draw the same resting fill, so nothing records
-// which one was pressed. While HasQuery answers false, a press acts on
-// nothing.
 func TestFindBarStepsActOnPressAndKeepNoChoice(t *testing.T) {
 	var prev, next int
 	query := true
@@ -171,15 +160,11 @@ func TestFindBarStepsActOnPressAndKeepNoChoice(t *testing.T) {
 	}
 }
 
-// TestFindBarStepsChevronsAreTheMeasuredChevrons reads each chevron of the
-// previous and next control off the drawn pixels: the box it covers, the
-// clear columns and rows around it inside its segment, and its darkest pixel.
-//
 // MEASURED, textedit-find-match-{light,dark}.png: each chevron covers 6 by 10
-// with 5 clear columns at each side and 5 clear rows above it inside its
-// 16 by 20 segment. Its darkest pixel is #292929-#373737 light. The dark
-// reading is #cfd1d2-#dcddde over a tinted fill, so the dark test reads only
-// that the chevron's lightest pixel is near the full foreground.
+// with 5 clear columns at each side and 5 clear rows above it inside its 16 by
+// 20 segment. Its darkest pixel is #292929-#373737 light. The dark reading is
+// #cfd1d2-#dcddde over a tinted fill, so the dark test reads only that the
+// chevron's lightest pixel is near the full foreground.
 func TestFindBarStepsChevronsAreTheMeasuredChevrons(t *testing.T) {
 	for _, sc := range findBarSchemes {
 		t.Run(sc.name, func(t *testing.T) {

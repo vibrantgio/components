@@ -21,8 +21,8 @@ const symbolTitle = "New card"
 
 var symbolTitleSize = image.Pt(160, 40)
 
-// natural draws w at the width it needs: a button's box is a budget, and
-// zero room leaves it the width of its own parts.
+// A button's box is a budget, and zero room leaves it the width of its own
+// parts.
 func natural(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Constraints{Max: image.Pt(0, gtx.Constraints.Max.Y)}
@@ -35,8 +35,6 @@ func plusButton(t *testing.T, p tokens.PlatformColors, icon icons.Name, s button
 		p, tokens.Spacing, tokens.RadiusScale{}, tokens.DefaultTypography.SystemFont, tokens.Comfortable, s)
 }
 
-// TestButtonWithSymbolGolden records or diffs a button whose title is a
-// symbol and text, in both schemes.
 func TestButtonWithSymbolGolden(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -49,9 +47,6 @@ func TestButtonWithSymbolGolden(t *testing.T) {
 	}
 }
 
-// TestButtonWithoutSymbolDrawsTheTextButton asserts that the symbol path
-// with no symbol draws the text button's pixels, at the button's natural
-// width and at a width the caller gives it.
 func TestButtonWithoutSymbolDrawsTheTextButton(t *testing.T) {
 	p := tokens.PlatformLight
 	for _, wrap := range []struct {
@@ -77,8 +72,6 @@ func TestButtonWithoutSymbolDrawsTheTextButton(t *testing.T) {
 	}
 }
 
-// columnCovered reports whether column x of img holds a pixel that differs from
-// fill over rows y0 to y1.
 func columnCovered(img *image.RGBA, fill color.RGBA, x, y0, y1 int) bool {
 	for y := y0; y < y1; y++ {
 		if img.RGBAAt(x, y) != fill {
@@ -88,11 +81,6 @@ func columnCovered(img *image.RGBA, fill color.RGBA, x, y0, y1 int) bool {
 	return false
 }
 
-// TestSymbolStandsBeforeTheTitle reads the symbol's place off the drawn
-// pixels: four clear columns between the symbol's last covered column and
-// the text's first, the symbol's covered rows centred on the button's
-// centre row, and the button wider than the text button by the symbol and
-// the gap.
 func TestSymbolStandsBeforeTheTitle(t *testing.T) {
 	p := tokens.PlatformLight
 	s := button.RenderState{Emphasis: button.Tonal}
@@ -108,7 +96,6 @@ func TestSymbolStandsBeforeTheTitle(t *testing.T) {
 
 	fill := img.RGBAAt(2, withDims.Size.Y/2)
 	h := withDims.Size.Y
-	// The symbol's covered columns, and the text's first covered column.
 	symFirst, symLast, textFirst := -1, -1, -1
 	x := 0
 	for ; x < withDims.Size.X && !columnCovered(img, fill, x, 0, h); x++ {
@@ -127,7 +114,6 @@ func TestSymbolStandsBeforeTheTitle(t *testing.T) {
 		t.Errorf("%d clear columns between the symbol (last column %d) and the text (first column %d), want the measured 4", gap, symLast, textFirst)
 	}
 
-	// The symbol's covered rows.
 	top, bottom := -1, -1
 	for y := 0; y < h; y++ {
 		for x := symFirst; x <= symLast; x++ {
@@ -152,8 +138,6 @@ func TestSymbolStandsBeforeTheTitle(t *testing.T) {
 	}
 }
 
-// textFirstOf is the text button's first covered column at its natural
-// width.
 func textFirstOf(t *testing.T, p tokens.PlatformColors, s button.RenderState) int {
 	t.Helper()
 	w := button.Render(defaultShaper(t), symbolTitle, p, tokens.Spacing, tokens.RadiusScale{}, tokens.DefaultTypography.SystemFont, tokens.Comfortable, s)
@@ -169,18 +153,14 @@ func textFirstOf(t *testing.T, p tokens.PlatformColors, s button.RenderState) in
 	return x
 }
 
-// TestMeasuredSymbolsTakeThePlatformsSize reads each measured symbol's drawn
-// height and place off the pixels, beside a title at each size the reference
-// holds, and holds them to the reference's height and centre against the
-// title's cap height. The button is drawn at 8x, as the reference reads the
-// platform's symbols, and a row counts when half of a pixel in it is covered.
+// The button is drawn at 8x, as the reference reads the platform's symbols, and
+// a row counts when half of a pixel in it is covered.
 func TestMeasuredSymbolsTakeThePlatformsSize(t *testing.T) {
 	const scale = 8
 	white := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
 	black := color.NRGBA{A: 255}
 	s := button.RenderState{Emphasis: button.Filled, Fill: white, Foreground: black}
-	// read answers the height that the symbol covers and the row of its middle,
-	// in points.
+	// Both answers are in points.
 	read := func(t *testing.T, name icons.Name, style tokens.TextStyle) (drawn, middle float64) {
 		t.Helper()
 		w := button.RenderWithSymbol(defaultShaper(t), symbolTitle, name, tokens.PlatformLight, tokens.Spacing, tokens.RadiusScale{}, style, tokens.Comfortable, s)
@@ -260,7 +240,6 @@ func TestMeasuredSymbolsTakeThePlatformsSize(t *testing.T) {
 	}
 }
 
-// srgbLinear decodes an sRGB channel to linear light.
 func srgbLinear(v uint8) float64 {
 	c := float64(v) / 255
 	if c <= 0.04045 {
@@ -269,10 +248,7 @@ func srgbLinear(v uint8) float64 {
 	return math.Pow((c+0.055)/1.055, 2.4)
 }
 
-// TestUnchangedSymbolsKeepTheirPixels diffs the looking glass and a symbol
-// that the reference does not measure, each beside a 13 pt title, against
-// goldens recorded before the symbols took their measured sizes. The looking
-// glass is the anchor, and the folder keeps the keyline's square.
+// The looking glass is the anchor, and the folder keeps the keyline's square.
 func TestUnchangedSymbolsKeepTheirPixels(t *testing.T) {
 	for _, name := range []struct {
 		golden string
