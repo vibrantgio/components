@@ -19,10 +19,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// BenchmarkTextFieldRender measures the static, unfocused render path
-// (input.Render → drawTextFieldStatic) via the shared bench.BenchFrame harness.
-// It is the idle baseline that the live caret-blink frame below is contrasted
-// against; b.ReportAllocs is enabled by the harness.
 func BenchmarkTextFieldRender(b *testing.B) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	w := input.Render(
@@ -33,20 +29,14 @@ func BenchmarkTextFieldRender(b *testing.B) {
 	bench.BenchFrame(b, w)
 }
 
-// BenchmarkTextFieldCaretBlink measures the cursor-blinking frame: a live
-// widget.Editor that is focused and holds text, so drawTextFieldLive runs the
-// focused-editor path — editor layout plus caret-geometry work — every frame
-// (that path runs only while gtx.Focused(editor) is true — textfield.go). This
-// is the typing hot path, so it is not apples-to-apples with the static render
-// above: it also includes the input.Router frame cost. gtx.Now is the zero time
-// on every iteration, so this is one frozen focused frame repeated; the exact
-// caret blink phase within it is not asserted, only that the focused path runs.
+// It includes the input.Router frame cost, so it is not apples-to-apples with
+// the static render above. gtx.Now is the zero time on every iteration, so
+// this is one frozen focused frame repeated; the exact caret blink phase
+// within it is not asserted, only that the focused path runs.
 //
-// Focus is established before the timed loop with the proven click-to-focus
-// dance from TestTextFieldSubmitFiresCallbacksAndClears, then a key.EditEvent
-// types text. The OnChange guard fails the benchmark outright if focus or input
-// silently did not take — otherwise we would benchmark the unfocused
-// placeholder frame under a "caret-blink" label.
+// The OnChange guard fails the benchmark outright if focus or input silently
+// did not take; otherwise it would measure the unfocused placeholder frame
+// under a "caret-blink" label.
 func BenchmarkTextFieldCaretBlink(b *testing.B) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	var changed string
@@ -72,8 +62,6 @@ func BenchmarkTextFieldCaretBlink(b *testing.B) {
 	ops := new(op.Ops)
 	size := image.Pt(300, 60)
 
-	// Frame 1 registers the editor's pointer/keyboard regions; we need its
-	// dimensions to click at the centre.
 	dims := driveTextFieldFrame(w, ops, r, size)
 	centre := f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y)/2)
 	r.Queue(

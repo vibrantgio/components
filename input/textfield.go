@@ -31,81 +31,59 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// RenderState holds explicit visual interaction state for static rendering.
-// All fields default to false (normal/idle state).
-// Intended for golden-image testing; production code obtains state from the
-// Gio event system via TextField.
 type RenderState struct {
 	Focused  bool
 	Disabled bool
 
-	// Surface is the opaque fill the field stands on, and it is what the
-	// field's interior is filled with: the platform draws a field as a
-	// hairline around the surface beneath it rather than as a box of its
-	// own, which the Save panel's field measures in both appearances. The
-	// focus ring — the platform's keyboard focus indicator, which carries a
-	// coverage rather than a colour — composites over it too. The zero value
-	// — no colour — is the window's own plane.
+	// It fills the field's interior, and the focus ring composites over it: the
+	// platform draws a field as a hairline around the surface beneath it rather
+	// than as a box of its own, which the Save panel's field measures in both
+	// appearances. The zero value — no colour — is the window's own plane.
 	Surface color.NRGBA
 
-	// Text, when non-empty, is rendered in place of the placeholder using the
-	// text colour. It models a field that holds user input for the static
-	// render path; it has no effect on the live TextField, whose text is held
-	// by the inner widget.Editor.
+	// When non-empty, Text is drawn in place of the placeholder in the text
+	// colour. It has no effect on the live TextField, whose text is held by the
+	// inner widget.Editor.
 	Text string
 
-	// Selection is the run of Text standing selected, a half-open rune range
-	// [Selection[0], Selection[1]) into it. It models a selection for the
-	// static render path; it has no effect on the live TextField, whose
-	// selection is the inner widget.Editor's. The zero value selects
-	// nothing, and neither does a range over an empty Text: a prompt stands
-	// in for a value that is not there yet and cannot be selected.
+	// A half-open rune range [Selection[0], Selection[1]) into Text. It has no
+	// effect on the live TextField, whose selection is the inner widget.Editor's.
+	// The zero value selects nothing, and neither does a range over an empty Text:
+	// a prompt stands in for a value that is not there yet and cannot be selected.
 	Selection [2]int
 
-	// Variant is where the field stands. It is read by the search field
-	// alone: a bordered text field that is not a search field has the
-	// platform's edge wherever it stands, which is what the Save panel's field
-	// measures. The zero value is [Form].
+	// It is read by the search field alone: a bordered text field that is not a
+	// search field has the platform's edge wherever it stands, which is what the
+	// Save panel's field measures. The zero value is [Form].
 	Variant Variant
 
-	// Region is which chrome region the field stands in, and it is read
-	// only where Variant is [Chrome]: the platform draws a search field on a
-	// sidebar and one in a toolbar as two controls of different heights and
-	// different fills. The zero value is [Sidebar].
+	// It is read only where Variant is [Chrome]: the platform draws a search
+	// field on a sidebar and one in a toolbar as two controls of different heights
+	// and different fills. The zero value is [Sidebar].
 	Region Region
 
-	// Count is what the query has found, standing inside a search field at
-	// its trailing end as SearchFieldProps.Count's answer does on the live
-	// path. It is read by the search field alone; a plain text field finds
-	// nothing and reports nothing.
+	// It is drawn inside a search field at its trailing end, and it is read by
+	// the search field alone.
 	Count string
 }
 
-// Variant is where a search field stands, and it is the whole of what one
-// search field differs from another by.
-//
 // The platform draws three different controls under one name: a bordered
 // field on a form, a flat recess on chrome, and the find bar's field. Which
 // one is drawn is the region the field is in, not a choice about prominence.
 type Variant uint8
 
 const (
-	// Form is the field on the content's surface — in a dialog, a sheet, a
-	// pane, a grouped box, a page on the window's own fill: the platform's
-	// hairline around the surface the field stands on, measured off the Save
-	// panel's unfocused field, its ends fully rounded and its looking glass
-	// and prompt placed as the search field on System Settings' "add an input
-	// source" sheet measures.
+	// The platform's hairline around the surface the field stands on, measured
+	// off the Save panel's unfocused field. Its looking glass and prompt are
+	// placed as the search field on System Settings' "add an input source" sheet
+	// measures.
 	Form Variant = iota
-	// Chrome is the field standing on chrome — a sidebar, a toolbar: the
-	// platform's flat recess, its ends fully rounded, measured off the field
-	// at the top of System Settings' sidebar and off the one at the trailing
-	// end of Voice Memos' toolbar. Which of the two is drawn is [Region].
+	// The platform's flat recess, measured off the field at the top of System
+	// Settings' sidebar and off the one at the trailing end of Voice Memos'
+	// toolbar. Which of the two is drawn is [Region].
 	Chrome
-	// FindBar is the find bar's field, in the strip a find within the
-	// content opens under the title bar: the form's hairline, its ends fully
-	// rounded, its interior the platform's text background whatever the bar
-	// under it is filled with. Escape is not taken by it, and Enter and
+	// Its interior is the platform's text background whatever the bar under it
+	// is filled with. Escape is not taken by it, and Enter and
 	// Shift+Enter are reported to the caller (see [SearchFieldProps.OnNext]).
 	//
 	// MEASURED, textedit-find-unfocused-{light,dark}.png: the field is 22 px
@@ -120,138 +98,109 @@ const (
 // [FindBar].
 const findBarFieldDp unit.Dp = 22
 
-// Region is the chrome region a search field stands in. The platform draws
-// one recess on a sidebar and another in a toolbar — a different height, a
-// different fill, a different pair of insets — so the region the caller names
-// settles which of the two is drawn. It is read only where the variant is
-// [Chrome]: a field on a form stands in no chrome region.
+// The platform draws one recess on a sidebar and another in a toolbar — a
+// different height, a different fill, a different pair of insets — so the
+// region the caller names settles which of the two is drawn. It is read only
+// where the variant is [Chrome]: a field on a form stands in no chrome region.
 type Region uint8
 
 const (
-	// Sidebar is the field standing on a sidebar: the recess measured off
-	// the field at the top of System Settings' sidebar — 28 px tall,
-	// [tokens.PlatformColors.SidebarSearchFill], no edge in either
+	// The recess measured off the field at the top of System Settings' sidebar:
+	// 28 px tall, [tokens.PlatformColors.SidebarSearchFill], no edge in either
 	// appearance.
 	Sidebar Region = iota
-	// Toolbar is the field standing in a toolbar band: the recess measured
-	// off the field at the trailing end of Voice Memos' toolbar — the
-	// density's toolbar control height,
-	// [tokens.PlatformColors.ToolbarSearchFill], and in the dark appearance
-	// the toolbar control's own highlight rim.
+	// The recess measured off the field at the trailing end of Voice Memos'
+	// toolbar: the density's toolbar control height,
+	// [tokens.PlatformColors.ToolbarSearchFill], and in the dark appearance the
+	// toolbar control's own highlight rim.
 	Toolbar
 )
 
-// onToolbar answers whether this state draws the toolbar recess: the chrome
-// variant standing in a toolbar band, and nothing else. It is the one test
-// the drawing branches on, said once so the height, the fill, the edge and
-// the insets cannot part company.
+// It is the one test the drawing branches on, said once so the height, the
+// fill, the edge and the insets cannot part company.
 func (s RenderState) onToolbar() bool { return s.Variant == Chrome && s.Region == Toolbar }
 
-// TextFieldProps configures a TextField instance.
 type TextFieldProps struct {
-	// Placeholder is shown while the field is empty, also while the field
-	// holds the keyboard. It leaves when the user types.
 	Placeholder string
 
-	// Surface answers the opaque fill this field stands on, for the scheme
-	// the field is drawing in: what its interior is filled with, and what
-	// the platform's coverages composite over. It is a function of the
-	// colour set rather than a colour because a live field outlives a change
-	// of scheme, and the fill it stands on is a different colour on the
-	// other side of one — patterns/pane.Surface is the same shape for the
-	// same reason.
+	// It fills the field's interior, and the platform's coverages composite over
+	// it. It is a function of the colour set rather than a colour because a live
+	// field outlives a change of scheme, and the fill it stands on is a different
+	// colour on the other side of one.
 	//
-	// Leave it nil where the field stands on the window's own plane; state
-	// it where the field stands on something else — a chrome rail's
-	// material, a card.
+	// Leave it nil where the field stands on the window's own plane; state it
+	// where the field stands on something else — a chrome rail's material, a card.
 	Surface func(tokens.PlatformColors) color.NRGBA
 
-	// Description is the screen-reader label. Falls back to Placeholder when empty.
+	// An empty Description falls back to Placeholder.
 	Description string
 
-	// Seed, when non-empty, pre-fills the editor when the field instance is
-	// created, so an existing value can be edited rather than retyped. The
-	// field stays uncontrolled: later Seed values have no effect on a live
-	// instance — rebuild the field (e.g. keyed on an epoch, the dialog-form
-	// pattern) to reseed it.
+	// When non-empty, Seed pre-fills the editor when the field instance is
+	// created. The field stays uncontrolled: a later Seed has no effect on a live
+	// instance. Rebuild the field, keyed on an epoch, to reseed it.
 	Seed string
 
-	// FocusTag, if non-nil, is called once when the field instance is
-	// created, with the editor's focus tag — for callers that manage a
-	// focus cycle (e.g. patterns/dialog's Tab trap) and need to include the
-	// field in it. A rebuilt field (new epoch) calls it again with the new
-	// instance's tag.
+	// When non-nil, it is called once when the field instance is created, with
+	// the editor's focus tag. A rebuilt field (new epoch) calls it again with the
+	// new instance's tag.
 	FocusTag func(tag event.Tag)
 
-	// Mask, when non-zero, hides the entered text by rendering every rune as
-	// this one (e.g. '•' for a password or secret field). The unmasked value is
-	// still delivered through OnChange/Message and the editor's Text(); only the
+	// When non-zero, every rune is drawn as Mask. The unmasked value is still
+	// delivered through OnChange, Message and the editor's Text(); only the
 	// on-screen display is obscured. The placeholder is never masked.
 	Mask rune
 
-	// Disabled, if non-nil, disables the field when it emits true.
+	// When nil, the field is never disabled.
 	Disabled rx.Observable[bool]
 
-	// OnChange is called with the new value on every text change.
-	// This is the FRP callback path. The gtx argument is the layout.Context
-	// active on the frame when the change is processed, allowing consumers to
-	// emit mvu.MessageOp{Message: ...}.Add(gtx.Ops) inside the callback.
+	// The gtx argument is the layout.Context active on the frame when the change
+	// is processed, so the callback can emit mvu.MessageOp{Message: ...}.Add(gtx.Ops).
 	OnChange func(gtx layout.Context, text string)
 
-	// Message, if non-nil, causes the field to emit mvu.MessageOp{Message}
-	// on every text change. This is the MVU integration path.
+	// When nil, the field emits no mvu.MessageOp on a text change.
 	Message any
 
-	// OnTyping gives the field's Undo and Redo as
-	// [BorderlessTextFieldProps.OnTyping] gives them. A submit that clears
-	// the field leaves it with no typing. The field gives the keys that it
-	// holds no typing for to the window's Undo, see [WithWindowUndo].
+	// A submit that clears the field leaves it with no typing. The field gives
+	// the keys that it holds no typing for to the window's Undo, see
+	// [WithWindowUndo].
 	OnTyping func(gtx layout.Context, typing Typing)
 
-	// Submit, when true, configures the inner widget.Editor to translate
-	// carriage-return key presses into widget.SubmitEvent rather than
-	// inserting newlines. Required for chat-style inputs.
+	// When true, a carriage return submits rather than inserting a newline.
+	// Chat-style inputs require it.
 	Submit bool
 
-	// SubmitMessage, if non-nil, is invoked on each submit and its return
-	// value is wrapped in mvu.MessageOp and emitted on the current frame.
+	// When non-nil, it is invoked on each submit, and its return value is
+	// wrapped in mvu.MessageOp and emitted on the current frame.
 	SubmitMessage func(text string) any
 
-	// OnSubmit, if non-nil, is invoked on each submit with the editor's
-	// current text. After both callbacks run the editor is cleared.
-	// The gtx argument is the layout.Context active on the frame when the
-	// submit is processed, allowing consumers to emit
-	// mvu.MessageOp{Message: ...}.Add(gtx.Ops) inside the callback.
+	// After SubmitMessage and OnSubmit run, the editor is cleared. The gtx
+	// argument is the layout.Context active on the frame when the submit is
+	// processed, so the callback can emit mvu.MessageOp{Message: ...}.Add(gtx.Ops).
 	OnSubmit func(gtx layout.Context, text string)
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave it
-	// nil in normal use: the field then shapes its text with the theme's
-	// shaper (Typography.Shaper()), which is built once for the process and
-	// shared by every component reading that typography — the cache lives
-	// behind the Typography value, so it survives the copy this component's
-	// map function makes of it. Set it only when this field
-	// must shape with a different shaper than the theme provides.
+	// Leave it nil in normal use: the field then shapes its text with the theme's
+	// shaper (Typography.Shaper()). The shaper's cache lives behind the Typography
+	// value, so it survives the copy this component's map function makes of it.
+	// Set it only when this field must shape with a different shaper than the
+	// theme provides.
 	//
-	// A shaper is not safe to use from two goroutines; Gio lays the layout
-	// tree out on the one goroutine that runs the event loop, which is what
-	// makes sharing it correct. See theme/tokens.Typography.Shaper.
+	// A shaper is not safe to use from two goroutines; Gio lays the layout tree
+	// out on the one goroutine that runs the event loop, which is what makes
+	// sharing it correct.
 	Shaper *text.Shaper
 }
 
-// resolvedTokens is the concrete per-emission snapshot consumed by the
-// layout.Widget closure.
 type resolvedTokens struct {
 	platform tokens.PlatformColors
-	body     tokens.TextStyle // the SystemFont role: typeface, weight, size, line height
-	capBand  float32          // the prompt's cap height in dp, read off the face that role names
+	body     tokens.TextStyle
+	capBand  float32 // the prompt's cap height, in dp
 	spacing  tokens.SpacingScale
 	radius   tokens.RadiusScale
-	density  tokens.Density // control height, field heights and inner padding
-	shaper   *text.Shaper   // the theme's shaper; nil in the Render* paths
+	density  tokens.Density
+	shaper   *text.Shaper // nil in the Render* paths
 }
 
-// bodyLabel derives the Gio font, a single-line label and the text size from
-// the SystemFont role carried in tok. Zero fields fall back to the shaper's
+// Zero fields of the role fall back to the shaper's
 // defaults. Lay the returned label out with typeset.Layout rather than
 // widget.Label.Layout: the role's line height is the height of the line box,
 // which Gio does not give a single line on its own.
@@ -267,31 +216,22 @@ func bodyLabel(tok resolvedTokens) (font.Font, widget.Label, unit.Sp) {
 	return typeset.Font(style, font.Normal), typeset.Label(style, 1), unit.Sp(style.Size)
 }
 
-// fontOn returns f as the font that draws text in fg on fill, at the stem
-// weight of the text at the field's text size against that fill. The field
-// draws its prompt, its value and its selected run each on its own fill, so
-// each picks its own. Every font fontOn returns shapes to the advances and
-// heights of f, so a measurement in f holds for the text drawn in it.
+// The field draws its prompt, its value and its selected run each on its own
+// fill, so each picks its own font. Every font fontOn returns shapes to the
+// advances and heights of f, so a measurement in f holds for the text drawn in
+// it.
 func fontOn(gtx layout.Context, f font.Font, size unit.Sp, fg, fill color.NRGBA) font.Font {
 	return typeset.StemFontOn(typeset.WithFill(gtx, fill), f, float32(size), fg)
 }
 
-// TextField returns an rx.Observable[layout.Widget] that emits a new widget
-// whenever the theme or disabled state changes. Interaction state (editor content,
-// focus) lives in the rx.Defer scope and persists across emissions.
-//
-// Both integration paths are supported:
-//   - FRP: set TextFieldProps.OnChange; FRP consumers wrap with rx.NewSubject if needed.
-//   - MVU: set TextFieldProps.Message; the component emits mvu.MessageOp on text change.
+// Interaction state (editor content, focus) lives in the rx.Defer scope and
+// persists across emissions.
 func TextField(th rx.Observable[theme.Theme], props TextFieldProps) rx.Observable[layout.Widget] {
 	disabled := props.Disabled
 	if disabled == nil {
 		disabled = rx.Of(false)
 	}
 
-	// Flatten the nested theme observables into a concrete snapshot. The
-	// typography emission supplies both the SystemFont text style and the
-	// theme's cached shaper — the theme owns the typeface.
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
 			rx.CombineLatest5(t.Platform, t.Typography, t.Spacing, t.Radius, t.Density),
@@ -316,9 +256,8 @@ func TextField(th rx.Observable[theme.Theme], props TextFieldProps) rx.Observabl
 		// Allocated once per subscription — survives all theme and disabled
 		// emissions for the lifetime of this TextField instance.
 		editor := &widget.Editor{SingleLine: true, Submit: props.Submit, Mask: props.Mask}
-		// hitTag identifies the field's own pointer area: the editor's
-		// area covers the text line, and a press anywhere else in the
-		// drawn field focuses the editor.
+		// The editor's area covers the text line, and a press anywhere else in
+		// the drawn field focuses the editor through this tag's area.
 		hitTag := new(int)
 		in := newInsertion()
 		if props.Seed != "" {
@@ -332,8 +271,6 @@ func TextField(th rx.Observable[theme.Theme], props TextFieldProps) rx.Observabl
 		return rx.Map(inputs, func(next rx.Tuple2[resolvedTokens, bool]) layout.Widget {
 			tok, dis := next.First, next.Second
 
-			// Props.Shaper is an explicit override; the theme's shaper is
-			// the default.
 			shaper := props.Shaper
 			if shaper == nil {
 				shaper = tok.shaper
@@ -346,7 +283,6 @@ func TextField(th rx.Observable[theme.Theme], props TextFieldProps) rx.Observabl
 				in.begin(gtx, editor, !dis && gtx.Focused(editor))
 
 				typed.keys(gtx, editor)
-				// Drain editor events; fire callbacks on text change and submit.
 				for {
 					ev, ok := editor.Update(gtx)
 					if !ok {
@@ -375,10 +311,8 @@ func TextField(th rx.Observable[theme.Theme], props TextFieldProps) rx.Observabl
 				}
 				typed.report(gtx, props.OnTyping)
 
-				// A press anywhere in the field outside the text
-				// line focuses the editor; presses on the line
-				// itself are also seen by the editor's own area,
-				// which handles caret placement.
+				// Presses on the text line are also seen by the
+				// editor's own area, which handles caret placement.
 				for {
 					ev, ok := gtx.Event(pointer.Filter{Target: hitTag, Kinds: pointer.Press})
 					if !ok {
@@ -411,17 +345,6 @@ func TextField(th rx.Observable[theme.Theme], props TextFieldProps) rx.Observabl
 	})
 }
 
-// Render produces a layout.Widget for a text field in an explicit visual state,
-// without any event processing or rx machinery. Intended for golden-image
-// testing and static demonstrations; production code should use TextField,
-// which reads both of the parameters below off the theme.
-//
-// body is the SystemFont role's whole text style — typeface, weight, size and
-// line height all reach the shaper — and d is the density the field draws at
-// (control height and vertical padding; the two insets are the measured
-// [control.TextLeadDp] and [control.TextTrailDp], neither following density).
-// Pass tokens.DefaultTypography.SystemFont and tokens.Comfortable for the
-// default desktop look.
 func Render(
 	shaper *text.Shaper,
 	placeholder string,
@@ -440,11 +363,9 @@ func Render(
 	}
 }
 
-// fieldFill is the interior the field's box is drawn with, and what every
-// coverage inside it — the prompt, the marks, a disabled foreground —
-// composites over. On chrome that is the platform's recess, a fill of the
-// field's own; everywhere else it is the surface the field stands on, which
-// is what the platform shows through a form field's hairline.
+// On chrome the interior is the platform's recess, a fill of the field's own;
+// everywhere else it is the surface the field stands on, which is what the
+// platform shows through a form field's hairline.
 func fieldFill(p tokens.PlatformColors, s RenderState) color.NRGBA {
 	switch {
 	case s.onToolbar():
@@ -457,19 +378,15 @@ func fieldFill(p tokens.PlatformColors, s RenderState) color.NRGBA {
 	return control.FieldFill(p, s.Surface)
 }
 
-// fieldMinH is the height floor the field is drawn to. A field's height is
-// measured per control and per variant, and the density carries each one:
-//
-//	field                          floor                               Comfortable
-//	in a toolbar band              Density.ToolbarControlHeight        36
-//	the recess in a sidebar        Density.SidebarSearchFieldHeight    28
-//	a search field on the content  Density.SearchFieldHeight           26
-//	a text field                   Density.TextFieldHeight             27
+// The floor is the field's own measured height and not the control height:
+// the platform draws a field taller than the button standing beside it. The
+// height is measured per control and per variant, and a field in a toolbar
+// takes the toolbar control's height.
 //
 // MEASURED, voicememos-window.png and voicememos-sidebar-light.png: the
 // toolbar search field spans y 8–43 dark and y 46–81 light, 36 px in both,
 // the number every bordered control in the five stored toolbar bands reads
-// at. The other three rows are the readings density.go cites.
+// at. The other heights are the readings density.go cites.
 func fieldMinH(gtx layout.Context, tok resolvedTokens, s RenderState, ad adorn) int {
 	switch {
 	case s.onToolbar():
@@ -484,15 +401,12 @@ func fieldMinH(gtx layout.Context, tok resolvedTokens, s RenderState, ad adorn) 
 	return gtx.Dp(unit.Dp(tok.density.TextFieldHeight))
 }
 
-// hairlineDp is the edge a form field has at rest, and so the distance from
-// that field's outer edge to its inner one. A field standing on chrome has
-// no edge, so there the two are the same edge.
+// The edge a form field has at rest, and so the distance from that field's
+// outer edge to its inner one. A field standing on chrome has no edge, so
+// there the two are the same edge.
 const hairlineDp unit.Dp = 1
 
-// drawFieldBox paints the box the field is drawn as, at the size the field
-// measured itself to: the platform's hairline around the surface beneath it
-// on a form, and on chrome the flat recess — no edge, its ends fully
-// rounded. capsule rounds the ends fully, which every search field takes and
+// capsule rounds the ends fully, which every search field takes and
 // a plain text field does not.
 //
 // MEASURED, systemsettings-add-input-source-search-{light,dark}.png: the
@@ -588,8 +502,6 @@ func drawFieldBox(gtx layout.Context, tok resolvedTokens, s RenderState, capsule
 		SE: innerRad, SW: innerRad, NE: innerRad, NW: innerRad,
 	}.Op(gtx.Ops))
 
-	// The ring, on the box the field just drew, over what it drew there and
-	// past it onto the surface the field stands on.
 	if s.Focused && !s.Disabled {
 		standsOn := surface.Or(s.Surface, tok.platform.WindowBackground)
 		focus.Ring(gtx, image.Rectangle{Max: size}, rad,
@@ -597,10 +509,8 @@ func drawFieldBox(gtx layout.Context, tok resolvedTokens, s RenderState, capsule
 	}
 }
 
-// standsOn answers the surface a live field was told it stands on, resolved
-// against the colour set of the frame being drawn. A nil answer is no answer
-// — the field then stands on the level it belongs to, which
-// control.FieldFill names.
+// A nil f is no answer: the field then stands on the level it belongs to,
+// which control.FieldFill names.
 func standsOn(f func(tokens.PlatformColors) color.NRGBA, p tokens.PlatformColors) color.NRGBA {
 	if f == nil {
 		return color.NRGBA{}
@@ -608,22 +518,16 @@ func standsOn(f func(tokens.PlatformColors) color.NRGBA, p tokens.PlatformColors
 	return f(p)
 }
 
-// promptOffset answers how far below the field's top edge the prompt's line
-// box is drawn: far enough that the band from the baseline up to the cap
-// height is centred on the field's centre row. Every field in this package
-// draws its prompt through it, so the text field, the search field and both
-// variants take the same centring.
-//
 // MEASURED, mail-window.png: the toolbar search field's prompt occupies
 // y 21–31 in a field of y 8–43, so the cap band's centre is the field's own
 // centre row and a half pixel below it where the rounding falls that way.
 // MEASURED, system-settings-grouped-box-{light,dark}.png: the sidebar field's
 // prompt occupies y 70–80 in a field of y 61–88, the same relation.
 //
-// Centring the line box instead leaves the baseline half a descender high,
+// Centring the line box in place of the cap band leaves the baseline half a descender high,
 // because the box the glyphs are centred in runs from the ascender to the
 // descender while the band the reader sees runs from the cap height to the
-// baseline. That drew every prompt in this library 1 px above the platform's.
+// baseline.
 //
 // dims is the line box typeset.Layout reported, whose Baseline is measured up
 // from its bottom edge. The offset is never negative: a line box taller than
@@ -635,11 +539,10 @@ func promptOffset(gtx layout.Context, tok resolvedTokens, fieldH int, dims layou
 	return 0
 }
 
-// capBandOffset is promptOffset without the clamp: how far below the top of a
-// rowH-tall row the line box is drawn for its cap band to be centred on the
-// row's centre. A control whose row is shorter than the body role's line box —
-// the checkbox's measured 22 px row is — takes this raw, so that the band
-// lands where the platform puts it and the line box hangs above the row.
+// It is promptOffset without the clamp. A control whose row is shorter than
+// the body role's line box — the checkbox's measured 22 px row is — takes this
+// raw, so that the cap band lands where the platform puts it and the line box
+// hangs above the row.
 func capBandOffset(gtx layout.Context, tok resolvedTokens, rowH int, dims layout.Dimensions) int {
 	scale := gtx.Metric.PxPerDp
 	if scale == 0 {
@@ -651,21 +554,9 @@ func capBandOffset(gtx layout.Context, tok resolvedTokens, rowH int, dims layout
 	return baseline - (dims.Size.Y - dims.Baseline)
 }
 
-// drawTextFieldLive renders a live text field containing a widget.Editor.
 func drawTextFieldLive(gtx layout.Context, shaper *text.Shaper, editor *widget.Editor, hitTag *int, in *insertion, placeholder, desc string, tok resolvedTokens, s RenderState, ad adorn) layout.Dimensions {
-	// Sizing rule: the height floor is fieldMinH — the field's own measured
-	// height and not Density.ControlHeight, because the platform draws a
-	// field taller than the button beside it, and
-	// Density.ToolbarControlHeight for the recess standing in a toolbar
-	// band — and the drawn height is
-	// max(that floor, line box), the line centred: the vertical padding is
-	// what the height leaves around the line.
-	// padH is the field's trailing inset — see [trailPad]. It does not
-	// follow density, and neither does the leading inset adorn.insets
-	// carries.
 	padH := trailPad(gtx, s)
 	minH := fieldMinH(gtx, tok, s, ad)
-	// Shape with the SystemFont role's typeface, weight, size and line height.
 	f, wl, textSize := bodyLabel(tok)
 
 	fillColor, textColor, edgeColor, phColor, shadowColor := textFieldColors(tok.platform, s)
@@ -688,13 +579,12 @@ func drawTextFieldLive(gtx layout.Context, shaper *text.Shaper, editor *widget.E
 		Max: image.Pt(innerW, gtx.Constraints.Max.Y),
 	}
 
-	// Semantic accessibility ops.
 	semantic.ClassOp(semantic.Editor).Add(gtx.Ops)
 	semantic.DescriptionOp(desc).Add(gtx.Ops)
 	semantic.EnabledOp(!s.Disabled).Add(gtx.Ops)
 
-	// Measure content height via recorded label layout so we can size the
-	// field before drawing its fill. Replay if placeholder is needed.
+	// The label is recorded so that the field can be sized before its
+	// fill is drawn.
 	mPhColor := op.Record(gtx.Ops)
 	paint.ColorOp{Color: phColor}.Add(gtx.Ops)
 	phMat := mPhColor.Stop()
@@ -719,7 +609,6 @@ func drawTextFieldLive(gtx layout.Context, shaper *text.Shaper, editor *widget.E
 		st.Pop()
 	}
 
-	// Editor materials.
 	mText := op.Record(gtx.Ops)
 	paint.ColorOp{Color: textColor}.Add(gtx.Ops)
 	textMat := mText.Stop()
@@ -729,9 +618,9 @@ func drawTextFieldLive(gtx layout.Context, shaper *text.Shaper, editor *widget.E
 	paint.ColorOp{Color: selFill}.Add(gtx.Ops)
 	selMat := mSel.Stop()
 
-	// Editor — always laid out so it receives pointer/keyboard events.
-	// Min.X = innerW ensures the event clip covers the full field width even
-	// when the editor is empty (otherwise the clip shrinks to the caret width).
+	// The editor is always laid out so it receives pointer and keyboard events.
+	// Min.X = innerW keeps the event clip the full field width when the editor
+	// is empty; otherwise the clip shrinks to the caret width.
 	editorGtx := innerGtx
 	editorGtx.Constraints = layout.Constraints{
 		Min: image.Pt(innerW, 0),
@@ -780,11 +669,8 @@ func drawTextFieldLive(gtx layout.Context, shaper *text.Shaper, editor *widget.E
 	// fill and outside the editor's box, so neither can be typed over.
 	ad.paint(gtx, tok, s, fieldSize, padH)
 
-	// The field's pointer target is the field: the platform's measured field
-	// height, which fieldMinH reads off the density. Register a pass-through
-	// input area over the drawn field whose press events the TextField
-	// component turns into a FocusCmd for the editor. The pass op keeps the
-	// editor's own area receiving the presses that land on the text line.
+	// The pass op keeps the editor's own area receiving the presses that land
+	// on the text line.
 	cl := clip.Rect(image.Rect(0, 0, fieldW, fieldH)).Push(gtx.Ops)
 	pass := pointer.PassOp{}.Push(gtx.Ops)
 	event.Op(gtx.Ops, hitTag)
@@ -795,9 +681,6 @@ func drawTextFieldLive(gtx layout.Context, shaper *text.Shaper, editor *widget.E
 	return layout.Dimensions{Size: fieldSize}
 }
 
-// selectionPair is the fill a selected run in a field stands on and the
-// colour the run is drawn in, by whether the field holds the keyboard.
-//
 // Focused, both are the platform's emphasized selected text names — MEASURED,
 // save-dialog-{light,dark}.png: the focused field's selected "Untitled"
 // plateaus at #000000 light and #ffffff dark, opaque, over #b4d8fd/#406489,
@@ -817,8 +700,6 @@ func selectionPair(p tokens.PlatformColors, focused bool) (fill, run color.NRGBA
 	return p.UnemphasizedSelectedTextBackground, p.UnemphasizedSelectedText
 }
 
-// paintSelectedRun draws the selected run again in the colour selectionPair
-// hands it, once per box the editor's selection covers, clipped to that box.
 // Where fill carries a colour it is laid down inside that same box first, under
 // the run: the editor paints the selection's own fill only while it holds
 // focus, and a field that has lost the keyboard keeps its selection visible.
@@ -826,8 +707,7 @@ func selectionPair(p tokens.PlatformColors, focused bool) (fill, run color.NRGBA
 // gioui.org/widget's editor paints the run and the text over the selection
 // from one material, so the second colour is drawn over the first:
 // the editor lays itself out a second time in the selected colour, into a
-// macro replayed under each selection box's clip — the idiom the focus band
-// draws its over half with, once per fill.
+// macro replayed under each selection box's clip.
 //
 // The second pass runs on a DISABLED context, which is what keeps it to the
 // glyphs: that editor paints its caret only where the context is enabled and
@@ -868,7 +748,7 @@ func paintSelectedRun(gtx layout.Context, editor *widget.Editor, shaper *text.Sh
 	}
 }
 
-// editorTextShift returns how far down the live editor must draw so its first
+// The result is how far down the live editor must draw so its first
 // line's glyphs land where typeset.Layout put the placeholder's: half the
 // line-height deficit the placeholder's line box carries above its glyphs.
 //
@@ -900,7 +780,6 @@ func editorTextShift(gtx layout.Context, sh *text.Shaper, lbl widget.Label, f fo
 	return 0
 }
 
-// lineBox is the line box an editor shaped like lbl draws each line in:
 // ascent is how far a line's baseline stands below the top of the glyphs,
 // and height is the box's height — the role's line height where the role
 // sets one, and the glyphs' own height where it does not. Both are read off
@@ -921,17 +800,9 @@ func lineBox(gtx layout.Context, sh *text.Shaper, lbl widget.Label, f font.Font,
 	return ascent, height
 }
 
-// drawTextFieldStatic renders a static text field for golden-image testing:
-// the value, or the placeholder while there is none. There is no live
-// editor.
 func drawTextFieldStatic(gtx layout.Context, shaper *text.Shaper, placeholder string, tok resolvedTokens, s RenderState, ad adorn) layout.Dimensions {
-	// Same sizing rules as drawTextFieldLive: the floor is fieldMinH — the
-	// field's own height, not the button's, and the toolbar control's where
-	// the recess stands in a toolbar band — and padH is the same trailing
-	// inset [trailPad] gives the live path.
 	padH := trailPad(gtx, s)
 	minH := fieldMinH(gtx, tok, s, ad)
-	// Shape with the SystemFont role's typeface, weight, size and line height.
 	f, wl, textSize := bodyLabel(tok)
 
 	fillColor, textColor, edgeColor, phColor, shadowColor := textFieldColors(tok.platform, s)
@@ -954,9 +825,6 @@ func drawTextFieldStatic(gtx layout.Context, shaper *text.Shaper, placeholder st
 		Max: image.Pt(innerW, gtx.Constraints.Max.Y),
 	}
 
-	// Record the inner label for measurement and deferred rendering. When
-	// RenderState.Text is non-empty it stands in for editor content (text
-	// colour); otherwise the placeholder is drawn.
 	labelText := placeholder
 	labelColor := phColor
 	if !placeholderShows(len(s.Text)) {
@@ -989,9 +857,6 @@ func drawTextFieldStatic(gtx layout.Context, shaper *text.Shaper, placeholder st
 	}
 	labelCall.Add(gtx.Ops)
 	if selected {
-		// The run again in the colour selectionPair hands it, under the
-		// selection's own clip: the same two passes the live field draws,
-		// for the same reason.
 		mSelColor := op.Record(gtx.Ops)
 		paint.ColorOp{Color: selRun}.Add(gtx.Ops)
 		selMat := mSelColor.Stop()
@@ -1004,9 +869,6 @@ func drawTextFieldStatic(gtx layout.Context, shaper *text.Shaper, placeholder st
 		selRun.Add(gtx.Ops)
 		area.Pop()
 	}
-	// A field drawn as focused draws its insertion point after its value, or
-	// where the text begins beside the prompt, across the line box the
-	// label is drawn in. A selected run draws none.
 	if s.Focused && !s.Disabled && !selected {
 		_, lineH := lineBox(innerGtx, shaper, wl, f, textSize, labelText, labelMat)
 		x, dy := staticInsertionAt(gtx, shaper, fontOn(gtx, f, textSize, textColor, fillColor), wl, textSize, s.Text, innerW)
@@ -1019,9 +881,7 @@ func drawTextFieldStatic(gtx layout.Context, shaper *text.Shaper, placeholder st
 	return layout.Dimensions{Size: fieldSize}
 }
 
-// staticSelection is the box the static path's selected run stands in: the
-// columns the run's glyphs are shaped to, across the whole line box the value
-// is drawn in, in the value's own coordinates. It answers false where nothing
+// The box is in the value's own coordinates. It answers false where nothing
 // is selected — no range, or a prompt standing in for a value, which cannot
 // be selected.
 //
@@ -1060,7 +920,6 @@ func staticSelection(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens
 			break
 		}
 		next := at + int(g.Runes)
-		// A glyph stands in the selection when any of the runes it draws do.
 		if next > from && at < to {
 			l, r := g.X, g.X+g.Advance
 			if !found || l < lead {
@@ -1079,36 +938,24 @@ func staticSelection(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens
 	return image.Rect(lead.Round(), 0, trail.Round(), box), true
 }
 
-// textFieldColors returns the (fill, foreground, edge, placeholder) colours
-// for the given state, each named by the platform: the fill a text field is
-// drawn with, the colour of the value in it, the hairline it has at rest and
-// the foreground of the prompt standing in for a value that is not there yet
-// (control.Placeholder — the same name components/picker's field trigger
-// draws its prompt in, named once so the two cannot drift).
+// The prompt is drawn in control.Placeholder, the same name
+// components/picker's field trigger draws its prompt in, named once so the two
+// cannot drift.
 //
-// The value is Label flattened onto the fill, not the opaque Text the field
-// drew before. MEASURED, voicememos-multi-folder-search-2026-09-18.png at 1x:
-// the typed query standing unselected in the toolbar recess plateaus at
-// #232323 over that recess's #e8e8e8 fill, which is Label's black at 216/255
-// flattened onto it to the byte, where Text's opaque black would read #000000.
-// The insertion point does not: it is drawn in the accent, see [insertion].
-// Nor does the selected run: it is drawn
-// again over the selection's fill in the colour [selectionPair] hands it,
-// which follows whether the field holds the keyboard — see [paintSelectedRun].
+// The value is Label flattened onto the fill, not the opaque Text. MEASURED,
+// voicememos-multi-folder-search-2026-09-18.png at 1x: the typed query
+// standing unselected in the toolbar recess plateaus at #232323 over that
+// recess's #e8e8e8 fill, which is Label's black at 216/255 flattened onto it
+// to the byte, where Text's opaque black would read #000000.
 //
 // The interior is the surface the field stands on and not a fill of the
 // field's own — control.FieldFill carries the measurement — so a field on a
 // sidebar material is that material inside its hairline rather than a white
-// box on it.
+// box on it. Disabled does not move the interior: it is that same surface
+// already, so there is nothing there to fade.
 //
-// Disabled fades the edge toward the surface it stands on at the platform's
-// measured disabled coverage (control.Faded) and drops the foregrounds to the
-// platform's disabled control text. The interior does not move: it is that
-// same surface already, not a fill of the field's own, so there is nothing
-// there to fade.
-//
-// Focus reaches none of them: the ring is laid on the outline the field
-// already draws, so a focused field keeps the edge it has at rest.
+// Focus reaches none of the colours: the ring is laid on the outline the
+// field already draws, so a focused field keeps the edge it has at rest.
 func textFieldColors(p tokens.PlatformColors, s RenderState) (fill, foreground, edge, placeholder color.NRGBA, shadow tokens.DropShadow) {
 	fill = fieldFill(p, s)
 	foreground = vgcolor.Flatten(p.Label, fill)
@@ -1128,9 +975,7 @@ func textFieldColors(p tokens.PlatformColors, s RenderState) (fill, foreground, 
 	return
 }
 
-// trailPad is the field's trailing inset, spent from the field's outer edge:
-// the edge that field is drawn at plus the measured [control.TextTrailDp]
-// inside it. It does not follow density, and neither does the leading inset
+// It does not follow density, and neither does the leading inset
 // adorn.insets carries.
 //
 // A field that draws no edge spends none. The sidebar recess is that field —

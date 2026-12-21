@@ -27,18 +27,14 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// System fonts are off, so the stored images are the same on every machine.
+// A golden test pins its faces with DeterministicShaper; application code
+// takes the fallback Shaper.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// ---- Golden-image tests ----
-
-// TestTextFieldGolden records or diffs the four canonical text field states.
 func TestTextFieldGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -57,18 +53,14 @@ func TestTextFieldGolden(t *testing.T) {
 		platform tokens.PlatformColors
 		state    input.RenderState
 	}{
-		// Prefixed per component: see the note in checkbox_test.go. These four
-		// share testdata/golden with the checkbox, radio and dropdown cases.
+		// Prefixed per component: these cases share testdata/golden with the
+		// checkbox, radio and dropdown cases.
 		{"textfield-light-normal", tokens.PlatformLight, input.RenderState{}},
 		{"textfield-dark-normal", tokens.PlatformDark, input.RenderState{}},
 		{"textfield-light-focused", tokens.PlatformLight, input.RenderState{Focused: true}},
 		{"textfield-light-focused-with-text", tokens.PlatformLight, input.RenderState{Focused: true, Text: "hello@example.com"}},
-		// A selected run, which the platform draws in a second colour: the
-		// first of the two words is selected and the second is not.
 		{"textfield-light-selected", tokens.PlatformLight, input.RenderState{Focused: true, Text: selectedRunValue, Selection: [2]int{0, 8}}},
 		{"textfield-dark-selected", tokens.PlatformDark, input.RenderState{Focused: true, Text: selectedRunValue, Selection: [2]int{0, 8}}},
-		// The same run once the field has lost the keyboard: the platform
-		// keeps the selection visible in its unemphasized pair.
 		{"textfield-light-selected-unfocused", tokens.PlatformLight, input.RenderState{Text: selectedRunValue, Selection: [2]int{0, 8}}},
 		{"textfield-dark-selected-unfocused", tokens.PlatformDark, input.RenderState{Text: selectedRunValue, Selection: [2]int{0, 8}}},
 	}
@@ -84,9 +76,7 @@ func TestTextFieldGolden(t *testing.T) {
 	}
 }
 
-// TestTextFieldLeadingInsetIsMeasured reads off the drawn pixels the number
-// that places the text in a field carrying no looking glass: the field's
-// inner edge to the first pixel of the text standing in it. The prompt and a
+// The prompt and a
 // typed value are read the same way, because the two are drawn at one inset.
 //
 // MEASURED, save-dialog-{light,dark}.png, the "Save As:" field at 1x: the
@@ -146,19 +136,6 @@ func TestTextFieldLeadingInsetIsMeasured(t *testing.T) {
 	}
 }
 
-// ---- Accessibility tests ----
-
-// TestTextFieldHeightIsItsLineBoxOverTheFloor checks the drawn field is
-// max(TextFieldHeight, SystemFont's line box).
-//
-// The floor is [tokens.Density.TextFieldHeight] and not
-// [tokens.Density.ControlHeight]: the platform draws a field taller than the
-// button standing beside it, so the density carries the two separately and a
-// field that took the button's floor would be the wrong height wherever the
-// type role left the floor binding.
-//
-// The drawn field is also the pointer target, verified by
-// TestTextFieldTargetIsTheField.
 func TestTextFieldHeightIsItsLineBoxOverTheFloor(t *testing.T) {
 	shaper := defaultShaper(t)
 
@@ -186,8 +163,6 @@ func TestTextFieldHeightIsItsLineBoxOverTheFloor(t *testing.T) {
 	}
 }
 
-// TestTextFieldTargetIsTheField checks the live field's pointer target is the
-// drawn field: a press inside it, clear of the text line, focuses the editor.
 func TestTextFieldTargetIsTheField(t *testing.T) {
 	var tag event.Tag
 	w := materialize(t, input.TextField(rx.Of(theme.Default()), input.TextFieldProps{
@@ -231,8 +206,6 @@ func TestTextFieldTargetIsTheField(t *testing.T) {
 	}
 }
 
-// TestTextFieldCompactGolden records or diffs the field at tokens.Compact
-// through the live pipeline.
 func TestTextFieldCompactGolden(t *testing.T) {
 	w := materialize(t, input.TextField(rx.Of(densityTheme(tokens.Compact)), input.TextFieldProps{
 		Placeholder: "Email address",
@@ -243,19 +216,16 @@ func TestTextFieldCompactGolden(t *testing.T) {
 	golden.Render(t, "textfield-light-compact", image.Pt(300, 60), w)
 }
 
-// TestTextFieldEditorTextRestsOnPlaceholderLine pins the field's focus
-// transition: the resting placeholder is drawn through typeset.Layout with
-// half its line-height deficit above the glyphs, while the live editor is a
-// raw widget.Editor whose first line Gio baselines at its own ascent. Unless
-// the editor is offset down by that same half-deficit, the visible text rises
-// the moment the editor takes over. Goldens cannot see the transition — they
-// render one state at a time — so this test measures the glyphs directly: the
-// topmost pixel row of the placeholder's glyphs and of the editor's glyphs,
-// for the same string at the same size, must be the same row. Both captures
-// are unfocused so the border is identical and the text is the only
-// difference against a blank field; the editor draws its content whenever it
-// is non-empty, so seeding it exercises the exact draw path a focused field
-// uses.
+// The resting placeholder is drawn through typeset.Layout with half its
+// line-height deficit above the glyphs, while the live editor is a raw
+// widget.Editor whose first line Gio baselines at its own ascent. Unless the
+// editor is offset down by that same half-deficit, the visible text rises the
+// moment the editor takes over. Goldens cannot see the transition — they
+// render one state at a time — so
+// this test measures the glyphs directly. Both captures are unfocused so the
+// border is identical and the text is the only difference against a blank
+// field; the editor draws its content whenever it is non-empty, so seeding it
+// exercises the exact draw path a focused field uses.
 func TestTextFieldEditorTextRestsOnPlaceholderLine(t *testing.T) {
 	const txt = "Email address"
 	size := image.Pt(300, 60)
@@ -273,13 +243,8 @@ func TestTextFieldEditorTextRestsOnPlaceholderLine(t *testing.T) {
 				return materialize(t, input.TextField(rx.Of(densityTheme(d.density)), props))
 			}
 
-			// Blank baseline: same field, no placeholder, empty editor —
-			// the edge and the fill only.
 			imgBlank := golden.Capture(t, size, field(input.TextFieldProps{}))
-			// The placeholder: empty, unfocused field showing txt.
 			imgPh := golden.Capture(t, size, field(input.TextFieldProps{Placeholder: txt}))
-			// The editor: the seed makes the editor non-empty, which hides
-			// the placeholder and draws txt through widget.Editor.
 			imgEd := golden.Capture(t, size, field(input.TextFieldProps{Placeholder: txt, Seed: txt}))
 			if imgBlank == nil || imgPh == nil || imgEd == nil {
 				return
@@ -300,8 +265,8 @@ func TestTextFieldEditorTextRestsOnPlaceholderLine(t *testing.T) {
 	}
 }
 
-// topDiffRow returns the index of the first pixel row where a and b differ,
-// or -1 when they are identical. Both images must be the same size.
+// It returns -1 when a and b are identical. Both images must be the same
+// size.
 func topDiffRow(a, b *image.RGBA) int {
 	bounds := a.Bounds()
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
@@ -314,8 +279,6 @@ func topDiffRow(a, b *image.RGBA) int {
 	return -1
 }
 
-// TestTextFieldDisabledIsVisuallyDistinct confirms disabled state produces
-// different pixels from enabled state.
 func TestTextFieldDisabledIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -339,8 +302,6 @@ func TestTextFieldDisabledIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestTextFieldFocusRingIsVisuallyDistinct confirms focused state renders
-// differently from normal state (the focus ring must add pixels).
 func TestTextFieldFocusRingIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -364,12 +325,8 @@ func TestTextFieldFocusRingIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// ---- Behavioural tests ----
-
-// liveTextField subscribes to the TextField observable, drains the trampoline
-// scheduler with Wait(), and returns the first emitted layout.Widget. The
-// editor referenced by the layout.Widget closure remains valid for the remainder of
-// the test because it is captured by the rx.Defer scope.
+// The editor referenced by the layout.Widget closure remains valid for the
+// remainder of the test because it is captured by the rx.Defer scope.
 func liveTextField(t *testing.T, props input.TextFieldProps) layout.Widget {
 	t.Helper()
 	if props.Shaper == nil {
@@ -390,8 +347,6 @@ func liveTextField(t *testing.T, props input.TextFieldProps) layout.Widget {
 	return w
 }
 
-// driveTextFieldFrame lays out the layout.Widget against a fresh op.Ops + router and
-// returns the rendered dimensions. ops is reset before layout.
 func driveTextFieldFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Point) layout.Dimensions {
 	ops.Reset()
 	gtx := layout.Context{
@@ -405,10 +360,6 @@ func driveTextFieldFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size 
 	return dims
 }
 
-// TestTextFieldSubmitFiresCallbacksAndClears drives a real key.EditEvent with a
-// trailing newline through a focused TextField in submit mode and verifies that
-// SubmitMessage and OnSubmit fire with the editor's text and that the editor
-// is cleared on the following frame.
 func TestTextFieldSubmitFiresCallbacksAndClears(t *testing.T) {
 	var (
 		gotSubmit  string
@@ -427,7 +378,6 @@ func TestTextFieldSubmitFiresCallbacksAndClears(t *testing.T) {
 	ops := new(op.Ops)
 	size := image.Pt(300, 60)
 
-	// Frame 1 — register the editor's pointer/keyboard regions.
 	dims := driveTextFieldFrame(w, ops, r, size)
 
 	// Click inside the field; the editor self-focuses on press.
@@ -468,11 +418,9 @@ func TestTextFieldSubmitFiresCallbacksAndClears(t *testing.T) {
 	}
 }
 
-// TestTextFieldChangeEventStillFiresWithoutSubmit confirms callers without
-// Submit: true see ChangeEvent-driven OnChange/Message dispatch. The exported
-// MessageOp collector is unreachable from outside mvu, so OnChange (which
-// sits on the same code path one branch above the Message dispatch) is used
-// as the live proxy.
+// The exported MessageOp collector is unreachable from outside mvu, so
+// OnChange (which sits on the same code path one branch above the Message
+// dispatch) is used as the live proxy.
 func TestTextFieldChangeEventStillFiresWithoutSubmit(t *testing.T) {
 	var got []string
 	props := input.TextFieldProps{
@@ -504,9 +452,6 @@ func TestTextFieldChangeEventStillFiresWithoutSubmit(t *testing.T) {
 	}
 }
 
-// TestTextFieldMaskKeepsValue confirms Mask obscures only the on-screen display:
-// the unmasked text is still delivered through OnChange (and hence the editor's
-// Text()), so a masked secret field reports the real secret to its consumer.
 func TestTextFieldMaskKeepsValue(t *testing.T) {
 	var got []string
 	props := input.TextFieldProps{
@@ -538,9 +483,6 @@ func TestTextFieldMaskKeepsValue(t *testing.T) {
 	}
 }
 
-// TestTextFieldSeedPrefillsEditor proves Seed is real editor content — an
-// editable value the user can modify — not a placeholder: an untouched
-// seeded field submits the seed itself.
 func TestTextFieldSeedPrefillsEditor(t *testing.T) {
 	var gotSubmit string
 	props := input.TextFieldProps{
@@ -554,7 +496,6 @@ func TestTextFieldSeedPrefillsEditor(t *testing.T) {
 	ops := new(op.Ops)
 	size := image.Pt(300, 60)
 
-	// Frame 1 registers the event regions; frame 2 — click focuses the editor.
 	dims := driveTextFieldFrame(w, ops, r, size)
 	centre := f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y)/2)
 	r.Queue(
@@ -563,7 +504,6 @@ func TestTextFieldSeedPrefillsEditor(t *testing.T) {
 	)
 	driveTextFieldFrame(w, ops, r, size)
 
-	// Submit without typing anything.
 	r.Queue(key.EditEvent{Range: key.Range{Start: 0, End: 0}, Text: "\n"})
 	driveTextFieldFrame(w, ops, r, size)
 
@@ -572,10 +512,6 @@ func TestTextFieldSeedPrefillsEditor(t *testing.T) {
 	}
 }
 
-// TestTextFieldFocusTagExposesEditor proves FocusTag hands out the live
-// editor's focus tag: focusing that tag programmatically then typing —
-// without any click — reaches the editor (the mechanics patterns/dialog's
-// Tab cycle and initial focus rely on).
 func TestTextFieldFocusTagExposesEditor(t *testing.T) {
 	var tag event.Tag
 	var gotChanges []string
@@ -592,7 +528,6 @@ func TestTextFieldFocusTagExposesEditor(t *testing.T) {
 	ops := new(op.Ops)
 	size := image.Pt(300, 60)
 
-	// Frame 1 registers the editor; then focus its tag programmatically.
 	driveTextFieldFrame(w, ops, r, size)
 	r.Source().Execute(key.FocusCmd{Tag: tag})
 	driveTextFieldFrame(w, ops, r, size)
@@ -606,11 +541,6 @@ func TestTextFieldFocusTagExposesEditor(t *testing.T) {
 	}
 }
 
-// TestTheIBeamStandsOverTheFieldAndNoFurther reads the shape the frame
-// declares over a field and over a list standing under it in the same column.
-// The I-beam belongs to the text that can be edited, so it reaches the field's
-// own edge and the list beside it keeps the arrow. It is the reading behind
-// the report that a rail's list wore the shape of the find field above it.
 func TestTheIBeamStandsOverTheFieldAndNoFurther(t *testing.T) {
 	field := materialize(t, input.TextField(rx.Of(theme.Default()), input.TextFieldProps{
 		Placeholder: "Search",
@@ -629,7 +559,6 @@ func TestTheIBeamStandsOverTheFieldAndNoFurther(t *testing.T) {
 			Ops:         ops,
 			Source:      r.Source(),
 		}
-		// One column: the field at its own height, the list filling the rest.
 		fgtx := gtx
 		fgtx.Constraints = layout.Constraints{Max: size}
 		fieldH = field(fgtx).Size.Y
@@ -658,8 +587,7 @@ func TestTheIBeamStandsOverTheFieldAndNoFurther(t *testing.T) {
 	}
 }
 
-// TestTheValuesPlateauIsTheLabel reads the colour of a typed value off a
-// capture of the field in both schemes: the pixel furthest from the field's
+// The pixel furthest from the field's
 // own fill is the one the value was stroked in, because anti-aliasing only
 // moves a glyph's pixels toward the surface and never past the colour it was
 // drawn with.
@@ -722,9 +650,6 @@ func TestTheValuesPlateauIsTheLabel(t *testing.T) {
 // the test reads differ by the colour the field drew them in and nothing else.
 const selectedRunValue = "Untitled Untitled"
 
-// selectionFillBox is the box the selection's fill covers in img — the
-// columns and rows the field painted that fill across.
-//
 // Only a run of selectionFillRun consecutive columns counts. The unemphasized
 // fill is a grey, and a black label anti-aliased against a white field walks
 // the same grey ramp, so a pixel on its own is no evidence: a glyph's edge
@@ -758,13 +683,8 @@ func selectionFillBox(img *image.RGBA, size image.Point, fill stdcolor.NRGBA) (i
 	return box, found
 }
 
-// plateau is the pixel in r standing furthest from the colour it was drawn
-// over: the run's fully covered pixel, since anti-aliasing only moves a
-// glyph's pixels toward what it stands on and never past the colour it was
-// drawn with.
-// plateauIs reports whether a run's plateau is want to within one level per
-// channel. The unselected run's stems at 13 sp straddle a pixel edge, so its
-// darkest pixel stops one level short of full coverage.
+// The unselected run's stems at 13 sp straddle a pixel edge, so its darkest
+// pixel stops one level short of full coverage.
 func plateauIs(got stdcolor.RGBA, want stdcolor.NRGBA) bool {
 	near := func(a, b uint8) bool { return int(a)-int(b) <= 1 && int(b)-int(a) <= 1 }
 	return near(got.R, want.R) && near(got.G, want.G) && near(got.B, want.B)
@@ -782,28 +702,19 @@ func plateau(img *image.RGBA, r image.Rectangle, over stdcolor.NRGBA) (stdcolor.
 	return best, bestD
 }
 
-// TestTheSelectedRunsPlateauIsThePairItsFocusNames reads the two colours a
-// field's value is drawn in when part of it is selected — the selected run over the
-// selection's fill, and the run beside it on the same rows, over the field's
-// own fill — in both appearances and in both focus states.
-//
-// Focused, a selected run is drawn in the platform's selected text colour over its
-// selected text background whatever colour the field's other text is drawn in.
-// MEASURED, save-dialog-{light,dark}.png at 1x: the focused "Save As:" field's
-// selected "Untitled" plateaus at #000000 light and #ffffff dark, opaque —
-// sixteen pixels exactly light and forty-eight exactly dark — standing on the
-// selection's own fill, where the label at 216/255 over those two fills would
-// land 28 and 29 of 255 off on the first channel.
+// MEASURED, save-dialog-{light,dark}.png at 1x: the focused "Save As:"
+// field's selected "Untitled" plateaus at #000000 light and #ffffff dark,
+// opaque — sixteen pixels exactly light and forty-eight exactly dark —
+// standing on the selection's own fill, where the label at 216/255 over those
+// two fills would land 28 and 29 of 255 off on the first channel.
 //
 // Once the keyboard has left, the platform keeps the selection visible and
 // drops it to unemphasizedSelectedTextBackgroundColor, #dcdcdc light and
-// #464646 dark (nscolors.tsv). The catalogue publishes no
-// unemphasizedSelectedTextColor, so the run there is the platform's label
-// flattened onto that fill — the same name the field's other text is drawn in.
+// #464646 dark (nscolors.tsv).
 //
 // The unselected run is the label over the field's fill in both states, which
 // is what the same field's value reads unselected
-// (voicememos-multi-folder-search-2026-09-18.png, CG7.4).
+// (voicememos-multi-folder-search-2026-09-18.png).
 func TestTheSelectedRunsPlateauIsThePairItsFocusNames(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -859,9 +770,8 @@ func TestTheSelectedRunsPlateauIsThePairItsFocusNames(t *testing.T) {
 	}
 }
 
-// selectionNames is the pair a selected run in a field is drawn with, by
-// whether the field holds the keyboard: the package's own selectionPair,
-// restated here because these tests stand outside it.
+// It restates the package's own selectionPair, because these tests stand
+// outside the package.
 func selectionNames(p tokens.PlatformColors, focused bool) (fill, run stdcolor.NRGBA) {
 	if focused {
 		return p.SelectedTextBackground, p.SelectedText
@@ -869,12 +779,9 @@ func selectionNames(p tokens.PlatformColors, focused bool) (fill, run stdcolor.N
 	return p.UnemphasizedSelectedTextBackground, p.UnemphasizedSelectedText
 }
 
-// TestTheLiveFieldKeepsItsSelectionWhenFocusLeaves drives the live field
-// through a router: its editor takes the keyboard, selects a run, and then
-// the keyboard leaves. gioui.org/widget's editor paints the selection's fill
-// only while it holds focus, so what stands there afterwards is the field's
-// own pair — the platform's unemphasized selected text background with the
-// run drawn again in the platform's unemphasized selected text colour.
+// gioui.org/widget's editor paints the selection's fill only while it holds
+// focus, so what stands there after the keyboard leaves is the field's own
+// pair.
 //
 // It is read in the light appearance alone, which is the one a live field
 // laid out against theme.Default() draws in; the static path above reads both
@@ -895,8 +802,6 @@ func TestTheLiveFieldKeepsItsSelectionWhenFocusLeaves(t *testing.T) {
 	ops := new(op.Ops)
 	size := image.Pt(300, 60)
 
-	// Frame 1 registers the editor; its tag then takes the keyboard, selects
-	// the first word, and the keyboard leaves for nothing at all.
 	driveTextFieldFrame(w, ops, r, size)
 	r.Source().Execute(key.FocusCmd{Tag: tag})
 	driveTextFieldFrame(w, ops, r, size)
@@ -929,7 +834,6 @@ func TestTheLiveFieldKeepsItsSelectionWhenFocusLeaves(t *testing.T) {
 	if selected.R != wantRun.R || selected.G != wantRun.G || selected.B != wantRun.B {
 		t.Errorf("the unfocused live field's selected run plateaus at %v, want %v over %v", selected, wantRun, wantFill)
 	}
-	// Nothing of the emphasized pair is left on the field.
 	if _, ok := selectionFillBox(img, size, p.SelectedTextBackground); ok {
 		t.Errorf("the unfocused live field still paints the emphasized selection fill %v", p.SelectedTextBackground)
 	}
@@ -942,10 +846,8 @@ func TestTheLiveFieldKeepsItsSelectionWhenFocusLeaves(t *testing.T) {
 	}
 }
 
-// TestTheLiveFieldsSelectedRunIsDrawnInTheSelectedText reads the same two colours
-// off the live field, whose run, caret and selection gioui.org/widget's editor
-// paints from one paint material: the field draws the selected run again over
-// them in the platform's selected text colour.
+// gioui.org/widget's editor paints the run, the caret and the selection from
+// one paint material, so the field draws the selected run again over them.
 //
 // It is read in the light appearance alone, which is the one a live field
 // laid out against theme.Default() draws in; the static path above reads both.

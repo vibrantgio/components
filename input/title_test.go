@@ -22,14 +22,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// titledSize is the plane a control with a title is captured on: wide enough
+// The capture's plane is wide enough
 // for the longest title below and tall enough that the body role's line box,
 // which stands taller than the measured 22 px row, is not cut off.
 var titledSize = image.Pt(220, 40)
 
-// TestTitledControlGolden records or diffs a checkbox and a radio carrying
-// their own titles, in both schemes and in every state the title itself
-// moves in: set, unset and switched off.
 func TestTitledControlGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 
@@ -74,15 +71,13 @@ func TestTitledControlGolden(t *testing.T) {
 	}
 }
 
-// capturedTitle is the save panel's own first checkbox title. The gap the
+// It is the save panel's own first checkbox title. The gap the
 // control spends is the reading itself rather than an origin behind it, so
 // the capture's string is what can be compared to it column for column: its
 // S carries no left side bearing in the body role's face, and the reference
 // reads that same letter.
 const capturedTitle = "Show startup screen"
 
-// coveredColumns and coveredRows answer which columns and which rows of img
-// carry a drawing, over the clear plane a capture with no surface leaves.
 func coveredColumns(img *image.RGBA) []int {
 	var cols []int
 	b := img.Bounds()
@@ -114,9 +109,6 @@ func coveredRows(img *image.RGBA, fromX, toX int) (first, last int) {
 	return
 }
 
-// TestTitleStandsAtTheMeasuredGap asserts the title's first covered column is
-// six clear of the symbol's last, which is what the platform draws.
-//
 // MEASURED, save-dialog-{light,dark}.png: both "Options:" squares end at
 // column 279 and both titles' first covered column is 286 — six columns
 // clear, in both appearances and both rows.
@@ -167,9 +159,6 @@ func TestTitleStandsAtTheMeasuredGap(t *testing.T) {
 	}
 }
 
-// TestTitleCapBandIsCentredOnTheSymbolsRow asserts the title's cap band is
-// centred on the row the symbol stands in, with the platform's rounding.
-//
 // MEASURED, save-dialog-{light,dark}.png: "Show startup screen" caps run
 // y 375–385 against a square of y 372–387 — a band centre of 380.0 against
 // the square's 379.5 — and "Stay open after run handler" agrees. The band is
@@ -199,9 +188,6 @@ func TestTitleCapBandIsCentredOnTheSymbolsRow(t *testing.T) {
 	}
 }
 
-// TestTitleIsPartOfThePointerTarget asserts a click on the title operates the
-// control, which is what the platform does: the title is part of the control
-// and not text standing beside it.
 func TestTitleIsPartOfThePointerTarget(t *testing.T) {
 	title := "Show startup screen"
 	for _, tc := range []struct {
@@ -239,7 +225,7 @@ func TestTitleIsPartOfThePointerTarget(t *testing.T) {
 				dims = w(gtx)
 				r.Frame(ops)
 			}
-			drive() // register the input area
+			drive()
 
 			row := float32(tokens.Comfortable.CheckboxRowHeight)
 			if float32(dims.Size.X) <= row {
@@ -260,9 +246,7 @@ func TestTitleIsPartOfThePointerTarget(t *testing.T) {
 	}
 }
 
-// TestSwitchedOffTitleFadesWithItsSymbol asserts the title of a switched-off
-// control is drawn in the platform's tertiary label rather than its label
-// colour — the same fade the symbol beside it takes, and the colour both
+// The title is drawn in the platform's tertiary label, the colour both
 // checkbox titles read on the save panel's sheet.
 func TestSwitchedOffTitleFadesWithItsSymbol(t *testing.T) {
 	shaper := defaultShaper(t)
@@ -303,8 +287,7 @@ func TestSwitchedOffTitleFadesWithItsSymbol(t *testing.T) {
 	}
 }
 
-// onSheet paints the sheet the control was told it stands on behind it, so
-// that the glyphs' anti-aliased coverage composites against a real surface
+// The sheet is painted behind the control so that the glyphs' anti-aliased coverage composites against a real surface
 // instead of a clear plane and a reading can be taken off them. The control
 // is told that it stands on the sheet.
 func onSheet(sheet stdcolor.NRGBA, w layout.Widget) layout.Widget {
@@ -314,8 +297,7 @@ func onSheet(sheet stdcolor.NRGBA, w layout.Widget) layout.Widget {
 	}
 }
 
-// dist is the squared distance between a captured pixel and a named colour,
-// in the encoded sRGB the platform composites in.
+// The distance is squared, in the encoded sRGB the platform composites in.
 func dist(got stdcolor.RGBA, c stdcolor.NRGBA) int {
 	dr := int(got.R) - int(c.R)
 	dg := int(got.G) - int(c.G)
@@ -323,7 +305,6 @@ func dist(got stdcolor.RGBA, c stdcolor.NRGBA) int {
 	return dr*dr + dg*dg + db*db
 }
 
-// TestLiveAndStaticDrawTheSameTitle asserts the two paths draw one control.
 // Both are given the same shaper — the theme's, which the live path takes on
 // its own — so any difference left is the drawing's.
 func TestLiveAndStaticDrawTheSameTitle(t *testing.T) {
