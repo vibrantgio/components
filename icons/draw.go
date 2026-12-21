@@ -11,12 +11,9 @@ import (
 	svgdriver "github.com/vibrantgio/svg/driver"
 )
 
-// The recorded ops carry geometry and per-path opacity only. The painter
-// supplies the colour outside them, so the size and the widening are the
-// whole key.
-//
-// widen is in thousandths of a device pixel, so that two frames at one size
-// build one drawing.
+// The painter supplies the colour outside the recorded ops, so the size and
+// the widening are the whole key. widen is in thousandths of a device pixel,
+// so that two frames at one size build one drawing.
 func (s *Set) drawing(entry string, px, widen int) op.CallOp {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -52,39 +49,28 @@ func (s *Set) drawing(entry string, px, widen int) op.CallOp {
 	return call
 }
 
-// recorder is the drawing backend the set builds its marks through: a sink
-// that turns the svg package's own drawing walk into Gio clip and paint ops.
-//
-// It exists because the shipped Gio backend picks the colour out of the file
-// and bakes it into the ops. A mark takes the control's colour, not its own,
-// and ops with a colour in them would have to be rebuilt whenever that colour
-// moved — so this backend emits coverage and leaves the colour to whatever is
-// selected when the ops are replayed. Per-path opacity is kept, as an opacity
-// layer, because a faint element has to stay faint against any colour.
+// The shipped Gio backend picks the colour out of the file and bakes it into
+// the ops. A mark takes the control's colour, not its own, and ops with a
+// colour in them would have to be rebuilt whenever that colour moved. Per-path
+// opacity is kept, as an opacity layer, because a faint element has to stay
+// faint against any colour.
 type recorder struct {
 	ops    *op.Ops
 	path   []svg.Operation
 	stroke svgdriver.StrokeOptions
-	// held is every path the walk handed over, kept until the walk is done:
-	// what a band is held clear of is another path of the same mark, and the
+	// What a band is held clear of is another path of the same mark, and the
 	// drawing is not known to be complete until the last of them is in.
 	held []held
-	// widen is how much wider than the grid's own 1.4 units every band this
-	// drawing lays down is, in device pixels. It is spent as an offset of
-	// half its own width on every edge, so a band grows by the whole of it
-	// and keeps its centreline.
+	// In device pixels. It is spent as an offset of half its own width on
+	// every edge, so a band grows by the whole of it and keeps its centreline.
 	widen float64
-	// band is the grid's own band at this size, in device pixels. It is what
-	// tells a band's inner edge from a figure knocked out of a solid one, so
-	// that a path drawing the second takes no widening.
+	// In device pixels. It tells a band's inner edge from a figure knocked out
+	// of a solid one, so that a path drawing the second takes no widening.
 	band float64
-	// clear is the air a band keeps from a figure knocked out of a solid one,
-	// in device pixels at this size.
+	// In device pixels at this size.
 	clear float64
 }
 
-// held is one path of the mark as the walk handed it over, with the coverage
-// it is to be filled or stroked at.
 type held struct {
 	path    []svg.Operation
 	stroke  svgdriver.StrokeOptions
@@ -99,8 +85,8 @@ func (r *recorder) Clear() {
 	r.stroke = svgdriver.StrokeOptions{}
 }
 
-// SetWinding is ignored: Gio's outline fills by the non-zero rule and offers
-// no other, so a mark's holes are wound rather than declared.
+// Gio's outline fills by the non-zero rule and offers no other, so a mark's
+// holes are wound rather than declared.
 func (r *recorder) SetWinding(useNonZeroWinding bool) {}
 
 func (r *recorder) SetStrokeOptions(o svgdriver.StrokeOptions) { r.stroke = o }
@@ -120,9 +106,8 @@ func (r *recorder) Fill(col svg.Pattern, opacity float64) {
 	r.hold(held{alpha: coverage(col, opacity)})
 }
 
-// Stroke is here for completeness — marks are authored as outlines, because
-// the backend cannot set line cap or join — and renders butt-capped and
-// mitred when a file uses it anyway.
+// Marks are authored as outlines, because the backend cannot set line cap or
+// join. A file that strokes anyway renders butt-capped and mitred.
 func (r *recorder) Stroke(col svg.Pattern, opacity float64) {
 	r.hold(held{stroke: r.stroke, alpha: coverage(col, opacity), stroked: true})
 }
@@ -133,10 +118,9 @@ func (r *recorder) hold(h held) {
 	r.held = append(r.held, h)
 }
 
-// flush is one step rather than a path at a time because the widening is spent
-// against the WHOLE drawing: a path that takes the widening is held clear of
-// every path that takes none, and the one it is held clear of may not have
-// been walked yet when it is itself laid down.
+// The widening is spent against the WHOLE drawing: a path that takes the
+// widening is held clear of every path that takes none, and the one it is held
+// clear of may not have been walked yet when it is itself laid down.
 func (r *recorder) flush() {
 	var (
 		paths     = make([][]contour, len(r.held))
@@ -165,7 +149,7 @@ func (r *recorder) flush() {
 	}
 }
 
-// cover adds no colour: the painter selects it at replay time.
+// The painter selects the colour at replay time.
 func (r *recorder) cover(shape clip.Op, alpha float32) {
 	if alpha <= 0 {
 		return
@@ -177,20 +161,14 @@ func (r *recorder) cover(shape clip.Op, alpha float32) {
 	paint.PaintOp{}.Add(r.ops)
 }
 
-// spec is one filled path as it is laid down at this size.
+// A path whose hole is a figure knocked out of a solid one is laid down as the
+// grid gives it, because an offset there would thicken the figure while
+// closing the hole and both are measured extents.
 //
-// The widening is spent PER PATH, on the paths that draw bands: a path whose
-// hole is a figure knocked out of a solid one is laid down as the grid gives
-// it, because an offset there would thicken the figure while closing the hole
-// and both are measured extents.
-//
-// A path that does take the widening is first held clear of the knocked-out
-// figures of the same mark, so the air between the two is never closed by it:
-// the cut a band is drawn with round such a figure GROWS with the widening,
-// and grows further where the grid's own band of air comes to less than a
-// device pixel at this size. The clearance cannot be drawn in the file
-// because it is a device width and the file is one drawing for every size, so
-// the widening step computes it here.
+// The cut a band is drawn with round such a figure GROWS with the widening, so
+// a path that takes the widening is first held clear of the knocked-out
+// figures of the same mark. The clearance cannot be drawn in the file because
+// it is a device width and the file is one drawing for every size.
 func (r *recorder) spec(path []svg.Operation, cs, knockouts []contour, banded bool) clip.PathSpec {
 	if !banded {
 		return r.replay(path)
@@ -230,8 +208,8 @@ func (r *recorder) replay(path []svg.Operation) clip.PathSpec {
 	return p.End()
 }
 
-// flatSpec fills the contours as one path, so the coverage a render reads is
-// that geometry's own and not two shapes composited over each other.
+// One path, so the coverage a render reads is that geometry's own and not two
+// shapes composited over each other.
 func (r *recorder) flatSpec(cs []contour) clip.PathSpec {
 	var p clip.Path
 	p.Begin(r.ops)
@@ -245,10 +223,8 @@ func (r *recorder) flatSpec(cs []contour) clip.PathSpec {
 	return p.End()
 }
 
-// coverage is how much of the control's colour a path gets: the style's own
-// opacity, times the alpha of the fill it was authored with. The fill's hue is
-// discarded — a mark is monochrome, and a gradient is painted as flat coverage
-// rather than as colours the control cannot override.
+// The fill's hue is discarded: a mark is monochrome, and a gradient is painted
+// as flat coverage rather than as colours the control cannot override.
 func coverage(col svg.Pattern, opacity float64) float32 {
 	if c, ok := col.(svg.PlainColor); ok {
 		opacity *= float64(c.A) / 0xff

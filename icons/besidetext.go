@@ -6,25 +6,22 @@ import (
 	"gioui.org/layout"
 )
 
-// BesideText is the platform's measure of a symbol that stands beside text,
-// as fractions of the height of that text's capitals. Height is the height
-// that the symbol covers. Centre is the distance from the middle of the cap
-// band to the middle of what the symbol covers, positive downward.
+// Both fields are fractions of the height of the text's capitals. Centre is
+// the distance from the middle of the cap band to the middle of what the
+// symbol covers, positive downward.
 type BesideText struct {
 	Height, Centre float32
 }
 
-// besideTextRow is one row of the reference, in points: the text size, the
-// measured cap height at that size, the height that the symbol covers, and
-// how far the symbol reaches above the cap line and below the baseline.
+// One row of the reference, in points: the text size, the measured cap height
+// at that size, the height that the symbol covers, and how far the symbol
+// reaches above the cap line and below the baseline.
 type besideTextRow struct {
 	pt, cap, height, above, below float32
 }
 
-// MEASURED, sf-symbols-vs-cap-band.txt in the macOS reference (macOS 26.5.2):
-// each SF Symbol beside SF Pro text at the same point size, regular weight,
-// read off an 8x supersampled offscreen bitmap. The symbols differ: the
-// plus covers 1.14 cap heights and the looking glass 1.39.
+// MEASURED, sf-symbols-vs-cap-band.txt in the macOS reference (macOS 26.5.2),
+// read off an 8x supersampled offscreen bitmap.
 //
 // The reference also measures the bare cross. The set has no bare cross:
 // XmarkCircle is a disc with a cross knocked out of it, a different symbol, so
@@ -47,9 +44,7 @@ var besideTextRows = map[Name][]besideTextRow{
 	},
 }
 
-// MeasureBesideText returns the platform's measure of the named symbol beside
-// text of sizePt points. ok is false for a mark that the reference does not
-// hold.
+// ok is false for a mark that the reference does not hold.
 //
 // DERIVED: at a size that the reference does not hold, the fractions of the
 // nearest measured size apply, so the symbol scales with the text's cap
@@ -71,21 +66,17 @@ func MeasureBesideText(name Name, sizePt float32) (m BesideText, ok bool) {
 	}, true
 }
 
-// The vertical extent of each measured mark's drawing, in grid units. The
-// files state them as their contracts: the plus's upright runs the keyline
-// from unit 2.5 to 21.5, the check runs from its round cap's top at unit 5.8
-// to its turn at 17.99, and the looking glass runs MagnifyingGlassDrawingSize.
-// Each extent stands centred in the square to a tenth of a unit.
+// The extents are in grid units, and the mark files state them as their
+// contracts. Each extent stands centred in the square to a tenth of a unit.
 var drawnExtentUnits = map[Name]float64{
 	Plus:            19.0,
 	Check:           12.19,
 	MagnifyingGlass: MagnifyingGlassDrawingSize * gridUnits,
 }
 
-// DrawnHeightPx is the height in device pixels that the named mark covers in
-// a square of sizePx in this window. It is the drawing's extent on the grid,
-// scaled, and the band's whole widening, half of it past each edge. ok is
-// false for a mark whose extent the set does not state.
+// The height is the drawing's extent on the grid, scaled, and the band's whole
+// widening, half of it past each edge. ok is false for a mark whose extent the
+// set does not state.
 func DrawnHeightPx(gtx layout.Context, name Name, sizePx int) (float32, bool) {
 	units, ok := drawnExtentUnits[name]
 	if !ok {
@@ -95,9 +86,8 @@ func DrawnHeightPx(gtx layout.Context, name Name, sizePx int) (float32, bool) {
 	return float32(units*float64(sizePx)/gridUnits + w), true
 }
 
-// WideningPx is how much wider than the grid's band a banded mark's band is
-// drawn in a square of sizePx in this window, in device pixels. Half of it
-// reaches past each edge of the drawing.
+// In device pixels. Half of the widening reaches past each edge of the
+// drawing.
 func WideningPx(gtx layout.Context, sizePx int) float32 {
 	return float32(widening(gtx.Metric.PxPerDp, sizePx)) / 1000
 }

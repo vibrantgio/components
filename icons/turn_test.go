@@ -9,12 +9,8 @@ import (
 	"github.com/vibrantgio/components/icons"
 )
 
-// TestChevronDownIsChevronRightTurnedAQuarter reads the drawn extent of both
-// chevrons off a render at each size the library draws marks at. The
-// down-pointing chevron is the right-pointing figure turned a quarter, so its
-// extent is the right-pointing one's with width and height swapped. The box's
-// centre falls on a pixel corner at all three sizes, so the turn maps the
-// pixel grid onto itself and the two extents agree to the pixel.
+// The box's centre falls on a pixel corner at all three sizes, so the turn
+// maps the pixel grid onto itself and the two extents agree to the pixel.
 func TestChevronDownIsChevronRightTurnedAQuarter(t *testing.T) {
 	set := icons.New("darwin")
 	for _, px := range []int{16, 20, 24} {
@@ -30,8 +26,6 @@ func TestChevronDownIsChevronRightTurnedAQuarter(t *testing.T) {
 	}
 }
 
-// drawnExtent is the smallest rectangle that holds every pixel the mark
-// paints at px.
 func drawnExtent(t *testing.T, set *icons.Set, name icons.Name, px int) image.Rectangle {
 	t.Helper()
 	mark := set.Mark(name)

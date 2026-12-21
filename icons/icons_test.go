@@ -21,8 +21,6 @@ var (
 	black = color.NRGBA{A: 0xff}
 )
 
-// TestPlatformDrawingAnswersFirst is the hit half of the per-system rule: a
-// system the set carries a drawing for gets that drawing.
 func TestPlatformDrawingAnswersFirst(t *testing.T) {
 	got, ok := icons.New("darwin").Resolve(icons.SidebarLeft)
 	if !ok {
@@ -33,9 +31,6 @@ func TestPlatformDrawingAnswersFirst(t *testing.T) {
 	}
 }
 
-// TestFallbackAnswersWhereThereIsNoPlatformDrawing is the other half: a system
-// with no drawing of its own gets the one that serves every platform, rather
-// than another system's idiom or nothing at all.
 func TestFallbackAnswersWhereThereIsNoPlatformDrawing(t *testing.T) {
 	for _, goos := range []string{"windows", "linux", "freebsd", "js"} {
 		got, ok := icons.New(goos).Resolve(icons.SidebarLeft)
@@ -49,9 +44,6 @@ func TestFallbackAnswersWhereThereIsNoPlatformDrawing(t *testing.T) {
 	}
 }
 
-// TestTheSetResolvesForTheRunningSystem covers the default seam: the
-// package-level entry points answer for runtime.GOOS without being told what
-// that is, and without a build tag deciding it.
 func TestTheSetResolvesForTheRunningSystem(t *testing.T) {
 	if !icons.Has(icons.SidebarLeft) {
 		t.Fatalf("%q does not resolve on %s", icons.SidebarLeft, runtime.GOOS)
@@ -69,8 +61,6 @@ func TestTheSetResolvesForTheRunningSystem(t *testing.T) {
 	}
 }
 
-// TestUnknownNameHasNoMark: a name the set does not carry yields no painter on
-// any platform, which is what a control's icon slot reads as "no icon".
 func TestUnknownNameHasNoMark(t *testing.T) {
 	for _, goos := range []string{"darwin", "windows"} {
 		s := icons.New(goos)
@@ -83,8 +73,6 @@ func TestUnknownNameHasNoMark(t *testing.T) {
 	}
 }
 
-// TestNamesListEachMarkOnce: a name is one entry however many platform
-// drawings stand behind it.
 func TestNamesListEachMarkOnce(t *testing.T) {
 	got := icons.New("darwin").Names()
 	want := []icons.Name{icons.ArrowClockwise, icons.Check, icons.ChevronDown, icons.ChevronLeft, icons.ChevronPair, icons.ChevronRight, icons.Document, icons.Folder, icons.FolderPlus, icons.MagnifyingGlass, icons.Minus, icons.Plus, icons.SidebarLeft, icons.SquareAndArrowUp, icons.XmarkCircle}
@@ -98,8 +86,6 @@ func TestNamesListEachMarkOnce(t *testing.T) {
 	}
 }
 
-// TestRegisterFillsRegistry: the set goes into the registry the library
-// already has, under the keys resolution looks up, and as SVG.
 func TestRegisterFillsRegistry(t *testing.T) {
 	r := icon.New()
 	icons.Register(r)
@@ -119,8 +105,7 @@ func TestRegisterFillsRegistry(t *testing.T) {
 	}
 }
 
-// TestRegistriesDoNotShareDrawings: each registry gets its own parsed copies,
-// because a drawing is resized in place while its ops are built and two owners
+// A drawing is resized in place while its ops are built, and two owners
 // resizing one drawing would fight.
 func TestRegistriesDoNotShareDrawings(t *testing.T) {
 	a, b := icon.New(), icon.New()
@@ -134,11 +119,8 @@ func TestRegistriesDoNotShareDrawings(t *testing.T) {
 	}
 }
 
-// TestMarkRendersAtEverySizeItIsDrawnAt walks the whole path — name, platform
-// resolution, registry, built ops, rendered pixels — at the sizes the library
-// draws icons at. The second pass renders from ops built during the first, in
-// a later frame with a different op list, which is the case the cache exists
-// for.
+// The second pass renders from ops built during the first, in a later frame
+// with a different op list, which is the case the cache exists for.
 func TestMarkRendersAtEverySizeItIsDrawnAt(t *testing.T) {
 	set := icons.New("darwin")
 	for _, name := range set.Names() {
@@ -169,52 +151,26 @@ func TestMarkRendersAtEverySizeItIsDrawnAt(t *testing.T) {
 	}
 }
 
-// TestEveryMarkComesOutAtTheStrengthItsBandGives walks the set at all three
-// sizes and holds each mark to the deepest value its own drawing can reach.
-//
-// The set draws ONE measured band of 1.4 units, which is 1.40 px at 24 dp,
-// 1.17 at 20 and 0.93 at 16. Only the first of those covers a device pixel, so
-// at 24 dp a mark arrives at the control's own colour wherever a band's
-// leading edge stands on a whole unit or just under one, and at the two
-// smaller sizes it arrives there only where two bands cross, a figure is
-// solid, or a diagonal runs through a pixel's own centre. What each mark
-// reaches everywhere else is READ OFF THE RENDER and recorded below with the
-// arithmetic that gives it. A mark drawn differently moves its entry with it,
-// which is the point: the set may not quietly lose weight.
+// A mark drawn differently moves its entry with it, which is the point: the
+// set may not quietly lose weight.
 func TestEveryMarkComesOutAtTheStrengthItsBandGives(t *testing.T) {
 	// A shade this near the colour asked for is that colour: 0x14 of 0xff is
 	// under a hundredth of the light a white surface gives back.
 	const solid = 0x14
 
 	// A control's mark is not a symbol filling the mark box: the chevron pair
-	// is drawn at its MEASURED eight by eleven, which the library draws at
-	// 24 dp and nowhere else, and eight units of a 24-unit grid cannot hold a
-	// whole device pixel at 16 or 20. Its file says so; it is read at the
-	// size it is drawn at.
+	// is drawn at its MEASURED eight by eleven, which the library draws at 24
+	// dp and nowhere else, and eight units of a 24-unit grid cannot hold a
+	// whole device pixel at 16 or 20.
 	oneSize := map[icons.Name]bool{icons.ChevronPair: true}
 
-	// What each mark reaches where the band lands no whole device pixel.
+	// What each mark reaches where the band lands no whole device pixel, read
+	// off the render.
 	//
-	// The four figures that arrive at the colour everywhere are the ones with
-	// a solid junction in them: the plus's crossing, the folder's and the open
-	// folder's square corners, the arrow-clockwise mark's arrowhead. The document
-	// reaches it at 20 and 24 from its fold's two lines, which stand on 11 and
-	// 9.5; the magnifying-glass mark from the handle meeting the ring; the sidebar from
-	// the seam at 8.75, which lands at 24 dp alone.
-	//
-	// The diagonals are phase, not weight. A 45-degree band covers a whole
-	// device pixel only where a pixel's own centre lies on its centre line,
-	// and a pixel's centre stands at a half in both axes — so an arm running
-	// x+y = c reaches a whole pixel at 24 dp when c is a whole unit, at 20 dp
-	// when five sixths of it is, and at 16 dp when two thirds of it is. The
-	// check's arms run x-y = -8 and x+y = 26, whole at 24 dp and neither at
-	// the other two. The right- and left-pointing chevrons' arms are steeper
-	// than 45 degrees and stand on no such line at all; what carries them at 24 dp is the mitre at
-	// the apex, which is solid. The down-pointing chevron is the right-pointing
-	// one turned a quarter, and its render reads 0x38 at 20 dp, as the
-	// right-pointing one's does. The xmark-circle mark carries no band at all — a
-	// solid disc with a cross knocked out of it — so it arrives at the colour
-	// at every size, and its entry went with the bare cross it replaced.
+	// The diagonals are phase, not weight: a 45-degree band covers a whole
+	// device pixel only where a pixel's own centre lies on its centre line.
+	// The xmark-circle mark carries no band at all, so it arrives at the
+	// colour at every size.
 	reaches := map[icons.Name]map[int]int{
 		icons.Check:           {16: 0x80, 20: 0x5d},
 		icons.ChevronDown:     {20: 0x38},
@@ -262,8 +218,6 @@ func TestEveryMarkComesOutAtTheStrengthItsBandGives(t *testing.T) {
 	}
 }
 
-// TestMarkTakesTheColourItIsGiven: colour reaches the mark from the call site,
-// which is what keeps it out of the built ops.
 func TestMarkTakesTheColourItIsGiven(t *testing.T) {
 	mark := icons.New("windows").Mark(icons.SidebarLeft)
 	if mark == nil {
@@ -273,11 +227,8 @@ func TestMarkTakesTheColourItIsGiven(t *testing.T) {
 	red := color.NRGBA{R: 0xff, A: 0xff}
 	img := shoot(t, px, func(gtx layout.Context) { mark(gtx, px, red) })
 
-	// Every painted pixel has to be the colour asked for laid over white —
-	// the two channels the colour has none of stay equal to each other and
-	// never rise above the one it is made of. A curve's outermost pixels are
-	// barely tinted, so how much colour a pixel carries is not the test; that
-	// the colour is the right one is.
+	// A curve's outermost pixels are barely tinted, so how much colour a pixel
+	// carries is not the test; that the colour is the right one is.
 	var seen, solid int
 	for y := range px {
 		for x := range px {
@@ -302,14 +253,10 @@ func TestMarkTakesTheColourItIsGiven(t *testing.T) {
 	}
 }
 
-// listLine is a point inside the sidebar's topmost list line at 24 px, where
-// one grid unit is one pixel: the bar spans x 5.25 to 8.25 and y 7.5 to 9.
+// At 24 px one grid unit is one pixel: the bar spans x 5.25 to 8.25 and y 7.5
+// to 9.
 var listLine = image.Pt(6, 8)
 
-// TestPlatformDrawingsDifferOnScreen: resolution is not only a key. The two
-// sidebars are told apart at the pixels — the one drawn for macOS carries the
-// list lines that platform puts in a source list, and the fallback carries the
-// bare pane.
 func TestPlatformDrawingsDifferOnScreen(t *testing.T) {
 	const px = 24
 	shot := func(goos string) color.RGBA {
@@ -329,9 +276,6 @@ func TestPlatformDrawingsDifferOnScreen(t *testing.T) {
 	}
 }
 
-// TestFaintElementStaysFaint: a path authored with fill-opacity modulates the
-// control's colour instead of replacing it, which is how a faint element
-// survives being tinted.
 func TestFaintElementStaysFaint(t *testing.T) {
 	const px = 24
 	mark := icons.New("darwin").Mark(icons.SidebarLeft)
@@ -349,9 +293,8 @@ func TestFaintElementStaysFaint(t *testing.T) {
 	}
 }
 
-// TestOneMarkAtTwoSizesInOneFrame is the hazard the built ops are cached
-// against: the drawing behind a name is resized in place, so two sizes in one
-// frame would fight over it if they shared one.
+// The drawing behind a name is resized in place, so two sizes in one frame
+// would fight over it if they shared one.
 func TestOneMarkAtTwoSizesInOneFrame(t *testing.T) {
 	mark := icons.New("darwin").Mark(icons.SidebarLeft)
 	if mark == nil {
@@ -381,7 +324,6 @@ func TestOneMarkAtTwoSizesInOneFrame(t *testing.T) {
 	}
 }
 
-// shoot renders draw over white in a square of px and returns the pixels.
 func shoot(t *testing.T, px int, draw func(gtx layout.Context)) *image.RGBA {
 	t.Helper()
 	size := image.Pt(px, px)
@@ -392,7 +334,6 @@ func shoot(t *testing.T, px int, draw func(gtx layout.Context)) *image.RGBA {
 	})
 }
 
-// painted counts the pixels that are no longer the white they started as.
 func painted(img *image.RGBA) int {
 	var n int
 	b := img.Bounds()
@@ -406,12 +347,6 @@ func painted(img *image.RGBA) int {
 	return n
 }
 
-// TestMagnifyingGlassMarkIsDrawnWhereAFieldExpectsIt holds magnifying-glass.svg to the three
-// numbers a search field places it by: the drawing fills the set's 20-unit
-// allowance exactly, so it starts [icons.MagnifyingGlassDrawingOrigin] into the square
-// and is [icons.MagnifyingGlassDrawingSize] of it, and its lens is centred on
-// [icons.MagnifyingGlassLensCentre] rather than on the drawing's own middle.
-//
 // The lens's centre is read off the pixels the only way a raster offers it:
 // the lens's leftmost pixel stands on the row through its centre, and its
 // topmost pixel on the column through it. A drawing that moved the lens would
@@ -444,15 +379,10 @@ func TestMagnifyingGlassMarkIsDrawnWhereAFieldExpectsIt(t *testing.T) {
 	}
 }
 
-// TestXmarkCircleMarkIsDrawnWhereAFieldExpectsIt holds xmark-circle.svg to the two numbers
-// a search field places it by: the disc stands [icons.XmarkCircleDiscOrigin] into
-// the square and is [icons.XmarkCircleDiscSize] of it. The field places the mark by
-// the disc and not by the square, because the clearance the platform leaves
-// past it is measured to the disc's own last pixel.
-//
-// The knockout is read at the same time: the cross has to reach the surface
-// under the mark, and a mark that filled its disc solid would still land the
-// bounds above.
+// The field places the mark by the disc and not by the square, because the
+// clearance the platform leaves past it is measured to the disc's own last
+// pixel. A mark that filled its disc solid would still land the bounds, so the
+// knockout is read too.
 func TestXmarkCircleMarkIsDrawnWhereAFieldExpectsIt(t *testing.T) {
 	mark := icons.New("darwin").Mark(icons.XmarkCircle)
 	if mark == nil {
@@ -470,25 +400,20 @@ func TestXmarkCircleMarkIsDrawnWhereAFieldExpectsIt(t *testing.T) {
 		if drawn != want {
 			t.Errorf("at %d px the disc covered %v and the allowance it is authored to fill is %v", px, drawn, want)
 		}
-		// The cross is knocked out of the disc and not painted over it, so
-		// the middle of the mark reads the surface it stands on. At 24 dp the
-		// arms are 1.18 px across and the crossing is the one place a whole
-		// pixel stands inside them.
+		// At 24 dp the arms are 1.18 px across and the crossing is the one
+		// place a whole pixel stands inside them.
 		mid := px / 2
 		if px == 24 {
 			if c := img.RGBAAt(mid, mid); c.R < 0xf0 {
 				t.Errorf("at %d px the crossing reads %#02x, and the cross is knocked out to the surface under the mark", px, c.R)
 			}
 		}
-		// Nothing outside the disc is drawn: the cross is a hole in the
-		// figure, not a mark of its own reaching past it.
 		if c := img.RGBAAt(0, mid); c.R != 0xff {
 			t.Errorf("at %d px the square's leading edge reads %#02x on the mark's centre row, and the disc does not reach it", px, c.R)
 		}
 	}
 }
 
-// drawnBounds is the bounding box of everything the mark drew.
 func drawnBounds(img *image.RGBA) image.Rectangle {
 	out := image.Rectangle{}
 	b := img.Bounds()
@@ -508,8 +433,8 @@ func drawnBounds(img *image.RGBA) image.Rectangle {
 	return out
 }
 
-// leftmostDrawnRow is the row carrying the darkest pixel of the drawing's
-// leading column, which on a magnifier is the lens's left extreme.
+// On a magnifier the darkest pixel of the drawing's leading column is the
+// lens's left extreme.
 func leftmostDrawnRow(img *image.RGBA) int {
 	b := img.Bounds()
 	x := drawnBounds(img).Min.X
@@ -522,8 +447,8 @@ func leftmostDrawnRow(img *image.RGBA) int {
 	return row
 }
 
-// topmostDrawnColumn is leftmostDrawnRow's other axis: the column carrying the
-// darkest pixel of the drawing's top row, the lens's top extreme.
+// On a magnifier the darkest pixel of the drawing's top row is the lens's top
+// extreme.
 func topmostDrawnColumn(img *image.RGBA) int {
 	b := img.Bounds()
 	y := drawnBounds(img).Min.Y
@@ -536,39 +461,28 @@ func topmostDrawnColumn(img *image.RGBA) int {
 	return col
 }
 
-// within reports whether got is no further than slack from want. got is a
-// pixel's own centre, so a lens centred on a pixel boundary is within a pixel
-// of either neighbour.
+// got is a pixel's own centre, so a lens centred on a pixel boundary is within
+// a pixel of either neighbour.
 func within(got, want, slack float64) bool {
 	d := got - want
 	return d <= slack && -d <= slack
 }
 
-// sidebarPx are the sizes the library draws icons at, which is the range the
-// sidebar-left mark's pane is read at below.
+// The sizes the library draws icons at.
 var sidebarPx = []int{16, 20, 24}
 
-// TestSidebarLeftMarkKeepsTheMeasuredPane reads the sidebar-left mark's own geometry
-// off a render of it and holds it to the contract icons.SidebarLeftPane* states.
+// The reading is taken from the drawing that serves every platform.
+// TestTheMacDrawingIsTheSamePane holds the macOS drawing to the same pane,
+// which is why the list lines do not have to be read around here.
 //
-// The reading is taken from the drawing that serves every platform, which is
-// the pane and the seam and nothing else; the macOS drawing is held to the
-// same pane by TestTheMacDrawingIsTheSamePane below, which is why the list
-// lines do not have to be read around here.
-//
-// Coverage is linearised before it is read. Gio mixes the mark into the
-// surface in linear light and the capture stores the result encoded, so the
-// stored byte is not the coverage — the organization's macOS reference records
-// the same rule for reading a component's own capture. A band's edges then
-// come out exactly: a run's leading edge is its first covered column plus what
-// that column is missing, and its trailing edge is its last plus what that one
-// carries.
+// Coverage is linearised before it is read, because Gio mixes the mark into
+// the surface in linear light and the capture stores the result encoded.
 func TestSidebarLeftMarkKeepsTheMeasuredPane(t *testing.T) {
 	const (
 		paneTrailing = icons.SidebarLeftPaneLeading + icons.SidebarLeftPaneWidth
 		paneBottom   = icons.SidebarLeftPaneTop + icons.SidebarLeftPaneHeight
-		// The square's own centre, which stands inside the pane on both axes:
-		// below the top corners and above the bottom ones, and in the trailing
+		// The square's own centre stands inside the pane on both axes: below
+		// the top corners and above the bottom ones, and in the trailing
 		// column clear of the seam.
 		paneMiddle = 0.5
 	)
@@ -580,9 +494,8 @@ func TestSidebarLeftMarkKeepsTheMeasuredPane(t *testing.T) {
 		img := shoot(t, px, func(gtx layout.Context) { mark(gtx, px, black) })
 		cov := coverage(img)
 
-		// A row through the pane's middle crosses the two sides and the
-		// seam and nothing else: it runs below the top corners and above
-		// the bottom ones.
+		// The row runs below the top corners and above the bottom ones, so it
+		// crosses the two sides and the seam and nothing else.
 		rows := runs(cov.row(at(px, paneMiddle)))
 		if len(rows) != 3 {
 			t.Fatalf("%d px: a row through the pane crossed %d bands, want the two sides and the seam", px, len(rows))
@@ -591,8 +504,8 @@ func TestSidebarLeftMarkKeepsTheMeasuredPane(t *testing.T) {
 		checkBand(t, px, "the seam", rows[1], icons.SidebarLeftSeamLeading)
 		checkBand(t, px, "the trailing side", rows[2], paneTrailing-icons.SidebarLeftBand)
 
-		// A column through the pane's trailing half crosses the top and the
-		// bottom and neither the seam nor the list lines.
+		// A column through the pane's trailing half crosses neither the seam
+		// nor the list lines.
 		cols := runs(cov.col(at(px, paneMiddle)))
 		if len(cols) != 2 {
 			t.Fatalf("%d px: a column through the pane crossed %d bands, want the top and the bottom", px, len(cols))
@@ -602,10 +515,8 @@ func TestSidebarLeftMarkKeepsTheMeasuredPane(t *testing.T) {
 	}
 }
 
-// TestTheMacDrawingIsTheSamePane: the two drawings behind the name differ
-// inside the leading column and nowhere else. macOS adds the list lines that
-// platform puts in a source list; the pane, the band and the seam are one
-// figure on both, so a control swapping platforms swaps no geometry.
+// The pane, the band and the seam are one figure on both drawings, so a
+// control swapping platforms swaps no geometry.
 func TestTheMacDrawingIsTheSamePane(t *testing.T) {
 	fallback := icons.New("windows").Mark(icons.SidebarLeft)
 	mac := icons.New("darwin").Mark(icons.SidebarLeft)
@@ -615,8 +526,8 @@ func TestTheMacDrawingIsTheSamePane(t *testing.T) {
 	for _, px := range sidebarPx {
 		a := shoot(t, px, func(gtx layout.Context) { fallback(gtx, px, black) })
 		b := shoot(t, px, func(gtx layout.Context) { mac(gtx, px, black) })
-		// The leading column is the inner pane's leading edge to the
-		// seam's, and it is the only place the two are allowed to differ.
+		// The leading column is the only place the two drawings are allowed to
+		// differ.
 		lo := at(px, icons.SidebarLeftPaneLeading+icons.SidebarLeftBand)
 		hi := at(px, icons.SidebarLeftSeamLeading) + 1
 		for y := range px {
@@ -633,23 +544,15 @@ func TestTheMacDrawingIsTheSamePane(t *testing.T) {
 	}
 }
 
-// at converts a fraction of the mark's square to a pixel index in a square of
-// px. Truncating is what puts the square's centre on the pixel that straddles
-// it at every size the set is drawn at.
+// Truncating is what puts the square's centre on the pixel that straddles it
+// at every size the set is drawn at.
 func at(px int, fraction float64) int { return int(fraction * float64(px)) }
 
-// checkBand holds one run of covered pixels to a band of the set's weight
-// standing at lead, both stated as fractions of the mark's square.
+// lead is a fraction of the mark's square.
 //
 // A run of ONE covered pixel pins its width and nothing else: a band can fall
-// entirely inside a single device pixel, and the share that pixel carries says
-// how thick the band is without saying where inside it the band stands. Such a
-// run is held to its width and to both edges lying within the pixel, which is
-// all the raster offers.
-//
-// The band is a DEVICE width, so what is wanted here is the width the set's
-// own rule gives at this size — 1.32 px below 20 dp and 1.40 from 20 up — and
-// the grid's placement with half the widening spent outward on either edge.
+// entirely inside a single device pixel. Such a run is held to its width and
+// to both edges lying within the pixel, which is all the raster offers.
 func checkBand(t *testing.T, px int, what string, r run, lead float64) {
 	t.Helper()
 	// A band's edges land on eighths of a pixel at these sizes, and the
@@ -681,15 +584,12 @@ func checkBand(t *testing.T, px int, what string, r run, lead float64) {
 	}
 }
 
-// run is one band read off a line of coverage: where it begins and ends, in
-// pixels from the line's origin, how much of a pixel it covers, and which
-// pixels it lies on.
+// Its ends are in pixels from the line's origin.
 type run struct {
 	lead, trail, width float64
 	first, n           int
 }
 
-// runs splits a line of coverage into the bands that cover it.
 func runs(line []float64) []run {
 	var out []run
 	for i := 0; i < len(line); i++ {
@@ -714,8 +614,8 @@ func runs(line []float64) []run {
 	return out
 }
 
-// plane is one capture's coverage, a mark drawn in black on white read as the
-// share of each pixel the mark covers.
+// A mark drawn in black on white, read as the share of each pixel the mark
+// covers.
 type plane struct {
 	v    []float64
 	size int
@@ -731,10 +631,8 @@ func (p plane) col(x int) []float64 {
 	return out
 }
 
-// coverage reads a capture as coverage, linearising each channel first: the
-// rasterizer mixes the mark into the surface in linear light and the capture
-// stores the result encoded, so the stored byte is not the share of the pixel
-// the mark took.
+// Each channel is linearised first: the rasterizer mixes the mark into the
+// surface in linear light and the capture stores the result encoded.
 func coverage(img *image.RGBA) plane {
 	b := img.Bounds()
 	p := plane{size: b.Dx(), v: make([]float64, b.Dx()*b.Dy())}
@@ -746,7 +644,6 @@ func coverage(img *image.RGBA) plane {
 	return p
 }
 
-// linear is the light one channel of an sRGB-encoded capture carries.
 func linear(v uint8) float64 {
 	c := float64(v) / 255
 	if c <= 0.04045 {

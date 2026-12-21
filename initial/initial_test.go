@@ -57,7 +57,6 @@ func TestValue_SubsequentFrame(t *testing.T) {
 		calls := 0
 		v.GetOrSet(func() int { calls++; return 99 })
 
-		// Simulate many subsequent frames.
 		for range 100 {
 			got := v.GetOrSet(func() int { calls++; return 0 })
 			if got != 99 {
@@ -80,7 +79,7 @@ func TestValue_SubsequentFrame(t *testing.T) {
 
 	t.Run("IsSet remains true after Set", func(t *testing.T) {
 		var v initial.Value[int]
-		v.Set(0) // set to the zero value of int — should still be "set"
+		v.Set(0)
 		if !v.IsSet() {
 			t.Fatal("zero-value T after Set should still report IsSet=true")
 		}

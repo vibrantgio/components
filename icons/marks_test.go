@@ -10,9 +10,8 @@ import (
 	"gioui.org/unit"
 )
 
-// TestEveryMarkParses is the check that keeps the parse in Register and New
-// from ever failing on a released tree: the source ships inside the binary, so
-// a malformed or misnamed file is a broken build and this is where it breaks.
+// The source ships inside the binary, so a malformed or misnamed file is a
+// broken build and this test is where it breaks.
 func TestEveryMarkParses(t *testing.T) {
 	marks, err := loadMarks()
 	if err != nil {
@@ -36,8 +35,6 @@ func TestEveryMarkParses(t *testing.T) {
 	}
 }
 
-// TestEveryPlatformDrawingHasAFallback is the promise resolution rests on: a
-// name that answers on one operating system answers on all of them.
 func TestEveryPlatformDrawingHasAFallback(t *testing.T) {
 	marks, err := loadMarks()
 	if err != nil {
@@ -54,8 +51,6 @@ func TestEveryPlatformDrawingHasAFallback(t *testing.T) {
 	}
 }
 
-// TestRegistryKeyFromFileName pins the one registration mechanism the set has:
-// what a mark is called on disk is what it is called in the registry.
 func TestRegistryKeyFromFileName(t *testing.T) {
 	for _, tc := range []struct {
 		file    string
@@ -85,9 +80,6 @@ func TestRegistryKeyFromFileName(t *testing.T) {
 	}
 }
 
-// TestBuiltOpsAreKeyedBySizeAlone is the colour decision, asserted: painting
-// one mark in twenty colours builds it once, and only a new size builds it
-// again. A control animating its foreground therefore rebuilds nothing.
 func TestBuiltOpsAreKeyedBySizeAlone(t *testing.T) {
 	s := New("darwin")
 	mark := s.Mark(SidebarLeft)
@@ -110,15 +102,12 @@ func TestBuiltOpsAreKeyedBySizeAlone(t *testing.T) {
 		t.Errorf("three sizes built %d drawings, want 3", got)
 	}
 
-	// And a size already built is not built again.
 	mark(gtx, 16, black)
 	if got := s.built(); got != 3 {
 		t.Errorf("a size already drawn built %d drawings, want 3", got)
 	}
 }
 
-// TestNothingIsBuiltForAnEmptySquare: a control with no room for a symbol asks
-// for none, and gets no ops and no cache entry rather than a zero-sized one.
 func TestNothingIsBuiltForAnEmptySquare(t *testing.T) {
 	s := New("darwin")
 	mark := s.Mark(SidebarLeft)
@@ -132,7 +121,6 @@ func TestNothingIsBuiltForAnEmptySquare(t *testing.T) {
 
 var black = color.NRGBA{A: 0xff}
 
-// built reports how many drawings the set has built so far.
 func (s *Set) built() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

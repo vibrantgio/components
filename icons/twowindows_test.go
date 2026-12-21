@@ -11,12 +11,9 @@ import (
 	"github.com/vibrantgio/components/icons"
 )
 
-// TestTwoWindowsDrawFromOneSet draws one set from two goroutines, as two
-// windows of one application do. One window replays a drawing that the set
-// built before, while the other window makes the set build new sizes. Each
-// window's router decodes its frame, as the window does at each frame. Gio
-// reads a replayed drawing without the set's lock, so the race detector
-// reports a build that writes to memory that a replayed drawing uses.
+// Two goroutines draw one set, as two windows of one application do. Gio reads
+// a replayed drawing without the set's lock, so the race detector reports a
+// build that writes to memory that a replayed drawing uses.
 func TestTwoWindowsDrawFromOneSet(t *testing.T) {
 	s := icons.New("darwin")
 	mark := s.Mark(icons.SidebarLeft)
