@@ -26,11 +26,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// These interaction tests are white-box because tooltip exposes no
-// callbacks: visibility is "this state holds arbitration top". Tooltip has
-// no dismissal callback to assert against — the register is the visibility
-// — so the equivalent inspection happens here, against an Arbiter the test
-// owns.
+// The interaction tests are white-box: the tooltip has no dismissal callback
+// to assert against, and its visibility is "this state holds arbitration top".
+// So they inspect an Arbiter that the test owns.
 
 const intFrameW, intFrameH = 320, 240
 
@@ -67,14 +65,10 @@ func driveFrameAt(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.P
 	r.Frame(ops)
 }
 
-// hoverRig builds a live single-tooltip frame driver over its own Arbiter,
-// and returns the arbiter, the tooltip's state and the layout.Widget.
 func hoverRig(delay time.Duration) (*Arbiter, *tooltipState, layout.Widget) {
 	return hoverRigAt(delay, Top)
 }
 
-// hoverRigAt is hoverRig with the placement chosen, for the tests that need
-// the annotation to land on a particular side of the trigger.
 func hoverRigAt(delay time.Duration, p Placement) (*Arbiter, *tooltipState, layout.Widget) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	arb := NewArbiter()
@@ -85,9 +79,6 @@ func hoverRigAt(delay time.Duration, p Placement) (*Arbiter, *tooltipState, layo
 	}
 }
 
-// TestHoverEntryAfterDelayShows verifies Measurable (a): hover entry
-// followed by the delay elapsing takes arbitration top, which is what
-// "visible" means. Before the delay, the tooltip must not hold top.
 func TestHoverEntryAfterDelayShows(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	arb, st, w := hoverRig(delay)
@@ -96,18 +87,15 @@ func TestHoverEntryAfterDelayShows(t *testing.T) {
 	ops := new(op.Ops)
 	t0 := time.Unix(1700000000, 0)
 
-	// Frame 1: register the hover area. Nothing in the queue yet.
 	driveFrameAt(w, ops, r, intFrame, t0)
 	if arb.isTop(st) {
 		t.Fatalf("tooltip visible before any hover event; want hidden")
 	}
 
-	// Queue a pointer.Move at the frame centre (inside the trigger). The
-	// router synthesizes pointer.Enter into the hover gesture next frame.
+	// The router synthesizes pointer.Enter into the hover gesture on the next
+	// frame.
 	r.Queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(intFrameW/2, intFrameH/2), Source: pointer.Mouse})
 
-	// Frame 2 at t0: hover Enter consumed, st.entryAt = t0, delay not
-	// elapsed → still hidden.
 	driveFrameAt(w, ops, r, intFrame, t0)
 	if st.entryAt.IsZero() {
 		t.Fatalf("hover Enter did not start the dwell")
@@ -116,16 +104,12 @@ func TestHoverEntryAfterDelayShows(t *testing.T) {
 		t.Fatalf("tooltip visible before delay elapsed; want hidden")
 	}
 
-	// Frame 3 at t0+delay+1ms: delay elapsed → the tooltip claims top.
 	driveFrameAt(w, ops, r, intFrame, t0.Add(delay).Add(time.Millisecond))
 	if !arb.isTop(st) {
 		t.Fatalf("tooltip did not take arbitration top after the delay elapsed")
 	}
 }
 
-// TestHoverExitHides verifies Measurable (b): once the tooltip is shown,
-// hover Leave hides it — it releases top and the dwell latch resets, so a
-// re-entry can show it again.
 func TestHoverExitHides(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	arb, st, w := hoverRig(delay)
@@ -135,7 +119,6 @@ func TestHoverExitHides(t *testing.T) {
 	t0 := time.Unix(1700000000, 0)
 	tShown := t0.Add(delay).Add(time.Millisecond)
 
-	// Bring up the tooltip via the same sequence as (a).
 	driveFrameAt(w, ops, r, intFrame, t0)
 	r.Queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(intFrameW/2, intFrameH/2), Source: pointer.Mouse})
 	driveFrameAt(w, ops, r, intFrame, t0)
@@ -144,8 +127,6 @@ func TestHoverExitHides(t *testing.T) {
 		t.Fatalf("precondition failed: tooltip not shown after entry+delay")
 	}
 
-	// Move the pointer outside the trigger. The router emits Leave; the
-	// gesture flips to !hovered → active goes false → top is released.
 	r.Queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(4, 4), Source: pointer.Mouse})
 	driveFrameAt(w, ops, r, intFrame, tShown.Add(time.Millisecond))
 	if arb.isTop(st) {
@@ -156,12 +137,6 @@ func TestHoverExitHides(t *testing.T) {
 	}
 }
 
-// TestSecondTooltipDismissesFirst verifies Measurable (c): once tooltip A
-// is shown, another tooltip taking arbitration top hides A, and A does not
-// take it straight back. A's show condition is a level ("entry + delay is
-// in the past"), so without the claimed latch A would re-claim on its very
-// next layout and the two would trade the register every frame. One dwell,
-// one show.
 func TestSecondTooltipDismissesFirst(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	arb, st, w := hoverRig(delay)
@@ -171,7 +146,6 @@ func TestSecondTooltipDismissesFirst(t *testing.T) {
 	t0 := time.Unix(1700000000, 0)
 	tShown := t0.Add(delay).Add(time.Millisecond)
 
-	// Bring A up the same way.
 	driveFrameAt(w, ops, r, intFrame, t0)
 	r.Queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(intFrameW/2, intFrameH/2), Source: pointer.Mouse})
 	driveFrameAt(w, ops, r, intFrame, t0)
@@ -180,17 +154,14 @@ func TestSecondTooltipDismissesFirst(t *testing.T) {
 		t.Fatalf("precondition failed: tooltip A not shown after entry+delay")
 	}
 
-	// A second tooltip in the same set claims. Its dwell is simulated
-	// directly: only the claim matters to A, and A's contract is provable
-	// without a second live trigger.
+	// Its dwell is simulated directly: only the claim matters to A, and A's
+	// contract is provable without a second live trigger.
 	var other tooltipState
 	arb.claim(&other)
 	if arb.isTop(st) {
 		t.Fatalf("A still holds top after another tooltip claimed it")
 	}
 
-	// A stays hovered for several more frames and must stay hidden: the
-	// dwell it already spent does not buy it a second show.
 	now := tShown
 	for i := 0; i < 3; i++ {
 		now = now.Add(time.Millisecond)
@@ -200,8 +171,6 @@ func TestSecondTooltipDismissesFirst(t *testing.T) {
 		}
 	}
 
-	// Leaving and re-entering rearms it: the tooltip is not hidden forever,
-	// only for this dwell.
 	r.Queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(4, 4), Source: pointer.Mouse})
 	now = now.Add(time.Millisecond)
 	driveFrameAt(w, ops, r, intFrame, now)
@@ -214,14 +183,6 @@ func TestSecondTooltipDismissesFirst(t *testing.T) {
 	}
 }
 
-// TestOvertakenTooltipDoesNotStealBackInTheSameFrame is the tree-order half
-// of the latch. When the claimant sits earlier in the layout.Widget tree than the
-// incumbent, the incumbent lays out *after* losing top with its hover
-// unchanged and its dwell long since elapsed. A claim guarded on "am I visible" would take
-// top straight back, inside that same frame and after the claimant had
-// already painted — two tooltips on screen, every frame, which is exactly
-// the invariant this package exists to hold. Guarded on the dwell instead,
-// the incumbent stays down.
 func TestOvertakenTooltipDoesNotStealBackInTheSameFrame(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	arb, st, w := hoverRig(delay)
@@ -255,16 +216,6 @@ func TestOvertakenTooltipDoesNotStealBackInTheSameFrame(t *testing.T) {
 	}
 }
 
-// ---- The annotation is deferred ----
-//
-// The annotation's ops go through op.Defer, which puts them above every
-// sibling laid out after the trigger's slot for hit-testing as well as for
-// paint. These two hold the consequences: a tooltip carries no input of its
-// own, so nothing it covers loses its presses; and it leaves with its
-// trigger, so a trigger carried out of view takes the annotation with it.
-
-// pressCounter draws a solid rect, claims the presses that land on it, and
-// counts them.
 func pressCounter(tag *int, count *int, c color.NRGBA, size image.Point) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, c, clip.Rect{Max: size}.Op())
@@ -284,12 +235,9 @@ func pressCounter(tag *int, count *int, c color.NRGBA, size image.Point) layout.
 	}
 }
 
-// TestPressUnderTheAnnotationReachesWhatItCovers is the hit-order half of
-// the deferral. Deferred operations are topmost for input as well as for
-// paint, so a tooltip that claimed any pointer area would swallow the presses
-// meant for whatever it floats over — and a tooltip holds text only, never a
-// control, so it claims none. The press is aimed at a point inside the
-// annotation and inside the sibling under it, and the sibling gets it.
+// Deferred operations are topmost for input as well as for paint, so a tooltip
+// that claimed any pointer area would swallow the presses meant for whatever
+// it floats over.
 func TestPressUnderTheAnnotationReachesWhatItCovers(t *testing.T) {
 	const (
 		delay  = 50 * time.Millisecond
@@ -339,13 +287,8 @@ func TestPressUnderTheAnnotationReachesWhatItCovers(t *testing.T) {
 	}
 }
 
-// TestTriggerScrolledOutOfViewDismisses is the attachment's other half: the
-// annotation leaves with its trigger. The tooltip is laid out inside a
-// viewport that clips it, the pointer rests on the trigger, and then the
-// viewport scrolls the trigger away under a pointer that has not moved. The
-// trigger's hit area goes with the clip, the hover ends there, and the
-// annotation — which the deferral would otherwise have drawn outside the
-// viewport, since deferring drops the clip — goes with it.
+// Deferring drops the clip, so the deferral would draw the annotation outside
+// the viewport if the hover did not end with the clip.
 func TestTriggerScrolledOutOfViewDismisses(t *testing.T) {
 	const (
 		delay = 50 * time.Millisecond
@@ -378,9 +321,9 @@ func TestTriggerScrolledOutOfViewDismisses(t *testing.T) {
 		t.Fatalf("precondition failed: the annotation is not shown after entry + delay")
 	}
 
-	// Scroll the trigger clear of the viewport. The pointer does not move.
-	// The router re-runs its hit test at frame end and posts the Leave; the
-	// tooltip reads it on the frame after, which is where it lets go.
+	// The pointer does not move. The router re-runs its hit test at frame end
+	// and posts the Leave; the tooltip reads it on the frame after, which is
+	// where it lets go.
 	scrollY = viewH * 2
 	driveFrameAt(scene, ops, r, intFrame, tShown.Add(time.Millisecond))
 	driveFrameAt(scene, ops, r, intFrame, tShown.Add(2*time.Millisecond))
@@ -392,9 +335,6 @@ func TestTriggerScrolledOutOfViewDismisses(t *testing.T) {
 	}
 }
 
-// anchorRig builds a live anchored tooltip over its own Arbiter, with the
-// anchor the test moves: the caller draws its own trigger, and the tooltip
-// is told where it stands and nothing else.
 func anchorRig(delay time.Duration, box *image.Rectangle) (*Arbiter, *tooltipState, layout.Widget) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	arb := NewArbiter()
@@ -411,12 +351,6 @@ func anchorRig(delay time.Duration, box *image.Rectangle) (*Arbiter, *tooltipSta
 	}
 }
 
-// TestAnAnchoredTooltipTakesNoFocusOfItsOwn moves the keyboard through a
-// frame holding nothing but an anchored tooltip: the component registers no
-// focus tag, so there is nothing there to stop at. The thing
-// standing at the anchor is the caller's own control and is already in the
-// window's Tab order; a second tag over it would be an invisible stop
-// between the control and whatever follows it.
 func TestAnAnchoredTooltipTakesNoFocusOfItsOwn(t *testing.T) {
 	box := image.Rect(40, 40, 140, 56)
 	_, _, w := anchorRig(50*time.Millisecond, &box)
@@ -433,10 +367,6 @@ func TestAnAnchoredTooltipTakesNoFocusOfItsOwn(t *testing.T) {
 	}
 }
 
-// TestAnAnchoredTooltipStandsWhileItsAnchorDoes lays an anchored tooltip out
-// at a box and then at none: the anchor standing is what the component takes
-// for the trigger standing, since it hit-tests nothing of its own, and the
-// annotation leaves when the anchor does.
 func TestAnAnchoredTooltipStandsWhileItsAnchorDoes(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	box := image.Rect(40, 40, 140, 56)
@@ -468,12 +398,10 @@ func TestAnAnchoredTooltipStandsWhileItsAnchorDoes(t *testing.T) {
 	}
 }
 
-// liveTooltip subscribes a tooltip to a theme stream that stays open, as a
-// window's own does, and hands back the layout.Widget it emitted and the
-// subscription the caller can end. The stream is driven on a goroutine
-// scheduler, which is what a window's layer streams run on; the
-// layout.Widget comes over a channel so the frames the test then drives are
-// the only reader of it.
+// A theme stream that stays open stands in for a window's own. The stream is
+// driven on a goroutine scheduler, which is what a window's layer streams run
+// on; the layout.Widget comes over a channel so the frames the test then
+// drives are the only reader of it.
 func liveTooltip(t *testing.T, th rx.Observable[theme.Theme], props Props) (layout.Widget, rx.Subscription) {
 	t.Helper()
 	widgets := make(chan layout.Widget, 8)
@@ -492,12 +420,6 @@ func liveTooltip(t *testing.T, th rx.Observable[theme.Theme], props Props) (layo
 	}
 }
 
-// TestATooltipDroppedWhileUpReleasesWhatItHeld builds a tooltip the way a
-// caller that says one value per subscription does, shows it, and drops the
-// subscription while it is up. That tooltip is never laid out again and
-// cannot release the top it holds, so the next frame any tooltip of the set
-// asks who is top clears it; without that, the set would carry a holder
-// nothing can hide.
 func TestATooltipDroppedWhileUpReleasesWhatItHeld(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -529,7 +451,6 @@ func TestATooltipDroppedWhileUpReleasesWhatItHeld(t *testing.T) {
 	sub.Unsubscribe()
 	sub.Wait()
 
-	// The tooltip the caller built for the next value, sharing the set.
 	second, sub2 := liveTooltip(t, th, props("https://example.test/two"))
 	defer func() { sub2.Unsubscribe(); sub2.Wait() }()
 	driveFrameAt(second, ops, r, intFrame, t0.Add(time.Second))
@@ -538,12 +459,8 @@ func TestATooltipDroppedWhileUpReleasesWhatItHeld(t *testing.T) {
 	}
 }
 
-// TestATriggerWithAClickAreaOfItsOwnShowsTheTooltip wraps a control that
-// registers a pointer area of its own — a widget.Clickable, which passes no
-// event on — and rests the pointer on it. The tooltip's hover area is
-// registered over the control as a pass-through area, so the hover reaches
-// the tooltip and the tooltip shows after its delay, and a press and release
-// on the same spot are still delivered to the control and click it.
+// The trigger is a widget.Clickable, which registers a pointer area of its own
+// and passes no event on.
 func TestATriggerWithAClickAreaOfItsOwnShowsTheTooltip(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -592,8 +509,6 @@ func TestATriggerWithAClickAreaOfItsOwnShowsTheTooltip(t *testing.T) {
 	}
 }
 
-// firstWidget subscribes obs on a goroutine scheduler and returns the first
-// layout.Widget it emits, with the subscription the caller ends.
 func firstWidget(t *testing.T, obs rx.Observable[layout.Widget]) (layout.Widget, rx.Subscription) {
 	t.Helper()
 	widgets := make(chan layout.Widget, 8)
@@ -612,8 +527,7 @@ func firstWidget(t *testing.T, obs rx.Observable[layout.Widget]) (layout.Widget,
 	}
 }
 
-// tabFrame lays top out in the frame's upper half and a plain clickable
-// after it in the lower half, so a Tab that leaves the top half lands on a
+// The plain clickable in the lower half gives a Tab that leaves the top half a
 // tag the test can name.
 func tabFrame(top layout.Widget, after *widget.Clickable) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
@@ -630,13 +544,6 @@ func tabFrame(top layout.Widget, after *widget.Clickable) layout.Widget {
 	}
 }
 
-// TestTabThroughATooltippedButtonStopsOnce moves the keyboard through a
-// button wrapped in a tooltip and a control after it. The tooltip
-// registers no focus tag, so the first Tab stops on the button, the second
-// on the control after it, and the third wraps round to the button: one
-// stop for the button, none for its tooltip. While the button holds the focus the
-// tooltip reads that focus through Props.TriggerTag and is shown after its
-// delay; when the focus moves on it is hidden.
 func TestTabThroughATooltippedButtonStopsOnce(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -688,10 +595,6 @@ func TestTabThroughATooltippedButtonStopsOnce(t *testing.T) {
 	}
 }
 
-// TestATooltipOnATriggerThatIsNoControlIsNoTabStop moves the keyboard
-// through a tooltip whose trigger is a plain drawing and a control after it.
-// The trigger has no tag and the tooltip registers no tag either, so every
-// Tab stops on the control after it.
 func TestATooltipOnATriggerThatIsNoControlIsNoTabStop(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	_, _, tip := hoverRig(delay)
@@ -711,9 +614,6 @@ func TestATooltipOnATriggerThatIsNoControlIsNoTabStop(t *testing.T) {
 	}
 }
 
-// TestTheTextIsSetInTheSmallSystemFontRole pins the role the live path sets a
-// tooltip's text in: the platform sets a help tag's text at the small system
-// font size, not at a caption's.
 func TestTheTextIsSetInTheSmallSystemFontRole(t *testing.T) {
 	typ := tokens.DefaultTypography
 	got := textStyle(typ)

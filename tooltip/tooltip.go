@@ -1,101 +1,3 @@
-// Package tooltip provides the tooltip signal: it names a control or
-// explains another signal on demand, a small annotation floating beside
-// its trigger, appearing by itself after a short delay on hover or focus
-// and leaving when they do. It holds text only, never a control;
-// anything the user must operate is the job for a popover.
-//
-// Arbitration is frame state: a plain Arbiter written and read during
-// layout on the frame goroutine, in which a tooltip is visible exactly
-// while it holds top. See arbitration.go.
-//
-// The package follows the Composition contract: Tooltip is a callable Go
-// function consuming a components theme observable, returning a stream of
-// layout.Widget. The source is intentionally short and free of opaque
-// configuration — copy it into your own app and modify as needed.
-//
-// Colour: the platform's own names. A tooltip on this platform is the
-// window's own plane — windowBackgroundColor — with its text in labelColor,
-// and it is the same in both appearances. It carries no colour role of its
-// own.
-//
-// Its edge, its rim and its shadow are the help tag's, measured off
-// finder-help-tag-group-window-{light,dark}.png in the organization's macOS
-// reference: tokens.PlatformColors.HelpTagEdge and HelpTagShadow. The edge
-// is one pixel outside the bounds, the rim is on the bounds' first pixels
-// inwards, and the shadow is cast from the bounds moved down.
-//
-// THE FLOATING SURFACE PAINTS LAST. The trigger is drawn where the caller
-// put it; the annotation goes through op.Defer. patterns/popover's package
-// doc states the idiom and what deferral keeps and drops — this package
-// applies it unchanged. The annotation leaves with its trigger: it stands
-// only while the trigger holds hover or focus, and a trigger clipped out of
-// view is no longer hit-tested, so the hover ends there and takes the
-// annotation with it.
-//
-// The trigger is laid out the way layout.Center lays out its child: centred
-// in the minimum size the caller gives, and the tooltip reports the larger of
-// that minimum and the trigger, so a tooltip wrapped around a control takes
-// exactly the control's place. A caller that drew its own trigger says where
-// it stands with Props.Anchor instead.
-//
-// THE SURFACE IS PLACED IN THE AVAILABLE ROOM, NOT IN THE TRIGGER'S BOX. The
-// surface is placed adjacent to the trigger per Placement, outside the box the
-// trigger was laid out in. Its text is set on more lines where it is wider
-// than [MaxTextWidth] or than the available room holds, and no part of it is
-// left out. A component cannot see past its own
-// box: Gio passes it constraints and no readback of the transform or of the
-// clip its ancestors set, so where the trigger stands inside the window is
-// known only where the window was laid out. The available room is therefore
-// passed in, as components/picker's field does with its menu: Props.AvailableRoom
-// reports it, and inside it the surface takes the opposite side when the side
-// asked for has no room left and the opposite side holds it whole, is shifted
-// inward when it would otherwise cross the room's leading or trailing edge,
-// and sets its text on more lines where the room is narrower than the text.
-// With no room reported the surface keeps the side asked for and is bounded
-// by the window alone; an anchored tooltip with no room reported takes its frame as the
-// room.
-//
-// A LAYOUT THAT PLACES ITS CHILD AFTER MEASURING IT PLACES THE SURFACE. Where a
-// layout set [attachment.Surfaces] on the context, the trigger's offset inside
-// the window is decided only after the tooltip is laid out, so the surface is
-// not drawn then: the tooltip records it in the Surfaces, and the layout draws
-// it with [attachment.PlaceSurfacesAt] in the area moved by the offset it
-// placed its child at. Without Surfaces set the surface is drawn as the tooltip
-// is laid out. A layout between that layout and the tooltip that pushes an
-// offset moves the Surfaces and the available room together with
-// [attachment.AvailableRoomAt] before it lays its child out; a layout that
-// pushes an offset without moving them places the surface away from its
-// trigger. [attachment.WithAvailableRoom] is where a window sets the room, and
-// [attachment.PlacingFlex] is the flex that lays its children out and then
-// places their surfaces.
-//
-// Show/hide is instantaneous in this package; entrance/exit transitions
-// are deferred to a later Effects-integration goal. Touch long-press is out of
-// scope.
-//
-// THE HOVER AREA PASSES EVENTS THROUGH. A trigger that is a control registers
-// a pointer area of its own, and an area registered over another one takes
-// its events. The tooltip's hover area is registered after the trigger is
-// drawn, over it, as a pass-through area: the hover events are delivered to
-// the tooltip, and every pointer event is also delivered to the control under
-// it, so a button wrapped in a tooltip is both pressed and named.
-//
-// A TOOLTIP REGISTERS NO FOCUS TAG. It is a signal: it takes no focus and
-// adds no Tab stop, so a Tab through a tooltipped control stops on the
-// control once. A trigger that is a control is focused through the control's
-// own tag, and the tooltip reads that focus through Props.TriggerTag: Gio
-// delivers a focus event only to the tag that gains or loses the focus, so
-// the hover area cannot observe it, and a tag the tooltip registered to
-// observe it would be a Tab stop of its own. A trigger that is not a control
-// has no tag; its tooltip is shown on hover alone.
-//
-// AN ANCHORED TRIGGER IS THE CALLER'S. The component registers no hit area
-// over an anchor: the thing standing there is already a control of the
-// caller's own, hit-tested by whatever drew it, and a second area over it
-// would be a hover that competes with the real one. What an anchored
-// tooltip reads instead is the anchor itself — a non-empty rectangle is the
-// trigger standing, the empty rectangle is it gone — so a caller whose
-// trigger holds the pointer or the keyboard says so by saying where it is.
 package tooltip
 
 import (
@@ -123,23 +25,14 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// DefaultDelay is the show-after-entry delay applied when Props.Delay is
-// zero or negative. It resolves from the motion scale's slowest stop
-// (DurXSlow, 500 ms); the live path reads the same stop from
-// its Theme.Motion snapshot, so a themed motion scale retimes the delay.
+// It applies when Props.Delay is zero or negative.
 var DefaultDelay = tokens.Motion.DurXSlow
 
-// MaxTextWidth is the widest a tooltip's text is set. Text wider than this
-// is set on more lines, as the platform's help tag wraps its text.
-//
 // MEASURED: the widest text box of the platform's help tags with long text,
 // finder-help-tag-view-{light,dark}.png in the macOS reference. The View tag
 // is 264 px wide less 6 px of padding on each side, which is 252.
 var MaxTextWidth = unit.Dp(252)
 
-// Placement is the side of the trigger the tooltip surface is asked for. A
-// surface with no room left on that side of the available room takes the
-// opposite side when that one holds it whole; see drawSurface.
 type Placement = attachment.Side
 
 const (
@@ -149,89 +42,64 @@ const (
 	Right  = attachment.Right
 )
 
-// Props configures a Tooltip. Trigger must be non-nil unless Anchor says
-// where the trigger already stands; Text may be empty (the surface still
-// renders, but at minimum padded size).
+// Trigger must be non-nil unless Anchor says where the trigger already stands.
+// Text may be empty: the surface still renders, at its minimum padded size.
 type Props struct {
 	Text      string
 	Trigger   layout.Widget
 	Delay     time.Duration
 	Placement Placement
 
-	// Anchor is where the trigger already stands inside the frame, for a
-	// caller that has drawn its own trigger and wants nothing from this
-	// component but the annotation placed against it — a word in a
-	// paragraph, a cell of a table, anything whose place is a result of a
-	// layout this component did not run. It is read once a frame, because
-	// such a place moves with the wrapping and the scroll.
+	// A caller that has drawn its own trigger gives where it stands inside the
+	// frame. It is read once a frame, because such a place moves with the
+	// wrapping and the scroll. With an anchor, Props.Trigger is optional, and
+	// a trigger that is given is drawn at the anchor rather than centred.
 	//
-	// With an anchor the frame is no longer the trigger's own box: the
-	// trigger is where the anchor says and the frame is whatever room the
-	// caller gave, which is what lets the annotation take the side of the
-	// trigger that has room (see drawSurface). Props.Trigger is then
-	// optional, and a trigger that is given is drawn at the anchor rather
-	// than centred.
+	// The component registers no area over the anchor and hit-tests nothing:
+	// the caller's control is hit-tested by whatever drew it, and a second
+	// area over it would be a hover that competes with the real one. A caller
+	// lays an anchored tooltip out while its own trigger holds the pointer or
+	// the keyboard, and gives the empty rectangle when it holds neither. An
+	// empty anchor is the trigger gone, and the annotation leaves with it.
 	//
-	// The anchor is also what says the trigger is there at all: the
-	// component registers no area over it and hit-tests nothing, so an
-	// anchor that comes back empty is the trigger gone and the annotation
-	// leaves with it. A caller lays an anchored tooltip out while its own
-	// trigger holds the pointer or the keyboard, and gives the empty
-	// rectangle when it holds neither.
-	//
-	// A nil Anchor lays Props.Trigger out as layout.Center does, which is
-	// what a tooltip wrapping its own control wants.
+	// A nil Anchor lays Props.Trigger out as layout.Center does.
 	Anchor func(gtx layout.Context) image.Rectangle
 
-	// TriggerTag is the focus tag of the control the unanchored trigger is —
-	// for a button, the *widget.Clickable passed as its Props.Clickable.
-	// While that tag holds the focus the tooltip is shown as it is on hover.
-	// The tooltip only reads the focus: it registers no tag of its own, so
-	// the control stays the one Tab stop. Nil for a trigger that is not a
-	// control, which is then shown on hover alone. An anchored tooltip does
-	// not read it; its anchor says when the trigger holds the keyboard.
+	// For a button, it is the *widget.Clickable passed as its Props.Clickable.
+	// The tooltip only reads the focus: Gio delivers a focus event only to the
+	// tag that gains or loses the focus, so the hover area cannot observe it,
+	// and a tag the tooltip registered to observe it would be a Tab stop of
+	// its own. Nil is for a trigger that is not a control, which is then shown
+	// on hover alone. An anchored tooltip does not read it; its anchor says
+	// when the trigger holds the keyboard.
 	TriggerTag event.Tag
 
-	// AvailableRoom, if non-nil, is asked on every frame the surface is
-	// drawn for the rectangle the surface may occupy, in the coordinates the
-	// tooltip is laid out in: the trigger's box, or the anchor, lies inside
-	// it, and the rest of it is the space around the trigger up to the
-	// window's edges. The surface takes the side with room inside it, is kept
-	// inside its sides, and sets its text on more lines where the room is
-	// narrower than the text.
+	// If non-nil, it is asked on every frame the surface is drawn for the
+	// rectangle the surface may occupy, in the coordinates the tooltip is laid
+	// out in: the trigger's box, or the anchor, lies inside it.
 	//
-	// The caller is asked because a component cannot see past its own box;
-	// the rectangle is measured where the window was laid out, not picked.
+	// The caller is asked because a component cannot see past its own box: Gio
+	// passes it constraints and no readback of the transform or of the clip
+	// its ancestors set. The rectangle is measured where the window was laid
+	// out, not picked.
 	//
 	// Nil leaves an unanchored surface on the side asked for, with its text
-	// set up to MaxTextWidth, bounded by the window alone; an anchored one with nil takes the
-	// frame it is laid out in as its room.
+	// set up to MaxTextWidth, bounded by the window alone; an anchored one
+	// with nil takes the frame it is laid out in as its room.
 	AvailableRoom func(gtx layout.Context) image.Rectangle
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave
-	// it nil in normal use: the tooltip then shapes its text with the
-	// theme's shaper (Typography.Shaper()), which is built once for the
-	// process and shared by every component reading that typography — the
-	// cache lives behind the Typography value, so it survives the copy this
-	// component's map function makes of it. Set it only when this instance
-	// must shape with a different shaper than the theme provides.
-	//
-	// A shaper is not safe to use from two goroutines; Gio lays every
-	// layout.Widget out on the one goroutine that runs the event loop,
-	// which is what makes sharing it correct. See theme/tokens.Typography.Shaper.
+	// Nil uses the theme's shaper. A shaper is not safe to use from two
+	// goroutines; Gio lays every layout.Widget out on the one goroutine that
+	// runs the event loop, which makes sharing it correct.
 	Shaper *text.Shaper
 
-	// Surface is the opaque fill the tooltip stands on. The edge and the
-	// shadow are black at a coverage, and the platform composites them on
-	// this fill in encoded sRGB. The zero value — no colour — is the
-	// window's own plane, which is what a floating surface stands over on
-	// this platform.
+	// The tooltip stands on this opaque fill. The edge and the shadow are
+	// black at a coverage, and the platform composites them on this fill in
+	// encoded sRGB. The zero value is the window's own plane.
 	Surface color.NRGBA
 
-	// Arbiter is the set of tooltips this one arbitrates within: showing it
-	// hides whichever tooltip of the same set was up. Give each window its
-	// own (see Arbiter). A nil Arbiter gets this tooltip one of its own, so
-	// it arbitrates with nobody: sharing is the explicit act.
+	// Give each window its own. A nil Arbiter gets this tooltip one of its
+	// own, so it arbitrates with nobody.
 	Arbiter *Arbiter
 }
 
@@ -239,24 +107,21 @@ type resolvedTokens struct {
 	platform tokens.PlatformColors
 	spacing  tokens.SpacingScale
 	radius   tokens.RadiusScale
-	style    tokens.TextStyle // the Small system font role: typeface, weight, size, line height
-	shaper   *text.Shaper     // the theme's shaper; nil in the Render path
-	// delay is the show-after-entry delay, the motion scale's DurXSlow
-	// stop. Props.Delay overrides it per instance.
-	delay time.Duration
+	style    tokens.TextStyle
+	shaper   *text.Shaper // nil in the Render path
+	delay    time.Duration
 }
 
-// textStyle is the text style a tooltip is set in: the Small system font role,
-// as the platform sets a help tag's text.
 func textStyle(typ tokens.Typography) tokens.TextStyle { return typ.SmallSystemFont }
 
-// Tooltip returns an rx.Observable[layout.Widget] that emits a new one
-// whenever the theme changes. State (the arbitration set and hold, hover
-// gesture, dwell stamp) persists across emissions in the rx.Defer scope.
+// Where a layout set [attachment.Surfaces] on the context, the trigger's
+// offset inside the window is decided only after the tooltip is laid out, so
+// the surface is not drawn then: the tooltip records it in the Surfaces. A
+// layout between that layout and the tooltip that pushes an offset moves the
+// Surfaces and the available room together with [attachment.AvailableRoomAt]
+// before it lays its child out. A layout that pushes an offset without moving
+// them places the surface away from its trigger.
 func Tooltip(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widget] {
-	// Flatten the nested theme observables into a concrete snapshot. The
-	// typography emission supplies both the Small system font text style and the
-	// theme's cached shaper; the motion emission supplies the show delay.
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
 			rx.CombineLatest5(t.Platform, t.Spacing, t.Radius, t.Typography, t.Motion),
@@ -274,11 +139,8 @@ func Tooltip(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Wi
 		)
 	})
 	return func(observe rx.Observer[layout.Widget], sched rx.Scheduler, sub rx.Subscriber) {
-		// rx.Defer's scope with a teardown: the state is per subscription,
-		// and a subscription that goes while its tooltip is up has to say
-		// so, or the arbiter it is top of would hold a tooltip nothing can
-		// hide. The flag is read on the next frame a tooltip of that set
-		// lays out; see [Arbiter].
+		// A subscription that goes while its tooltip is up has to say so, or
+		// the arbiter it is top of would hold a tooltip nothing can hide.
 		st := newState(props)
 		// A stream that ran out is not a tooltip that went: the last
 		// layout.Widget it emitted is still the caller's and is still laid
@@ -291,9 +153,6 @@ func Tooltip(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Wi
 			}
 		})
 		widgets := rx.Map(resolved, func(tok resolvedTokens) layout.Widget {
-			// Props.Shaper is an explicit override; the theme's shaper is
-			// the default. Same for Props.Delay over the theme's motion
-			// stop.
 			shaper := props.Shaper
 			if shaper == nil {
 				shaper = tok.shaper
@@ -315,19 +174,14 @@ func Tooltip(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Wi
 	}
 }
 
-// Render produces a layout.Widget for a tooltip with pre-resolved tokens
-// and an explicit shown flag. Intended for golden-image testing and
-// static demonstrations; production code should use Tooltip, which reads
-// the shaper and the same text style off the theme. The returned layout.Widget
-// performs no input handling or arbitration: pass shown=true to render
-// the trigger plus the floating surface, shown=false to render only the
-// trigger.
+// The returned layout.Widget performs no input handling or arbitration: pass
+// shown=true to render the trigger plus the floating surface, shown=false to
+// render only the trigger. Production code uses Tooltip, which reads the
+// shaper and the same text style off the theme.
 //
-// style is the Small system font role's whole text style — typeface, weight,
-// size and line height all reach the shaper, exactly as they do on the
-// live path. Pass tokens.DefaultTypography.SmallSystemFont for the default
-// desktop look. There is no density parameter: a tooltip surface wraps
-// its text and sizes no control.
+// Pass tokens.DefaultTypography.SmallSystemFont as style for the default
+// desktop look. There is no density parameter: a tooltip surface wraps its
+// text and sizes no control.
 func Render(
 	shaper *text.Shaper,
 	props Props,
@@ -343,32 +197,29 @@ func Render(
 	}
 }
 
-// tooltipState holds this tooltip's arbitration set, the hover tracker, and
-// the dwell timer's start and latch. One instance is owned by each Tooltip
-// subscription. Its address is also the tooltip's identity inside the
-// Arbiter — and, because a tooltip is visible exactly while it holds top,
-// that identity is the whole of its visible state: there is no shown flag
-// here to fall out of step with the arbiter.
+// One instance is owned by each Tooltip subscription. Its address is the
+// tooltip's identity inside the Arbiter. A tooltip is visible exactly while it
+// holds top, so that identity is the whole of its visible state: no shown flag
+// here can fall out of step with the arbiter.
 type tooltipState struct {
 	arb *Arbiter
 
-	// dropped says this tooltip's subscription is gone. It is set from
-	// whichever goroutine unsubscribed — a caller that rebuilds its tooltip
-	// for every value it says does so from its own stream — and read on the
-	// frame goroutine, which is the one that then drops the arbitration this
-	// tooltip was holding when it went. See [Arbiter].
+	// It is set from whichever goroutine unsubscribed: a caller that rebuilds
+	// its tooltip for every value it says does so from its own stream. It is
+	// read on the frame goroutine, which then drops the arbitration this
+	// tooltip was holding when it went. The flag is an atomic because the two
+	// ends are two goroutines; the Arbiter's top stays a plain field written
+	// only during layout.
 	dropped atomic.Bool
 
-	// entryAt is when hover/focus entry happened, zero while the trigger
-	// has neither. It is both the dwell timer's start and the edge
-	// detector for entry and exit.
+	// entryAt is zero while the trigger has neither hover nor focus. It is
+	// both the dwell timer's start and the edge detector for entry and exit.
 	entryAt time.Time
-	// claimed says this dwell has already had its turn at the arbiter. The
-	// dwell test is a level — "entryAt + delay is in the past" stays true
-	// for as long as the pointer sits still — so without a latch a tooltip
+	// The dwell test is a level, "entryAt + delay is in the past", which stays
+	// true for as long as the pointer sits still. So without a latch a tooltip
 	// hidden by a later claimant would take top straight back on its next
-	// layout, and the two would trade the register every frame. One dwell
-	// buys one show; a fresh entry buys the next.
+	// layout, and the two would trade the register every frame. One dwell buys
+	// one show; a fresh entry buys the next.
 	claimed bool
 
 	hov gesture.Hover
@@ -382,9 +233,6 @@ func newState(props Props) *tooltipState {
 	return &tooltipState{arb: arb}
 }
 
-// drawTooltip runs the per-frame logic: process hover/focus events,
-// update entry-time and arbitration state, paint the trigger, and (when
-// shown) paint the floating surface.
 func drawTooltip(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -396,18 +244,13 @@ func drawTooltip(
 ) layout.Dimensions {
 	frame := gtx.Constraints.Max
 
-	// 1. Record the trigger into a macro to measure its dims; place it
-	//    centred in the minimum size, or where Props.Anchor says it already
-	//    is. The trigger's rect is the basis for both the hit area
-	//    registered for hover/focus and the surface positioning math below.
 	triggerDims, triggerPos, triggerOps, size := placeTrigger(gtx, props, frame)
 	triggerRect := image.Rectangle{Min: triggerPos, Max: triggerPos.Add(triggerDims.Size)}
 
-	// 2. Drain the hover events and read the trigger's focus. The drain
-	//    must happen before the hit-area registration in step 4, so the
-	//    gesture reflects this frame's state. An anchored trigger is
-	//    hit-tested by nothing here: the caller owns it, and the anchor standing is the
-	//    whole of what this component knows about it.
+	// The drain happens before the hit-area registration below, so the gesture
+	// reflects this frame's state. An anchored trigger is hit-tested by
+	// nothing here: the caller owns it, and the anchor standing is the whole
+	// of what this component knows about it.
 	var active bool
 	switch {
 	case !live:
@@ -419,47 +262,34 @@ func drawTooltip(
 		active = hovered || focused
 	}
 
-	// 3. Dwell timer and arbitration. Both are frame state, written and
-	//    read here on the goroutine that will draw the result: the timer
-	//    runs on gtx.Now and the claim is a store into a plain value.
-	//    Nothing polls "am I still top" — losing top is not an event this
-	//    tooltip has to notice, because holding it is the only thing that
-	//    makes it paint. See arbitration.go.
+	// Nothing polls "am I still top": losing top is not an event this tooltip
+	// has to notice, because holding it is the only thing that makes it paint.
 	if live {
 		switch {
 		case active && st.entryAt.IsZero():
-			// Hover/focus entry: start the dwell and schedule a redraw at
-			// entry+delay so we wake to show even when no other input
-			// arrives.
+			// The redraw at entry+delay wakes the tooltip to show even when no
+			// other input arrives.
 			st.entryAt = gtx.Now
 			st.claimed = false
 			gtx.Execute(op.InvalidateCmd{At: st.entryAt.Add(delay)})
 		case !active && !st.entryAt.IsZero():
-			// Hover/focus exit: end the dwell and give up top. release is a
-			// no-op for a tooltip that was already overtaken, so a
-			// straggler on its way out cannot hide its successor.
 			st.entryAt = time.Time{}
 			st.claimed = false
 			st.arb.release(st)
 		}
-		// The dwell has run out: take top, which hides whichever tooltip
-		// held it. Guarded by claimed rather than by "am I visible" — the
-		// dwell test is a level, and one dwell buys exactly one show. See
-		// tooltipState.claimed.
+		// The guard is claimed rather than "am I visible": the dwell test is a
+		// level, and one dwell buys exactly one show.
 		if active && !st.claimed && !gtx.Now.Before(st.entryAt.Add(delay)) {
 			st.claimed = true
 			st.arb.claim(st)
 		}
 	}
 
-	// 4. Paint the trigger at its offset. When live and unanchored, the
-	//    hover gesture is then registered over it, clipped to the trigger
-	//    rect, in a pass-through area: registered after the trigger, the
-	//    area is above the trigger's own areas in the hit order, so
-	//    Enter/Leave are delivered to the tooltip, and passing through,
-	//    every pointer event is also delivered to the control drawn under
-	//    it. An anchored trigger gets no area: it is the caller's own
-	//    control, already hit-tested.
+	// Registered after the trigger, the hover area is above the trigger's own
+	// areas in the hit order, so Enter and Leave are delivered to the tooltip.
+	// It passes through, so every pointer event is also delivered to the
+	// control drawn under it. An anchored trigger gets no area: it is the
+	// caller's own control, already hit-tested.
 	{
 		triggerOff := op.Offset(triggerPos).Push(gtx.Ops)
 		triggerOps.Add(gtx.Ops)
@@ -473,9 +303,6 @@ func drawTooltip(
 		triggerOff.Pop()
 	}
 
-	// 5. Surface, only while this tooltip holds arbitration top. Visibility
-	//    is read straight off the arbiter rather than mirrored in a flag
-	//    beside it.
 	if st.arb.isTop(st) {
 		placeSurface(gtx, shaper, props, tok, triggerRect, frame)
 	}
@@ -483,9 +310,8 @@ func drawTooltip(
 	return layout.Dimensions{Size: size}
 }
 
-// drawStatic is the input-free variant used by Render: skips event
-// processing and arbitration, but mirrors the layout math so the static
-// frame matches the live frame at shown=true.
+// It mirrors the layout math of drawTooltip, so the static frame matches the
+// live frame at shown=true.
 func drawStatic(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -507,14 +333,12 @@ func drawStatic(
 	return layout.Dimensions{Size: size}
 }
 
-// placeTrigger records the trigger and says where it stands and what size
-// the tooltip reports: centred in the minimum size, which is what a tooltip
-// that wraps its own control does (layout.Center's rule, so it reports the
-// larger of the minimum and the trigger), or at Props.Anchor, which is what a
-// caller that drew its own trigger says, reporting the whole frame. An
-// anchored trigger takes the anchor's size whether or not there is a
-// Props.Trigger to draw at it, because the anchor is the box the pointer is
-// tested against and the annotation is placed beside.
+// Centred in the minimum size, the tooltip reports the larger of the minimum
+// and the trigger, as layout.Center does, so a tooltip wrapped around a
+// control takes exactly the control's place. An anchored tooltip reports the
+// whole frame. An anchored trigger takes the anchor's size whether or not
+// there is a Props.Trigger to draw at it, because the anchor is the box the
+// pointer is tested against and the annotation is placed beside.
 func placeTrigger(gtx layout.Context, props Props, frame image.Point) (layout.Dimensions, image.Point, op.CallOp, image.Point) {
 	var anchor image.Rectangle
 	if props.Anchor != nil {
@@ -539,14 +363,12 @@ func placeTrigger(gtx layout.Context, props Props, frame image.Point) (layout.Di
 	return dims, image.Pt((size.X-dims.Size.X)/2, (size.Y-dims.Size.Y)/2), call, size
 }
 
-// unbounded is the extent a surface with no available room reported is laid
-// out in: wide and tall enough that a one-line annotation is never shortened
-// by it.
+// A surface with no available room reported is laid out in this extent: wide
+// and tall enough that a one-line annotation is never shortened by it.
 const unbounded = 1 << 20
 
-// availableRoom says where the surface may stand, in the tooltip's own
-// coordinates, and whether any bound is known: the room the caller reports,
-// else an anchored tooltip's frame, else no bound.
+// The room is in the tooltip's own coordinates. The bool reports whether any
+// bound is known.
 func availableRoom(gtx layout.Context, props Props, frame image.Point) (image.Rectangle, bool) {
 	switch {
 	case props.AvailableRoom != nil:
@@ -557,10 +379,6 @@ func availableRoom(gtx layout.Context, props Props, frame image.Point) (image.Re
 	return image.Rect(-unbounded, -unbounded, unbounded, unbounded), false
 }
 
-// placeSurface draws the surface at once in the available room the props
-// report, or, where a layout set [attachment.Surfaces] on the context, records
-// it there to be drawn in the area that layout passes to
-// [attachment.PlaceSurfaces].
 func placeSurface(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -578,14 +396,12 @@ func placeSurface(
 	drawSurface(gtx, shaper, props, tok, triggerRect, area, bounded)
 }
 
-// drawSurface paints the tooltip with the text inside, positioned adjacent
-// to triggerRect per props.Placement inside area, the available room;
-// bounded says whether area is a bound at all. The surface has the window's
-// own plane as its fill, and the help tag's edge, rim and shadow.
+// area is the available room, and bounded says whether area is a bound at all.
 //
 // Everything it draws is recorded and handed to op.Defer, so the annotation
-// paints above every sibling the window lays out after the trigger's slot
-// (see the package doc).
+// paints above every sibling the window lays out after the trigger's slot. A
+// trigger clipped out of view is no longer hit-tested, so the hover ends there
+// and takes the annotation with it.
 func drawSurface(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -602,13 +418,6 @@ func drawSurface(
 	padV := gtx.Dp(unit.Dp(tok.spacing.S1))
 	gap := gtx.Dp(unit.Dp(tok.spacing.S1))
 
-	// Pre-record the text so it can be replayed inside the surface at a known
-	// offset after measuring it.
-	//
-	// THE TEXT IS SET ON MORE LINES, NEVER SHORTENED. The text is at most
-	// MaxTextWidth wide, and never wider than the room holds less the
-	// surface's padding and its gap on both sides. Text wider than that is
-	// set on as many lines as it takes, and no part of it is left out.
 	textMax := image.Pt(gtx.Dp(MaxTextWidth), unbounded)
 	if bounded {
 		textMax.X = max(min(textMax.X, area.Dx()-2*padH-2*gap), 0)
@@ -631,18 +440,11 @@ func drawSurface(
 		surfH = minH
 	}
 
-	// THE SURFACE TAKES THE SIDE WITH ROOM AND STAYS INSIDE THE ROOM'S SIDES,
-	// by the recipe every floating surface is placed with: a trigger near the
-	// far edge of the available room leaves the side asked for too short to
-	// hold the annotation, and the annotation takes the opposite side when
-	// that one holds it whole, or the side with more room when neither does.
-	// Above or below a trigger near a side of the
-	// room, a surface centred on that trigger is shifted inward until it is
-	// inside, as the platform does with an annotation against a word near a
-	// margin, and it keeps the step from the room's side that it keeps from
-	// its own trigger, since a surface laid flush against the edge reads as a
-	// thing cut off by it. With no room reported there is no side to keep
-	// inside.
+	// Above or below a trigger near a side of the room, a surface centred on
+	// that trigger is shifted inward until it is inside, as the platform does
+	// with an annotation against a word near a margin. It keeps the step from
+	// the room's side that it keeps from its own trigger, since a surface laid
+	// flush against the edge reads as a thing cut off by it.
 	size := image.Pt(surfW, surfH)
 	side := attachment.TakeSide(triggerRect, size, props.Placement, gap, area)
 	placed := attachment.Beside(triggerRect, size, side, gap)
@@ -681,8 +483,6 @@ func drawSurface(
 	op.Defer(gtx.Ops, floating.Stop())
 }
 
-// roundedInset is the surface's bounds, size wide and tall, moved in by
-// inset on every side, with its corner radius r reduced by the same inset.
 func roundedInset(size image.Point, r, inset int) clip.RRect {
 	ri := max(r-inset, 0)
 	return clip.RRect{

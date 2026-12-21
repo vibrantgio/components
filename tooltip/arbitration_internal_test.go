@@ -2,10 +2,6 @@ package tooltip
 
 import "testing"
 
-// TestArbiterClaimHidesIncumbent verifies that claiming the arbiter is the
-// whole of the incumbent's dismissal: visibility is read directly off the
-// arbiter rather than mirrored beside it, so the claim itself hides
-// whoever held top before it.
 func TestArbiterClaimHidesIncumbent(t *testing.T) {
 	var a, b tooltipState
 
@@ -20,16 +16,12 @@ func TestArbiterClaimHidesIncumbent(t *testing.T) {
 		t.Fatalf("after b's claim: isTop(a) = %v, isTop(b) = %v; want false, true", arb.isTop(&a), arb.isTop(&b))
 	}
 
-	// Re-claiming by the holder is idempotent.
 	arb.claim(&b)
 	if !arb.isTop(&b) {
 		t.Fatalf("re-claim by the holder lost top")
 	}
 }
 
-// TestArbiterReleaseOnlyByHolder covers the departing straggler: a tooltip
-// that was overtaken and then loses hover must not hide the tooltip that
-// replaced it.
 func TestArbiterReleaseOnlyByHolder(t *testing.T) {
 	var a, b tooltipState
 	arb := NewArbiter()
@@ -46,10 +38,6 @@ func TestArbiterReleaseOnlyByHolder(t *testing.T) {
 	}
 }
 
-// TestNilArbiterArbitratesAlone verifies that a Props with no Arbiter gets
-// one of its own, so two of them arbitrate with nobody rather than sharing
-// state. The scope a lock-free value is safe at is one window, and the only
-// way to reach that scope is to say so.
 func TestNilArbiterArbitratesAlone(t *testing.T) {
 	first, second := newState(Props{}), newState(Props{})
 	if first.arb == nil || second.arb == nil {

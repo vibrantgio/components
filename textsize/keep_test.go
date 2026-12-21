@@ -15,8 +15,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// A new State that keeps the same file has the choice of the last launch,
-// and the bound items follow it.
 func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app", "textsize.json")
 
@@ -41,8 +39,6 @@ func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 		t.Error("after the new launch Actual Size is disabled, want it enabled away from the platform's text size")
 	}
 
-	// SetTo, the keys and the menu write the same file, and the
-	// file ends with the last change.
 	second.Update(textsize.SetTo(tokens.TextSizeSmallest))
 	w := &window{s: second, r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()
@@ -54,8 +50,6 @@ func TestTheChoiceIsTheSameAfterANewLaunch(t *testing.T) {
 	}
 }
 
-// A damaged file gives the platform's text size, and a kept value outside
-// the range gives the nearest end.
 func TestAKeptValueIsClampedAndADamagedFileIsIgnored(t *testing.T) {
 	dir := t.TempDir()
 	damaged := filepath.Join(dir, "damaged.json")
@@ -79,18 +73,12 @@ func TestAKeptValueIsClampedAndADamagedFileIsIgnored(t *testing.T) {
 	}
 }
 
-// Keep needs the application's name.
 func TestKeepNeedsAnApplicationName(t *testing.T) {
 	if err := textsize.New().Keep(""); err == nil {
 		t.Error("Keep with an empty name gave no error")
 	}
 }
 
-// A change from the menu, from SetTo's Message and from a key gives one
-// new Value to the stream, which each window combines into its layer. A
-// Message that changes nothing gives no Value. KeepIn at launch gives the
-// kept text size to the stream before any window subscribes, so the first
-// Value that a window gets is the kept one.
 func TestEachChangeGivesOneValueToTheStream(t *testing.T) {
 	s := textsize.New()
 	kept := filepath.Join(t.TempDir(), "textsize.json")

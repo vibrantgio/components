@@ -1,32 +1,3 @@
-// Package toast provides the toast: the status signal presenting a
-// notification — a small floating surface that appears when the
-// notification is raised and leaves by itself after a set time. It draws one
-// toast and nothing else; the column that receives notifications, places,
-// stacks and times them is patterns/notifications.
-//
-// The developer gives a toast one of the four statuses — Error, Success,
-// Warning, Info — and a toast given no status is Info.
-//
-// Toast is a callable Go function consuming a components theme observable,
-// returning a stream of layout.Widget. Source is intentionally short and
-// free of opaque configuration — copy it into your own app and modify as
-// needed.
-//
-// Colour: every one of the platform's own names. A toast is a floating
-// surface, so it is filled with the window's own plane —
-// windowBackgroundColor — and its message reads in labelColor. The status
-// is indicated through the leading edge, in the platform's system colour
-// for it: systemGreen, systemOrange, systemRed, systemBlue. Never through
-// the fill, and never inverse: the platform has no inverted surface, and a
-// floating thing is told from what it covers by its shadow.
-//
-// That shadow — the platform's floatingShadow, measured into the
-// organization's macOS reference — is not drawn here: it belongs to
-// whatever places the toast, because only the placement knows where the
-// surface lands. patterns/notifications draws it under every toast it
-// stands in its column. A toast rendered on its own therefore shows its
-// fill, its edge and its words and nothing that says it floats, which is
-// the division of labour and not an omission.
 package toast
 
 import (
@@ -47,10 +18,7 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Status is the status the toast indicates, carried by its leading edge in
-// that status's role. The zero value is Info: a toast given no status is
-// Info. It is not a variant, and it is not a level — a level is where the
-// toast is placed.
+// The zero value is Info.
 type Status int
 
 const (
@@ -60,39 +28,29 @@ const (
 	Error
 )
 
-// Toast surface metrics. A toast is a transient surface, not a control: its
-// height hugs the message plus spacing-scale padding, and MinHeightDp is a
-// legibility floor, so neither follows density.
+// A toast is a transient surface, not a control: its height hugs the message
+// plus spacing-scale padding, and MinHeightDp is a legibility floor, so
+// neither follows density.
 const (
-	// WidthDp is the width a toast takes when its constraints allow it.
+	// A toast takes this width when its constraints allow it.
 	WidthDp = 240
-	// MinHeightDp is the height no toast goes under however short its
-	// message is.
+	// No toast goes under this height, however short its message is.
 	MinHeightDp = 36
 )
 
-// Props configures a Toast.
 type Props struct {
 	Status Status
 	Text   string
 
-	// Alpha is the opacity every colour the toast paints is scaled by,
-	// which is how a placement fades one out. A non-positive Alpha is
-	// fully opaque, so the zero Props paints solid; a placement that wants
-	// the toast invisible does not draw it.
+	// Every colour the toast paints is scaled by Alpha; a placement fades a
+	// toast out with it. A non-positive Alpha is fully opaque, so the zero
+	// Props paints solid; a placement that wants the toast invisible does not
+	// draw it.
 	Alpha float64
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave
-	// it nil in normal use: the toast then shapes its message with the
-	// theme's shaper (Typography.Shaper()), which is built once for the
-	// process and shared by every component reading that typography — the
-	// cache lives behind the Typography value, so it survives the copy this
-	// component's map function makes of it. Set it only when this instance
-	// must shape with a different shaper than the theme provides.
-	//
-	// A shaper is not safe to use from two goroutines; Gio lays every
-	// layout.Widget out on the one goroutine that runs the event loop,
-	// which is what makes sharing it correct. See theme/tokens.Typography.Shaper.
+	// Nil uses the theme's shaper. A shaper is not safe to use from two
+	// goroutines; Gio lays every layout.Widget out on the one goroutine that
+	// runs the event loop, which makes sharing it correct.
 	Shaper *text.Shaper
 }
 
@@ -100,16 +58,13 @@ type resolvedTokens struct {
 	platform tokens.PlatformColors
 	spacing  tokens.SpacingScale
 	radius   tokens.RadiusScale
-	style    tokens.TextStyle // the SmallSystemFont role: typeface, weight, size, line height
-	shaper   *text.Shaper     // the theme's shaper; nil in the Render path
+	style    tokens.TextStyle
+	shaper   *text.Shaper // nil in the Render path
 }
 
-// Toast returns an rx.Observable[layout.Widget] that emits a new one
-// whenever any consumed theme token changes.
+// The toast draws no shadow: the shadow belongs to whatever places the toast,
+// because only the placement knows where the surface lands.
 func Toast(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widget] {
-	// Flatten the nested theme observables into a concrete snapshot. The
-	// typography emission supplies both the SmallSystemFont text style and the
-	// theme's cached shaper: the theme owns the typeface.
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
 			rx.CombineLatest4(t.Platform, t.Spacing, t.Radius, t.Typography),
@@ -126,8 +81,6 @@ func Toast(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 		)
 	})
 	return rx.Map(resolved, func(tok resolvedTokens) layout.Widget {
-		// Props.Shaper is an explicit override; the theme's shaper is
-		// the default.
 		shaper := props.Shaper
 		if shaper == nil {
 			shaper = tok.shaper
@@ -138,17 +91,13 @@ func Toast(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 	})
 }
 
-// Render produces a layout.Widget for a toast with pre-resolved tokens.
-// Intended for golden-image testing, static demonstrations, and callers
-// that already hold the theme's tokens — patterns/notifications among them.
-// Production code that has a theme observable should use Toast, which takes
-// the shaper and the text style off it.
+// It is intended for golden-image tests, static demonstrations, and callers
+// that already hold the theme's tokens. Production code that has a theme
+// observable uses Toast, which takes the shaper and the text style off it.
 //
-// style is the SmallSystemFont role's whole text style — typeface, weight, size
-// and line height all reach the shaper, exactly as they do on the live path.
-// Pass tokens.DefaultTypography.SmallSystemFont for the default desktop look.
-// There is no density parameter: a toast's height is a legibility floor
-// around its message, not a control height.
+// Pass tokens.DefaultTypography.SmallSystemFont as style for the default
+// desktop look. There is no density parameter: a toast's height is a
+// legibility floor around its message, not a control height.
 func Render(
 	shaper *text.Shaper,
 	props Props,
@@ -163,24 +112,17 @@ func Render(
 	}
 }
 
-// draw paints one toast sized to its message: a flat window-background fill,
-// the message in the platform's label colour, and a leading edge two spacing
-// stops wide in the platform's system colour for the status. Props.Alpha is
-// applied to the fill, the edge and the text colour alike.
-//
-// The leading edge is the only place on the toast that identifies the
-// status role, so its width has to clear the desktop's hairline band (the
-// one to three px reserved for hairlines, separators and insets that are
-// not meant to be looked at) while staying inside the horizontal air that
-// holds the message off from it, or it stops reading as an edge and starts
-// reading as a pane. See TestLeadingEdgeIsWiderThanTheHairlineBandAndNarrowerThanItsOwnAir.
+// The leading edge is the only place on the toast that identifies the status
+// role, so its width has to clear the desktop's hairline band, the one to
+// three px reserved for hairlines, separators and insets that are not meant to
+// be looked at. It also stays inside the horizontal air that holds the message
+// off from it, or it stops reading as an edge and starts reading as a pane.
 func draw(gtx layout.Context, shaper *text.Shaper, props Props, tok resolvedTokens) layout.Dimensions {
 	padH := gtx.Dp(unit.Dp(tok.spacing.S3))
 	padV := gtx.Dp(unit.Dp(tok.spacing.S2))
-	// The edge stays on the spacing scale rather than becoming a number of
-	// its own so that the two measures the judgement above rests on — the
-	// air above the message and the air beside it — keep their ratio to it
-	// under any scale a theme emits.
+	// The edge stays on the spacing scale rather than becoming a number of its
+	// own, so that the air above the message and the air beside it keep their
+	// ratio to it under any scale a theme emits.
 	edgeW := gtx.Dp(unit.Dp(tok.spacing.S2))
 	r := gtx.Dp(unit.Dp(tok.radius.Md))
 	alpha := props.Alpha
@@ -200,8 +142,7 @@ func draw(gtx layout.Context, shaper *text.Shaper, props Props, tok resolvedToke
 	edge := withAlpha(Edge(tok.platform, props.Status), alpha)
 	fg := withAlpha(Foreground(tok.platform), alpha)
 
-	// Pre-record the text so we can size the surface around its dims. The
-	// leading edge takes its width off the text's, so the trailing margin
+	// The leading edge takes its width off the text's, so the trailing margin
 	// stays one padH and the text stands one padH clear of the edge.
 	mText := op.Record(gtx.Ops)
 	textGtx := typeset.WithFill(gtx, Fill(tok.platform))
@@ -222,8 +163,8 @@ func draw(gtx layout.Context, shaper *text.Shaper, props Props, tok resolvedToke
 
 	rect := clip.RRect{Rect: image.Rectangle{Max: image.Pt(w, h)}, SE: r, SW: r, NE: r, NW: r}
 	paint.FillShape(gtx.Ops, fill, rect.Op(gtx.Ops))
-	// The role's edge, clipped to the surface so it has the same rounded
-	// corners the fill does rather than squaring off the leading side.
+	// The edge is clipped to the surface so it has the same rounded corners
+	// the fill does, rather than squaring off the leading side.
 	clipped := rect.Op(gtx.Ops).Push(gtx.Ops)
 	paint.FillShape(gtx.Ops, edge, clip.Rect{Max: image.Pt(edgeW, h)}.Op())
 	clipped.Pop()
@@ -239,26 +180,17 @@ func draw(gtx layout.Context, shaper *text.Shaper, props Props, tok resolvedToke
 	return layout.Dimensions{Size: image.Pt(w, h)}
 }
 
-// Fill is the colour a toast's surface is filled with, whatever its status:
-// the window's own plane, windowBackgroundColor, which is what every
-// floating surface on this platform is filled with. The fill tells no two
-// toasts apart.
 func Fill(p tokens.PlatformColors) color.NRGBA { return p.WindowBackground }
 
-// Foreground is the colour a toast's message reads in: the platform's label
-// colour — black or white at a coverage — flattened onto [Fill], which is
-// what the message stands on. The answer is opaque; the toast's own fade
-// scales it from there.
+// The platform's label colour is flattened onto [Fill], which is what the
+// message stands on. The result is opaque; the toast's own fade scales it from
+// there.
 func Foreground(p tokens.PlatformColors) color.NRGBA {
 	return vgcolor.Flatten(p.Label, Fill(p))
 }
 
-// Edge is the platform's system colour for the status, the one the toast's
-// leading edge is drawn in: the only place on a toast that says which status this is.
-//
-// Info is systemBlue and not the accent, so an informational toast says
-// "info" whatever colour the user has chosen in System Settings; the four
-// system colours are four in both appearances.
+// Info is systemBlue and not the accent, so an informational toast says "info"
+// whatever colour the user has chosen in System Settings.
 func Edge(p tokens.PlatformColors, status Status) color.NRGBA {
 	switch status {
 	case Error:

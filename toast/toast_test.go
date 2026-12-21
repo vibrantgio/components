@@ -23,23 +23,19 @@ const (
 
 var (
 	frameSize = image.Pt(frameW, frameH)
-	// Sharp corner radius. Anti-aliased rounded corners vary slightly
-	// between GPU contexts, breaking determinism.
+	// Anti-aliased rounded corners vary slightly between GPU contexts,
+	// breaking determinism.
 	sharpRadius = tokens.RadiusScale{}
 )
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// System fonts are off, so the stored images are the same on every machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// statusText is the message each status carries. ASCII only: Latin text
-// in Roboto rasterises identically on every machine, and no symbol reaches a
-// stored image.
+// ASCII only: Latin text in Roboto rasterises identically on every machine,
+// and no symbol reaches a stored image.
 func statusText(status toast.Status) string {
 	switch status {
 	case toast.Success:
@@ -53,10 +49,8 @@ func statusText(status toast.Status) string {
 	}
 }
 
-// scene stands one toast one edge margin in from a flat background, which is
-// how a placement hands it its slot: the toast takes its own width and hugs
-// its message, so the frame around it is what the stored image shows of the
-// surface it floats over.
+// One edge margin in from a flat background is how a placement hands a toast
+// its slot.
 func scene(w layout.Widget, bg color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		frame := gtx.Constraints.Max
@@ -72,16 +66,10 @@ func scene(w layout.Widget, bg color.NRGBA) layout.Widget {
 	}
 }
 
-// TestToastGolden records or diffs one stored scene per status in each
-// appearance. The status's leading edge is the load-bearing visual signal —
-// the fill is the window's own plane at every status — and the message
-// carries the SmallSystemFont role. The scenes composite over the platform's
-// chrome material, which is what a toast is placed over in an application
-// window, so a toast that stopped separating from a real pane fails the diff
-// instead of hiding behind an arbitrary grey.
-//
-// Nothing here draws the shadow: that belongs to the placement, so a stored
-// toast is its fill, its edge and its words.
+// The scenes composite over the platform's chrome material, which is what a
+// toast is placed over in an application window. So a toast that stopped
+// separating from a real pane fails the diff instead of hiding behind an
+// arbitrary grey. Nothing here draws the shadow: the placement draws it.
 func TestToastGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	schemes := []struct {
@@ -112,11 +100,6 @@ func TestToastGolden(t *testing.T) {
 	}
 }
 
-// TestAlphaFadesTheWholeToast pins what a placement's fade reaches: the
-// fill, the leading edge and the message all take Props.Alpha, so a toast on
-// its way out never leaves a part of itself behind at full strength. A
-// non-positive Alpha is the opaque default, which is what makes the zero
-// Props usable.
 func TestAlphaFadesTheWholeToast(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 128, G: 128, B: 128, A: 255}
@@ -134,10 +117,6 @@ func TestAlphaFadesTheWholeToast(t *testing.T) {
 	}
 }
 
-// TestToastHugsItsMessage pins the two metrics a placement measures against:
-// a toast takes WidthDp when it is given the room, and a one-line message
-// leaves it at the MinHeightDp legibility floor rather than at the height its
-// padding alone would give.
 func TestToastHugsItsMessage(t *testing.T) {
 	shaper := defaultShaper(t)
 	var dims layout.Dimensions

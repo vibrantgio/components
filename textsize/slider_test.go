@@ -19,11 +19,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// sliderWidth is the slider's width in the tests.
 const sliderWidth = 300
 
-// sliderRig lays out a text size slider through frames of a router. After
-// each frame it gives the slider's Messages to the State s, as the
+// After each frame it gives the slider's Messages to the State s, as the
 // application's update gives them.
 type sliderRig struct {
 	r     *gioinput.Router
@@ -59,8 +57,7 @@ func (g *sliderRig) click(x float32) {
 	g.frame()
 }
 
-// knobCentres returns the x of the knob's centre at each text size: the
-// symbols' widths and an 8 px gap before each come off the slider's width,
+// The symbols' widths and an 8 px gap before each come off the slider's width,
 // and the 20 px knob travels the rest.
 func knobCentres(t *testing.T, style textsize.SliderStyle) [tokens.TextSizeSteps]float32 {
 	t.Helper()
@@ -81,9 +78,6 @@ func knobCentres(t *testing.T, style textsize.SliderStyle) [tokens.TextSizeSteps
 	return cs
 }
 
-// TestTheSliderHasOneStepForEachTextSize pins the slider's range, its steps
-// and its symbols: a small A at the low end and a large A at the high end,
-// each the Body role's capital at the text size its end chooses.
 func TestTheSliderHasOneStepForEachTextSize(t *testing.T) {
 	st := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}.Style()
 	if st.Min != 0 || st.Max != float32(tokens.TextSizeSteps-1) || st.Steps != tokens.TextSizeSteps {
@@ -109,9 +103,6 @@ func TestTheSliderHasOneStepForEachTextSize(t *testing.T) {
 	}
 }
 
-// TestASliderMoveAndAMenuItemChangeOneTextSize pins that the slider and the
-// View menu's items change the one text size: a click on the slider moves
-// the items' disabled states, and a menu item moves the knob.
 func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 	s, bar := bound(t)
 	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
@@ -136,8 +127,6 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 		t.Errorf("a click nearer the third tick mark gives text size %d, want %d", got, tokens.TextSizeAt(2))
 	}
 
-	// "Actual Size" puts the knob at the platform's text size, and "Make
-	// Text Bigger" one step past it.
 	plat := tokens.TextSize(0).Position()
 	for _, c := range []struct {
 		item int
@@ -165,8 +154,6 @@ func TestASliderMoveAndAMenuItemChangeOneTextSize(t *testing.T) {
 	}
 }
 
-// A move of the knob changes no text size by itself: the slider adds one
-// Message that names the new text size, and only the update changes it.
 func TestASliderMoveChangesNoTextSizeByItself(t *testing.T) {
 	s := textsize.New()
 	style := textsize.SliderStyle{Platform: tokens.PlatformLight, Shaper: tokens.DefaultTypography.DeterministicShaper()}
@@ -201,8 +188,7 @@ func TestASliderMoveChangesNoTextSizeByItself(t *testing.T) {
 	}
 }
 
-// lagRig lays out a text size slider through frames of a router, and
-// keeps the slider's Messages until take gives them to the State. So the
+// It keeps the slider's Messages until take gives them to the State. So the
 // update runs later than the frames, as a slow application update does.
 type lagRig struct {
 	r     *gioinput.Router
@@ -227,8 +213,6 @@ func (g *lagRig) frame() {
 	g.held = append(g.held, *msgs...)
 }
 
-// take gives the held Messages to the State, as the update does when it
-// runs.
 func (g *lagRig) take() {
 	for _, m := range g.held {
 		g.s.Update(m)
@@ -245,9 +229,6 @@ func newLagRig(t *testing.T) (*lagRig, [tokens.TextSizeSteps]float32) {
 	return g, knobCentres(t, style)
 }
 
-// While the update has not taken the slider's Messages, the knob stays
-// where the user put it: a drag never draws it a step back, and the frame
-// of the release draws it where the drag ended.
 func TestTheKnobDoesNotGoBackWhileTheUpdateRuns(t *testing.T) {
 	g, cs := newLagRig(t)
 	plat := tokens.TextSize(0).Position()
@@ -294,8 +275,6 @@ func TestTheKnobDoesNotGoBackWhileTheUpdateRuns(t *testing.T) {
 	}
 }
 
-// Two arrow keys before the update runs give two steps: the second key
-// steps from the place of the first key's Message, not from the State.
 func TestTwoArrowKeysBeforeTheUpdateGiveTwoSteps(t *testing.T) {
 	g, cs := newLagRig(t)
 	plat := tokens.TextSize(0).Position()
@@ -321,10 +300,6 @@ func TestTwoArrowKeysBeforeTheUpdateGiveTwoSteps(t *testing.T) {
 	}
 }
 
-// After the update takes the slider's last Message, the knob follows the
-// State again: a menu item that changes the text size right after the
-// slider's Message moves the knob, though no frame saw the slider's text
-// size in the State.
 func TestTheKnobFollowsTheStateAfterTheUpdateTakesTheMessage(t *testing.T) {
 	g, cs := newLagRig(t)
 	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)},
@@ -336,7 +311,6 @@ func TestTheKnobFollowsTheStateAfterTheUpdateTakesTheMessage(t *testing.T) {
 	if got, want := g.sl.Knob(), float32(tokens.TextSize(0).Position()); got != want {
 		t.Errorf("after Actual Size the knob is at %v, want the platform's step %v", got, want)
 	}
-	// SetTo's Message moves the knob as a menu item does.
 	g.s.Update(textsize.SetTo(tokens.TextSizeSmallest))
 	g.frame()
 	if got := g.sl.Knob(); got != 0 {
@@ -344,9 +318,6 @@ func TestTheKnobFollowsTheStateAfterTheUpdateTakesTheMessage(t *testing.T) {
 	}
 }
 
-// A Message of the slider that no update takes keeps the knob where the
-// user put it only until something else changes the text size. Then the
-// knob shows the State's text size again.
 func TestAChangeFromElsewhereEndsTheKeptPlace(t *testing.T) {
 	g, cs := newLagRig(t)
 	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(cs[tokens.TextSizeSteps-1], 8)},
@@ -370,9 +341,6 @@ func same(a color.RGBA, b color.NRGBA) bool {
 	return d(a.R, b.R) && d(a.G, b.G) && d(a.B, b.B)
 }
 
-// A slider that has made no Message stands at the text size of the Value
-// it draws, also at a Value that no change made, such as the kept text
-// size's at launch.
 func TestANewSliderStandsAtTheValueItDraws(t *testing.T) {
 	for _, size := range []tokens.TextSize{tokens.TextSizeSmallest, tokens.TextSizeLargest} {
 		sl := textsize.NewSlider()
@@ -390,12 +358,6 @@ func TestANewSliderStandsAtTheValueItDraws(t *testing.T) {
 	}
 }
 
-// A menu item's Message and the slider's Message meet in the application's
-// merge, and the update takes them in the order that the merge gives. When
-// the menu's comes first, the frame between the two updates draws the knob
-// at the menu's text size: the State holds that text size then. The frame
-// after the slider's Message draws the knob where the user put it again.
-// The last Message that the update takes sets the text size.
 func TestAMenuItemAndTheSliderCloseTogether(t *testing.T) {
 	last := float32(tokens.TextSizeSteps - 1)
 	bigger := float32(tokens.TextSize(0).Bigger().Position())

@@ -26,8 +26,6 @@ func intTok() resolvedTokens {
 	}
 }
 
-// paint1 draws one toast at the frame's origin, which is where a placement
-// would offset it to, and returns the frame it painted.
 func paint1(t *testing.T, props Props, tok resolvedTokens) *image.RGBA {
 	t.Helper()
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -40,32 +38,23 @@ func paint1(t *testing.T, props Props, tok resolvedTokens) *image.RGBA {
 	})
 }
 
-// surfaceFill is the flat colour draw fills every toast with, whatever its
-// status: the window's own plane. It cannot tell two toasts apart — that is
-// what statusEdge is for.
 func surfaceFill(tok resolvedTokens) color.NRGBA {
 	return Fill(tok.platform)
 }
 
-// statusEdge is the colour of the leading edge a toast of the given status
-// paints — the one place on an otherwise identical surface that says which
-// status the toast indicates.
 func statusEdge(status Status, tok resolvedTokens) color.NRGBA {
 	return Edge(tok.platform, status)
 }
 
-// toastBounds returns the rectangle enclosing every pixel img paints in
-// any of cs. A toast's surface is one flat, opaque, axis-aligned rectangle
-// at the zero radius these tests render with, so its extent can be read
-// back off the image: pass the fill together with the status's edge for the
-// whole rectangle, or the edge alone to find the edge inside it.
+// A toast's surface is one flat, opaque, axis-aligned rectangle at the zero
+// radius these tests render with, so its extent can be read back off the
+// image. Pass the fill with the status's edge for the whole rectangle, or the
+// edge alone to find the edge inside it.
 //
-// The match carries a tolerance of one step per channel, because the fill
-// reaches the framebuffer through a rasteriser and demanding the exact byte
-// would be asserting its arithmetic rather than the geometry. Nothing is
-// grown back: the surface carries no outline — what separates a toast from
-// what it covers is the shadow its placement lays under it — so the fill and
-// the edge reach the outermost row and column themselves.
+// The match has a tolerance of one step per channel, because the fill reaches
+// the framebuffer through a rasteriser; the exact byte would assert its
+// arithmetic rather than the geometry. The surface has no outline, so the fill
+// and the edge reach the outermost row and column themselves.
 func toastBounds(img *image.RGBA, cs ...color.NRGBA) image.Rectangle {
 	var box image.Rectangle
 	r := img.Bounds()
@@ -104,19 +93,6 @@ func nearColor(got color.RGBA, want color.NRGBA) bool {
 		off(got.R, want.R) <= 1 && off(got.G, want.G) <= 1 && off(got.B, want.B) <= 1
 }
 
-// TestLeadingEdgeIsWiderThanTheHairlineBandAndNarrowerThanItsOwnAir measures
-// the status edge on a rendered toast and holds it between the two bounds the
-// width was judged against.
-//
-// The floor is that a mark identified by its colour cannot be drawn at the
-// width the desktop keeps for hairlines, separators and insets — one to
-// three pixels. The ceiling is the toast's own air: the message stands one
-// horizontal pad clear of the edge, and an edge as wide as that gap reads
-// as a pane the message sits beside rather than as the leading edge. So the
-// assertion is not "8 px" for its own sake — it is that the mark is at
-// least twice the platform's hairline band and still narrower than the air
-// it holds the text off by, with the pixel value logged so a later change
-// of scale can be read off a test run.
 func TestLeadingEdgeIsWiderThanTheHairlineBandAndNarrowerThanItsOwnAir(t *testing.T) {
 	tok := intTok()
 	// The widest band the platform draws when it does not want the mark
@@ -139,9 +115,9 @@ func TestLeadingEdgeIsWiderThanTheHairlineBandAndNarrowerThanItsOwnAir(t *testin
 			t.Errorf("status %d edge is %d px wide against %d px of air before the message; an edge as wide as its own air reads as a pane",
 				status, edge.Dx(), air)
 		}
-		// The air is real, not just arithmetic: find the first column right
-		// of the edge carrying anything that is neither the fill nor the
-		// edge, which is the message's first drawn pixel.
+		// The air is real, not just arithmetic: the first column right of the
+		// edge that is neither the fill nor the edge is the message's first
+		// drawn pixel.
 		fill := surfaceFill(tok)
 		firstDrawn := -1
 		for x := edge.Max.X; x < edge.Max.X+4*air && firstDrawn < 0; x++ {
@@ -164,10 +140,6 @@ func TestLeadingEdgeIsWiderThanTheHairlineBandAndNarrowerThanItsOwnAir(t *testin
 	}
 }
 
-// TestEveryStatusIsThePlatformsColourForIt is the colour half of the same
-// claim, read off both recorded appearances: the edge is the only thing on a
-// toast that says which status this is, so it is the platform's system
-// colour for that status and nothing derived from one.
 func TestEveryStatusIsThePlatformsColourForIt(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -190,9 +162,6 @@ func TestEveryStatusIsThePlatformsColourForIt(t *testing.T) {
 	}
 }
 
-// TestTheFillAndTheMessageAreThePlatformsOwn pins the other two names: a
-// toast is filled with the window's own plane and its message reads in the
-// platform's label colour over that plane, in both appearances.
 func TestTheFillAndTheMessageAreThePlatformsOwn(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -207,9 +176,6 @@ func TestTheFillAndTheMessageAreThePlatformsOwn(t *testing.T) {
 	}
 }
 
-// TestTheFillSaysNothingAboutTheStatus pins the half of the Language the
-// fill carries: a toast is filled with the window's own plane whatever it
-// says, so every status fills identically and only the leading edge differs.
 func TestTheFillSaysNothingAboutTheStatus(t *testing.T) {
 	tok := intTok()
 	fill := surfaceFill(tok)

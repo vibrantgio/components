@@ -30,23 +30,19 @@ const (
 
 var (
 	frameSize = image.Pt(frameW, frameH)
-	// Sharp corner radius. Anti-aliased rounded corners vary slightly
-	// between GPU contexts, breaking determinism.
+	// Anti-aliased rounded corners vary slightly between GPU contexts,
+	// breaking determinism.
 	sharpRadius = tokens.RadiusScale{}
 )
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// System fonts are off, so the stored images are the same on every machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// fixedRect is a sharp-edged solid layout.Widget with explicit width and height.
-// Used as the Trigger stand-in so the hit rect is predictable and the
-// goldens stay deterministic.
+// It stands in for the Trigger so the hit rect is predictable and the goldens
+// stay deterministic.
 func fixedRect(c color.NRGBA, widthDp, heightDp float32) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := image.Pt(gtx.Dp(unit.Dp(widthDp)), gtx.Dp(unit.Dp(heightDp)))
@@ -55,7 +51,6 @@ func fixedRect(c color.NRGBA, widthDp, heightDp float32) layout.Widget {
 	}
 }
 
-// scene renders w over a flat background sized to the constraints.
 func scene(w layout.Widget, bg color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bg, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -63,15 +58,9 @@ func scene(w layout.Widget, bg color.NRGBA) layout.Widget {
 	}
 }
 
-// ---- Golden tests ----
-
-// TestTooltipGolden records or diffs the two Measurable goldens —
-// light-shown-top and dark-shown-bottom. The trigger is a small solid
-// rectangle and the surface contains short text in the platform's label
-// colour on the window's own plane, with the help tag's edge, rim and
-// shadow. Text is part
-// of the component's contract, so every case rasterises real glyphs and must
-// pass Props.Shaper to keep the rendered face pinned and deterministic.
+// Text is part of the component's contract, so every case rasterises real
+// glyphs and must pass Props.Shaper to keep the rendered face pinned and
+// deterministic.
 func TestTooltipGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	trigger := fixedRect(color.NRGBA{R: 80, G: 160, B: 220, A: 255}, 60, 28)
@@ -102,9 +91,6 @@ func TestTooltipGolden(t *testing.T) {
 	}
 }
 
-// TestTooltipShownAndHiddenDiffer confirms that flipping the shown flag
-// changes the rendered output. Catches regressions where the shown
-// branch silently no-ops.
 func TestTooltipShownAndHiddenDiffer(t *testing.T) {
 	shaper := defaultShaper(t)
 	trigger := fixedRect(color.NRGBA{R: 80, G: 160, B: 220, A: 255}, 60, 28)
@@ -121,27 +107,21 @@ func TestTooltipShownAndHiddenDiffer(t *testing.T) {
 	}
 }
 
-// ---- Paint-order tests ----
-//
-// The defect these cover (feeds, 2026-09-06, on the popover): a floating
-// surface drawn inline in its anchor's own paint order is painted over by
-// every sibling the window lays out after that anchor's slot. The tooltip
-// takes the same idiom, so it takes the same guard.
+// A floating surface drawn inline in its anchor's own paint order is painted
+// over by every sibling the window lays out after that anchor's slot.
 
 const (
-	// stripH is the early slot's height: the room the tooltip is handed,
-	// across the top of the scene, with the covering sibling filling
-	// everything below it. The trigger is 60x28 centred in it, so a Bottom
-	// annotation stands S1 below the trigger's foot at y=34 — inside the
-	// covered band.
+	// The tooltip's slot is across the top of the scene, and the covering
+	// sibling fills everything below it. The trigger is 60x28 centred in it,
+	// so a Bottom annotation stands S1 below the trigger's foot at y=34,
+	// inside the covered band.
 	stripH = 40
 )
 
 var coverColor = color.NRGBA{R: 255, G: 0, B: 255, A: 255}
 
-// stripScene lays w out in a strip across the top — the early slot — and,
-// when covered, paints an opaque sibling over everything below it, the way a
-// shell paints its main column after the navigation bar's actions.
+// The covering sibling paints after the strip, the way a shell paints its main
+// column after the navigation bar's actions.
 func stripScene(w layout.Widget, bg color.NRGBA, covered bool) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bg, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -159,16 +139,15 @@ func stripScene(w layout.Widget, bg color.NRGBA, covered bool) layout.Widget {
 	}
 }
 
-// at reads one pixel as an opaque NRGBA, so captures compare against the
-// colours they were painted with.
+// A pixel is read as an opaque NRGBA, so captures compare against the colours
+// they were painted with.
 func at(img *image.RGBA, x, y int) color.NRGBA {
 	r, g, b, _ := img.At(x, y).RGBA()
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
 }
 
-// fillBounds is the bounding box of every pixel drawn in c — the annotation's
-// own rect, found rather than asserted, so the test carries no arithmetic the
-// component could change under it.
+// The annotation's own rect is found rather than asserted, so the test carries
+// no arithmetic the component could change under it.
 func fillBounds(img *image.RGBA, c color.NRGBA) (image.Rectangle, bool) {
 	b := image.Rectangle{Min: image.Pt(1<<30, 1<<30)}
 	found := false
@@ -187,10 +166,6 @@ func fillBounds(img *image.RGBA, c color.NRGBA) (image.Rectangle, bool) {
 	return b, found
 }
 
-// TestAnnotationIsWholeOverALaterSibling is the paint-order contract: the
-// annotation stands above the sibling laid out after the tooltip's slot, so
-// the pixels inside it are the same ones it draws with nothing over it at
-// all.
 func TestAnnotationIsWholeOverALaterSibling(t *testing.T) {
 	shaper := defaultShaper(t)
 	colors := tokens.PlatformLight
@@ -225,17 +200,12 @@ func TestAnnotationIsWholeOverALaterSibling(t *testing.T) {
 	}
 }
 
-// surfacePixel reports whether the pixel at (x, y) is the annotation's own
-// light fill: it differs from the scene with the annotation hidden, and it
-// is the fill. The edge and the shadow around the surface are not its
-// pixels, so the window can cut the shadow and leave the surface whole.
+// The edge and the shadow around the surface are not its pixels, so the window
+// can cut the shadow and leave the surface whole.
 func surfacePixel(shown, hidden *image.RGBA, x, y int) bool {
 	return shown.RGBAAt(x, y) != hidden.RGBAAt(x, y) && at(shown, x, y) == tokens.PlatformLight.WindowBackground
 }
 
-// annotationRows returns the rows of img the annotation's surface painted
-// on, found by comparing it against the same scene with the annotation
-// hidden: every row holding a pixel of the surface's fill.
 func annotationRows(shown, hidden *image.RGBA) (top, bottom int) {
 	b := shown.Bounds()
 	top, bottom = -1, -1
@@ -254,8 +224,8 @@ func annotationRows(shown, hidden *image.RGBA) (top, bottom int) {
 	return top, bottom
 }
 
-// anchored renders a tooltip whose trigger is said to stand at box, with
-// nothing drawn for it: the caller's own trigger is already on the page.
+// Nothing is drawn for the trigger: the caller's own trigger is already on the
+// page.
 func anchored(shaper *text.Shaper, box image.Rectangle, placement tooltip.Placement, shown bool) layout.Widget {
 	return tooltip.Render(
 		shaper,
@@ -273,12 +243,6 @@ func anchored(shaper *text.Shaper, box image.Rectangle, placement tooltip.Placem
 	)
 }
 
-// TestAnchoredAnnotationStandsOnTheSideWithRoom places the same annotation
-// against two anchors in one frame — one with the whole frame below it, one
-// hard against the frame's foot — and reads back which side of each the
-// annotation landed on. A tooltip asked for the side below takes the side
-// above when the side below is too short to hold it, which is what keeps an
-// annotation about a word near the foot of a column on the screen.
 func TestAnchoredAnnotationStandsOnTheSideWithRoom(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
@@ -309,8 +273,6 @@ func TestAnchoredAnnotationStandsOnTheSideWithRoom(t *testing.T) {
 	}
 }
 
-// annotationColumns reads back the leading and trailing column the
-// annotation's surface covers, by the same test the rows are read by.
 func annotationColumns(shown, hidden *image.RGBA) (int, int) {
 	left, right := -1, -1
 	b := shown.Bounds()
@@ -329,8 +291,6 @@ func annotationColumns(shown, hidden *image.RGBA) (int, int) {
 	return left, right
 }
 
-// anchoredText renders an anchored annotation saying txt, for the cases that
-// ask what a long line does to the surface's own width and place.
 func anchoredText(shaper *text.Shaper, box image.Rectangle, txt string, shown bool) layout.Widget {
 	return tooltip.Render(
 		shaper,
@@ -348,12 +308,6 @@ func anchoredText(shaper *text.Shaper, box image.Rectangle, txt string, shown bo
 	)
 }
 
-// TestTheAnnotationStaysInsideTheFramesSides anchors the same annotation in
-// the middle of the frame and hard against each of its sides, and compares
-// what was drawn: centred on a trigger near an edge the surface would run
-// off it and be cut by the window, so the one that stands is as wide as the
-// one in the middle and begins and ends inside the frame. A reader cannot
-// read what is outside the window.
 func TestTheAnnotationStaysInsideTheFramesSides(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
@@ -394,11 +348,8 @@ func TestTheAnnotationStaysInsideTheFramesSides(t *testing.T) {
 // longText is a sentence far wider than MaxTextWidth on one line.
 const longText = "Shows the readings the demo source makes up until you quit, and stops them when a real source is chosen in the settings"
 
-// TestTextWiderThanTheTooltipIsSetOnMoreLines anchors an annotation whose
-// text is far wider than MaxTextWidth in the middle of the frame and reads
-// the surface back: it is no wider than MaxTextWidth and its padding, it is
-// taller than one line, and two texts that differ only at their ends draw
-// different annotations, so no part of the text was left out.
+// Two texts that differ only at their ends draw different annotations, so no
+// part of the text was left out.
 func TestTextWiderThanTheTooltipIsSetOnMoreLines(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
@@ -441,8 +392,7 @@ func TestTextWiderThanTheTooltipIsSetOnMoreLines(t *testing.T) {
 	}
 }
 
-// TestTooltipLongTextGolden stores a tooltip whose text is set on more
-// lines, for a reader to look at.
+// The golden is for a reader to look at.
 func TestTooltipLongTextGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 240, G: 240, B: 240, A: 255}
@@ -450,14 +400,11 @@ func TestTooltipLongTextGolden(t *testing.T) {
 	golden.Render(t, "light-long-text-bottom", frameSize, scene(anchoredText(shaper, box, longText, true), bg))
 }
 
-// sentence is one line far wider than the small trigger the placement tests
-// wrap.
+// The sentence is one line, far wider than the small trigger that the
+// placement tests wrap.
 const sentence = "Shows demo readings until you quit"
 
-// wrapped renders a tooltip wrapped around a small trigger the way a caller
-// wraps its own control: laid out at at, in the trigger's own size, and told
-// the room around it by room, given in the tooltip's own coordinates. A nil
-// room reports none.
+// room is given in the tooltip's own coordinates. A nil room reports none.
 func wrapped(shaper *text.Shaper, at image.Point, placement tooltip.Placement, room func(layout.Context) image.Rectangle, shown bool) layout.Widget {
 	w := tooltip.Render(
 		shaper,
@@ -484,10 +431,6 @@ func wrapped(shaper *text.Shaper, at image.Point, placement tooltip.Placement, r
 	}
 }
 
-// TestASentenceWiderThanTheTriggerIsDrawnWhole wraps a trigger 24 dp wide
-// in a tooltip laid out in nothing but the trigger's own size, and reads the
-// surface back: it is wider than the whole sentence on one line, so nothing
-// was cut, whether the window's room is reported or not.
 func TestASentenceWiderThanTheTriggerIsDrawnWhole(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
@@ -519,9 +462,6 @@ func TestASentenceWiderThanTheTriggerIsDrawnWhole(t *testing.T) {
 	}
 }
 
-// TestATooltipNearTheRoomsEdgeTakesTheSideWithRoom wraps a trigger whose
-// reported room ends just under it and asks for the side below: the side
-// below holds nothing, so the surface is drawn whole above the trigger.
 func TestATooltipNearTheRoomsEdgeTakesTheSideWithRoom(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
@@ -544,12 +484,9 @@ func TestATooltipNearTheRoomsEdgeTakesTheSideWithRoom(t *testing.T) {
 	}
 }
 
-// placedAfterMeasuring lays a tooltip wrapped around a small trigger out the
-// way a row that centres what it holds does: under a context with
-// attachment.Surfaces set, recorded, measured, and only then placed against the
-// frame's trailing edge at row y. place says whether the row then calls
-// attachment.PlaceSurfaces with the frame moved by the offset it placed the
-// tooltip at.
+// It stands in for a row that centres what it holds. place says whether the
+// row then calls attachment.PlaceSurfaces with the frame moved by the offset
+// it placed the tooltip at.
 func placedAfterMeasuring(shaper *text.Shaper, y int, place, shown bool) layout.Widget {
 	w := tooltip.Render(
 		shaper,
@@ -582,12 +519,6 @@ func placedAfterMeasuring(shaper *text.Shaper, y int, place, shown bool) layout.
 	}
 }
 
-// TestASurfaceRecordedInSurfacesIsPlacedInTheAreaItIsGiven lays a tooltip
-// out under a context with attachment.Surfaces set and places it against the
-// frame's trailing edge only after measuring it. Until the layout calls
-// attachment.PlaceSurfaces nothing is drawn; once it does, with the frame moved
-// by the tooltip's offset, the surface is shifted inward from the trailing
-// edge and drawn whole.
 func TestASurfaceRecordedInSurfacesIsPlacedInTheAreaItIsGiven(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
@@ -616,11 +547,9 @@ func TestASurfaceRecordedInSurfacesIsPlacedInTheAreaItIsGiven(t *testing.T) {
 	}
 }
 
-// TestTheEdgeRimAndShadowAreTheHelpTags draws a tooltip of several lines in
-// both schemes and reads its edge, rim and shadow back. Each pixel is the
-// MEASURED coverage of the help tag in theme/tokens, composited in encoded
-// sRGB on the surface the tooltip stands on, within 1/255. The tooltip is
-// tall, so its sides at mid-height are the curve itself.
+// Each pixel is the MEASURED coverage of the help tag in theme/tokens,
+// composited in encoded sRGB on the surface the tooltip stands on, within
+// 1/255. The tooltip is tall, so its sides at mid-height are the curve itself.
 func TestTheEdgeRimAndShadowAreTheHelpTags(t *testing.T) {
 	shaper := defaultShaper(t)
 	box := image.Rect(frameW/2-6, 20, frameW/2+6, 36)
@@ -750,7 +679,6 @@ func TestTheEdgeRimAndShadowAreTheHelpTags(t *testing.T) {
 	}
 }
 
-// near reports whether a and b differ by at most 1 in each channel.
 func near(a, b color.NRGBA) bool {
 	d := func(x, y uint8) bool { return x-y <= 1 || y-x <= 1 }
 	return d(a.R, b.R) && d(a.G, b.G) && d(a.B, b.B)

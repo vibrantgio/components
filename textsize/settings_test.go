@@ -22,9 +22,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// rowSize is the size of the text size's row in the Settings window, in dp:
-// the window's 400 less two 20 dp margins and the group's two 16 dp
-// paddings wide, and 40 dp tall.
+// The row is the window's 400 dp less two 20 dp margins and the group's two 16
+// dp paddings wide, and 40 dp tall.
 var rowSize = image.Pt(328, 40)
 
 // The slider runs from x 88 to the row's end. Its ends hold the symbols.
@@ -34,9 +33,6 @@ const (
 	rowY     = 20
 )
 
-// The content gives a new value for each Value of the stream, so the
-// window gets a new frame at each change of the text size. A Message that
-// changes nothing gives no new value.
 func TestTheSettingsContentFollowsTheStream(t *testing.T) {
 	s := textsize.New()
 	contents := make(chan layout.Widget, 8)
@@ -65,8 +61,6 @@ func TestTheSettingsContentFollowsTheStream(t *testing.T) {
 	}
 }
 
-// The content reports the row's height and does not fill the height of its
-// constraints, as a content of a Settings group must.
 func TestTheSettingsContentReportsTheRowsHeight(t *testing.T) {
 	s := textsize.New()
 	w, err := s.SettingsContent(rx.Of(theme.Default())).First()
@@ -85,9 +79,8 @@ func TestTheSettingsContentReportsTheRowsHeight(t *testing.T) {
 	}
 }
 
-// settingsRig lays out the text size's row through frames of a
-// router. After each frame it gives the slider's Messages to the State, as
-// the application's update gives them.
+// After each frame it gives the slider's Messages to the State, as the
+// application's update gives them.
 type settingsRig struct {
 	r   *gioinput.Router
 	s   *textsize.State
@@ -121,9 +114,6 @@ func (g *settingsRig) click(x, y float32) {
 	g.frame()
 }
 
-// The slider in the Settings window and the View menu's items change the
-// same text size: a click on the slider moves the items' disabled states,
-// and an item moves the knob.
 func TestTheSettingsSliderAndTheMenuItemsChangeOneTextSize(t *testing.T) {
 	s, bar := bound(t)
 	g := &settingsRig{r: new(gioinput.Router), s: s, sl: textsize.NewSlider()}
@@ -149,8 +139,6 @@ func TestTheSettingsSliderAndTheMenuItemsChangeOneTextSize(t *testing.T) {
 	}
 }
 
-// The choice in the Settings window is the same after a new launch: a new
-// State that keeps the same file starts at the text size the slider chose.
 func TestTheSettingsChoiceIsKeptForTheNextLaunch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app", "textsize.json")
 	first := textsize.New()
@@ -169,8 +157,8 @@ func TestTheSettingsChoiceIsKeptForTheNextLaunch(t *testing.T) {
 	}
 }
 
-// drawRow draws the row as the Settings window's group holds it: on the
-// window's fill, with no fill in the frame.
+// The Settings window's group holds the row on the window's fill, with no fill
+// in the frame.
 func drawRow(s *textsize.State, p tokens.PlatformColors) func(gtx layout.Context) layout.Dimensions {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, p.WindowBackground, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -178,8 +166,6 @@ func drawRow(s *textsize.State, p tokens.PlatformColors) func(gtx layout.Context
 	}
 }
 
-// Goldens of the text size's row in light and in dark, at the platform's
-// text size.
 func TestSettingsRowGolden(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -192,8 +178,6 @@ func TestSettingsRowGolden(t *testing.T) {
 	}
 }
 
-// Nothing in the row follows the text size: at the largest text size the
-// row draws the same text and the same symbols, and only the knob moves.
 func TestNothingInSettingsFollowsTheTextSize(t *testing.T) {
 	draw := func(size tokens.TextSize) *image.RGBA {
 		s := textsize.New()

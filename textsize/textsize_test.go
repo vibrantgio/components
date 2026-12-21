@@ -15,8 +15,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// bound is a State whose items a menu bar holds after one item of the
-// application's own, as an application declares them.
+// The menu bar holds the items after one item of the application's own, as an
+// application declares them.
 func bound(t *testing.T) (*textsize.State, *desktop.MenuBar) {
 	t.Helper()
 	w := mvu.NewWindow(app.Title("text size test"))
@@ -27,13 +27,10 @@ func bound(t *testing.T) (*textsize.State, *desktop.MenuBar) {
 	return s, bar
 }
 
-// choose gives the message of it to s, as the application's update
-// function gives it.
 func choose(s *textsize.State, it desktop.MenuItem) {
 	s.Update(it.Msg.(textsize.Message))
 }
 
-// states is each item's disabled state in the bar, in the items' order.
 func states(bar *desktop.MenuBar) [3]bool {
 	var off [3]bool
 	for i := range off {
@@ -42,8 +39,6 @@ func states(bar *desktop.MenuBar) [3]bool {
 	return off
 }
 
-// The items have the titles, keys and order of Safari's View menu file,
-// and at the platform's text size only "Actual Size" is disabled.
 func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
 	items := textsize.New().MenuItems()
 	want := []desktop.MenuItem{
@@ -66,9 +61,6 @@ func TestTheItemsHaveSafarisTitlesAndKeys(t *testing.T) {
 	}
 }
 
-// Each item moves the one text size by one step, and "Actual Size" sets
-// the platform's text size. An item is disabled at the end of the range,
-// where it changes nothing, and choosing it there changes nothing.
 func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
 	s, bar := bound(t)
 	bigger := func() { choose(s, bar.Item(2)) }
@@ -108,8 +100,6 @@ func TestEachItemIsDisabledWhereItChangesNothing(t *testing.T) {
 	}
 }
 
-// The zero Message asks for nothing: it changes neither the text size nor
-// the items.
 func TestTheZeroMessageDoesNothing(t *testing.T) {
 	s, bar := bound(t)
 	s.Update(textsize.Message{})
@@ -121,8 +111,6 @@ func TestTheZeroMessageDoesNothing(t *testing.T) {
 	}
 }
 
-// SetTo's Message moves the text size from outside the menu, and the
-// items follow it. A value outside the range gives the nearest end.
 func TestSetToMovesTheItemsWithTheTextSize(t *testing.T) {
 	s, bar := bound(t)
 	s.Update(textsize.SetTo(tokens.TextSizeLargest + 4))
@@ -140,9 +128,8 @@ func TestSetToMovesTheItemsWithTheTextSize(t *testing.T) {
 	}
 }
 
-// window is a State whose keys are read through a real input.Router, the
-// way Frame reads them once each frame. The frame gives each key's Message
-// to the State, as the application's update gives it.
+// Its keys are read through a real input.Router. The frame gives each key's
+// Message to the State, as the application's update gives it.
 type window struct {
 	s   *textsize.State
 	r   *gioinput.Router
@@ -164,12 +151,7 @@ func (w *window) press(name key.Name, mods key.Modifiers) tokens.TextSize {
 	return w.frame()
 }
 
-// The window reads the three keys and no other: Cmd-= and Cmd-+, with
-// Shift or without it, Cmd-minus and Cmd-0. Option-Cmd with these keys
-// changes nothing. Cmd-= without Shift is UNMEASURED on the platform. Away
-// from macOS these are the only way to the text size by keyboard. At the
-// end of the range a key changes nothing, as on macOS the disabled item's
-// key reaches the window and changes nothing there.
+// Cmd-= without Shift is UNMEASURED on the platform.
 func TestTheWindowReadsTheThreeKeys(t *testing.T) {
 	w := &window{s: textsize.New(), r: new(gioinput.Router), ops: new(op.Ops)}
 	w.frame()

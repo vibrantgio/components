@@ -15,8 +15,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// casting holds every value the image of a surface's edge and shadow
-// depends on. It is comparable, so it is the cache key of that image.
+// It holds every value the image of a surface's edge and shadow depends on. It
+// is comparable, so it is the cache key of that image.
 type casting struct {
 	size    image.Point // the surface's bounds, in px
 	radius  int         // the surface's corner radius, in px
@@ -28,9 +28,8 @@ type casting struct {
 	surface color.NRGBA // the opaque fill the tooltip stands on
 }
 
-// drawEdgeAndShadow paints the help tag's edge and shadow around the
-// surface bounds at the origin, size wide and tall, before the surface's
-// own fill. It paints nothing inside the bounds' fill.
+// The caller draws it before the surface's own fill. It paints nothing inside
+// the bounds' fill.
 func drawEdgeAndShadow(gtx layout.Context, size image.Point, radius int, p tokens.PlatformColors, stands color.NRGBA) {
 	c := casting{
 		size:    size,
@@ -64,8 +63,7 @@ type castImage struct {
 	margin int
 }
 
-// image returns the image op of c and the margin the image extends past
-// the bounds on each side.
+// The int is the margin the image extends past the bounds on each side.
 func (c casting) image() (paint.ImageOp, int) {
 	casts.Lock()
 	defer casts.Unlock()
@@ -82,9 +80,6 @@ func (c casting) image() (paint.ImageOp, int) {
 	return iop, margin
 }
 
-// draw builds the image: black on every pixel, at the coverage that lands
-// the platform's pixel on c.surface.
-//
 // The platform composites each layer in encoded sRGB. Gio blends in linear
 // light, so a coverage handed to Gio as it is lands a lighter pixel. Each
 // pixel's coverage is therefore the one whose linear blend over c.surface
@@ -116,9 +111,9 @@ func (c casting) draw() (*image.NRGBA, int) {
 	return img, margin
 }
 
-// cover returns the part of the pixel at (x, y) inside the rounded bounds,
-// and the part inside the edge's ring around them. With no radius both are
-// whole pixels.
+// fill is the part of the pixel at (x, y) inside the rounded bounds, and ring
+// the part inside the edge's ring around them. With no radius both are whole
+// pixels.
 func (c casting) cover(x, y int) (fill, ring float64) {
 	b := image.Rectangle{Max: c.size}
 	outer := b.Inset(-c.edgePx)
@@ -149,8 +144,6 @@ func (c casting) cover(x, y int) (fill, ring float64) {
 	return float64(in) / (n * n), float64(edge) / (n * n)
 }
 
-// inRRect reports whether the point (px, py) is inside r with corners of
-// radius rad.
 func inRRect(px, py float64, r image.Rectangle, rad int) bool {
 	if px < float64(r.Min.X) || px >= float64(r.Max.X) || py < float64(r.Min.Y) || py >= float64(r.Max.Y) {
 		return false
@@ -162,10 +155,9 @@ func inRRect(px, py float64, r image.Rectangle, rad int) bool {
 	return dx*dx+dy*dy <= f*f
 }
 
-// edgeAt returns the edge's coverage at a pixel of its ring, out of 255.
-// With no radius the corner pixels take the measured corner value. With a
-// radius the ring's own coverage at the rounding makes its corners lighter,
-// so every ring pixel takes the side value.
+// The coverage is out of 255. With no radius the corner pixels take the
+// measured corner value. With a radius the ring's own coverage at the rounding
+// makes its corners lighter, so every ring pixel takes the side value.
 func (c casting) edgeAt(x, y int) uint8 {
 	if c.radius == 0 {
 		cornerX := x < 0 || x >= c.size.X
@@ -177,16 +169,16 @@ func (c casting) edgeAt(x, y int) uint8 {
 	return c.edge.Side.A
 }
 
-// shadowAt returns the shadow's coverage at the pixel (x, y), out of 1.
+// The coverage is out of 1.
 //
-// The shadow is cast from the bounds moved c.offset down. The measured
-// corner rule, Alpha[dx]·Alpha[dy]/(2·Alpha[0]), makes the shadow a product
-// of one fraction per axis, of the peak 2·Alpha[0]. Each fraction is
+// The shadow is cast from the bounds moved c.offset down. The measured corner
+// rule, Alpha[dx]·Alpha[dy]/(2·Alpha[0]), makes the shadow a product of one
+// fraction per axis, of the peak 2·Alpha[0]. Each fraction is
 // Alpha[d]/(2·Alpha[0]) at d pixels out from the rectangle's edge pixel. A
 // pixel d inside that edge pixel takes 1 minus the fraction d out, the
 // symmetry of a blurred edge. Far inside it is 1, so a side is the curve
-// itself. One inside gives 2·Alpha[0] − Alpha[1]: light 33 and dark 41,
-// which the reference's fit gives under the bottom edge, 32.9 and 41.0.
+// itself. One inside gives 2·Alpha[0] − Alpha[1]: light 33 and dark 41, which
+// the reference's fit gives under the bottom edge, 32.9 and 41.0.
 func (c casting) shadowAt(x, y int) float64 {
 	a0 := float64(c.shadow.Alpha[0].A)
 	if a0 == 0 {
@@ -198,8 +190,8 @@ func (c casting) shadowAt(x, y int) float64 {
 	return 2 * a0 * c.fraction(dx) * c.fraction(dy) / 255
 }
 
-// fraction is the shadow's part of its peak at d pixels out from the
-// rectangle's edge pixel along one axis; a negative d is inside it.
+// d is in pixels out from the rectangle's edge pixel along one axis; a
+// negative d is inside it.
 func (c casting) fraction(d int) float64 {
 	if d < 0 {
 		return 1 - c.fraction(-d)
@@ -211,9 +203,6 @@ func (c casting) fraction(d int) float64 {
 	return float64(c.shadow.Alpha[i].A) / (2 * float64(c.shadow.Alpha[0].A))
 }
 
-// coverageFit finds, for one opaque surface, the 8-bit coverage of black
-// whose blend in linear light lands what black at a coverage composited in
-// encoded sRGB lands.
 type coverageFit struct {
 	surface [3]float64      // the surface's channels, encoded, out of 255
 	lands   [256][3]float64 // what each coverage lands in linear light, encoded, out of 255
@@ -234,8 +223,8 @@ func newCoverageFit(s color.NRGBA) *coverageFit {
 	return f
 }
 
-// coverage returns the 8-bit coverage for the encoded coverage cov, out
-// of 1: the one whose worst channel misses the encoded composite least.
+// cov is the encoded coverage, out of 1. The coverage returned is the one
+// whose worst channel misses the encoded composite least.
 func (f *coverageFit) coverage(cov float64) uint8 {
 	if k, ok := f.memo[cov]; ok {
 		return k
@@ -254,8 +243,7 @@ func (f *coverageFit) coverage(cov float64) uint8 {
 	return uint8(best)
 }
 
-// decode and encode are the sRGB transfer function, both ways, on the unit
-// interval.
+// decode and encode work on the unit interval.
 func decode(v float64) float64 {
 	if v <= 0.04045 {
 		return v / 12.92

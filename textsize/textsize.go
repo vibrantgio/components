@@ -1,107 +1,3 @@
-// Package textsize holds an application's one text size and ships the View
-// menu's items that change it: "Actual Size", "Make Text Bigger" and "Make
-// Text Smaller", with the titles of Safari's menu file and the keys of the platform's menu files. Each
-// item posts a [Message]. An application adds the items to its menu bar,
-// gives each Message to [State.Update] with one case in its update
-// function, and combines the stream of [State.Values] into the layer of
-// each window that draws the text size. It writes no other text size code:
-//
-//	size := textsize.New()
-//	own := MenuItems()
-//	menu := desktop.NewMenuBar(w, append(own, size.MenuItems()...)...)
-//	size.Bind(menu, len(own))
-//	models, runner := mvu.Loop(rx.Merge(w.Messages(), menu.Messages()), init, update)
-//
-//	// In the update function:
-//	case textsize.Message:
-//		size.Update(m)
-//
-//	// The window's layer:
-//	layer := rx.Map(rx.CombineLatest2(models, size.Values()), func(t rx.Tuple2[Model, textsize.Value]) layout.Widget {
-//		return func(gtx layout.Context) layout.Dimensions {
-//			textsize.Frame(gtx)
-//			ts := t.Second.TextSize()
-//			...
-//		}
-//	})
-//
-// [Frame] reads the items' keys that reach the window, and adds each key's
-// Message to the window's frame. The application merges the window's
-// [mvu.Window.Messages] into its loop, as it merges the menu bar's. The
-// text size changes when the update takes the key's Message. Update then
-// gives a new [Value] to the stream. The window gets a new frame for each
-// Value that reaches its layer, and draws the Value.
-//
-// The application gives ts to the content: a markdown document's Style and
-// a content list's SetContentRows. It gives ts to a sidebar too: the
-// sidebar's rows, with their text and symbols, and its section headings
-// follow the text size. The sidebar's search field, every other control,
-// the toolbar and a menu keep the platform's sizes.
-//
-// The State keeps the choice between launches, under the application's
-// name, the same name that [mvu.RememberFrame] takes:
-//
-//	if err := size.Keep("notes"); err != nil { ... }
-//
-// The text size is the application's own. The file is
-// textsize.json in the application's directory of [os.UserConfigDir], beside
-// the window's frame and the preferences. The State is the file's only
-// writer.
-//
-// Only [State.Update] changes the text size after launch, writes the file
-// and gives a new Value to the stream. The State keeps no set of windows
-// and asks no window to draw again: each window draws again because its
-// layer combines the stream.
-//
-// The package also ships the content of the text size's group in the
-// library's Settings window: [State.SettingsContent]. The application gives
-// the content to the window with its own groups, in its own order, and
-// merges the window's messages into its loop. The slider's Messages then
-// reach the same case of the update.
-//
-// A window of the application's own can draw the slider. Its layout takes
-// the Value of the frame. A move of its knob adds a Message to the frame,
-// as a key does:
-//
-//	sl := textsize.NewSlider()
-//
-//	// In the layout, once each frame, with the frame's Value v and the
-//	// shaper sh of the window's theme:
-//	sl.Layout(gtx, textsize.SliderStyle{Platform: p, Shaper: sh}, v)
-//
-// An application that has a text size control of its own, or a text size
-// from a store of its own, gives [SetTo]'s Message to [State.Update].
-//
-// Each item moves the text size by one step, and "Actual Size" sets the
-// platform's text size. An item is disabled where it changes nothing: "Make
-// Text Bigger" at the largest text size, "Make Text Smaller" at the
-// smallest, and "Actual Size" at the platform's. A disabled item gives its
-// key to the window, and [Frame] reads the key there. The key's
-// Message changes nothing. Away from macOS no menu bar exists, and [Frame] reads the
-// same three keys and no other. The keys are Cmd-+, Cmd-- and Cmd-0, with
-// no Option: the platform's menu files give Cmd-+ and
-// Cmd-- to the one action that makes what a window shows bigger or smaller.
-// Safari alone adds Option, because it has two such actions. Cmd-= without
-// Shift makes the text bigger too; the platform's reading of that key is
-// UNMEASURED.
-//
-// Provenance. The titles and the order are RECORDED from Safari's View menu
-// file, and the keys from the menu files of Preview, Mail and others, in
-// `organisation/reference/macos/controls.md` under "What the platform's menu
-// files hold". Safari's file holds no rule for when an item
-// is disabled, so the disabled states are DERIVED from the rule that an
-// item is disabled when its action changes nothing.
-//
-// The slider has one step for each text size, with a tick mark at each, and
-// its knob stops at the tick marks only. That stop is DERIVED: the platform
-// gives no reading of a text size between two steps. The slider shows a
-// small A at its low end and a large A at its high end. Each A is the Body
-// role's capital at the text size its end chooses: 10 pt and 16 pt. Settings
-// holds no content, so the slider and its symbols keep these sizes at every
-// text size. The platform's slider draws no symbols and no capture holds
-// them, so their sizes are DERIVED, in
-// `organisation/reference/macos/controls.md` under "What the platform's
-// slider draws offscreen".
 package textsize
 
 import (
@@ -127,12 +23,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Menu is the title of the menu that holds the items.
 const Menu = "View"
 
-// The items, in the order of Safari's View menu and of
-// [State.MenuItems]. Safari puts Zoom In before "Make Text Bigger" and
-// Zoom Out before "Make Text Smaller".
+// The items are in the order of Safari's View menu and of [State.MenuItems].
 const (
 	ActualSize = iota
 	MakeTextBigger
@@ -140,18 +33,18 @@ const (
 	itemCount
 )
 
-// titles holds each item's title, as Safari's View menu file holds it.
+// The titles are RECORDED from Safari's View menu file, in the stored
+// reference under "What the platform's menu files hold".
 var titles = [itemCount]string{
 	ActualSize:      "Actual Size",
 	MakeTextBigger:  "Make Text Bigger",
 	MakeTextSmaller: "Make Text Smaller",
 }
 
-// State holds an application's one text size. The application makes it,
-// keeps it and binds it before its loop starts. After that, only
-// [State.Update] reads or writes the text size, on the goroutine of the
-// application's update function. A window gets the text size from
-// [State.Values], never from the State.
+// The application makes it, keeps it and binds it before its loop starts.
+// After that, only [State.Update] reads or writes the text size, on the
+// goroutine of the application's update function. A window gets the text size
+// from [State.Values], never from the State.
 type State struct {
 	value  Value
 	send   rx.Observer[Value]
@@ -161,62 +54,51 @@ type State struct {
 	path   string
 }
 
-// Value is one text size that [State.Update] gave to the stream of
-// [State.Values]. A Value does not change. The zero Value is the
-// platform's text size. Two Values with the same text size can differ in
-// the record of the change that made them, so a comparison of text sizes
-// compares [Value.TextSize], not the Values.
+// The zero Value is the platform's text size. Two Values with the same text
+// size can differ in the record of the change that made them, so a comparison
+// of text sizes compares [Value.TextSize], not the Values.
 type Value struct {
 	size tokens.TextSize
-	// change is the State's count of changes of the text size up to this
-	// Value. from and seq name the slider's Message that made the change:
-	// the slider's id and the number of Messages that the slider made up
-	// to it. A change that no slider made has neither.
+	// change counts the State's changes of the text size up to this Value.
+	// from and seq name the slider's Message that made the change: the
+	// slider's id and the number of Messages that the slider made up to it. A
+	// change that no slider made has neither.
 	change uint64
 	from   uint64
 	seq    uint64
 }
 
-// TextSize returns the text size of v.
 func (v Value) TextSize() tokens.TextSize { return v.size }
 
-// ValueOf returns the Value of size, for a slider that no State changes. A
-// size outside the range gives the nearest end. A Value of ValueOf has no
-// change behind it, so after a move of the knob the slider keeps the knob
-// where the user put it at each Value of ValueOf.
+// It is for a slider that no State changes. A Value of ValueOf has no change
+// behind it, so after a move of the knob the slider keeps the knob where the
+// user put it at each Value of ValueOf.
 func ValueOf(size tokens.TextSize) Value { return Value{size: size.Clamp()} }
 
-// New returns a State at the platform's text size.
 func New() *State {
 	s := &State{}
 	s.send, s.values = stream.Value(s.value)
 	return s
 }
 
-// Values returns the stream of the text size. A subscriber gets the
-// current Value first, and then each Value that [State.Update] makes when
-// the text size changes. A subscriber that falls behind gets the newest
-// Value, not each Value. Each window that draws the text size combines the
-// stream into its layer, and gets a new frame for each Value that reaches
-// it.
+// A subscriber gets the current Value first, and then each Value that
+// [State.Update] makes when the text size changes. A subscriber that falls
+// behind gets the newest Value, not each Value.
 func (s *State) Values() rx.Observable[Value] { return s.values }
 
-// fileName is the name of the file that keeps the text size.
+// The State is the file's only writer.
 const fileName = "textsize.json"
 
-// stored is the content of the file.
 type stored struct {
 	TextSize tokens.TextSize `json:"textSize"`
 }
 
-// Keep gives s the text size that the application appName kept, and keeps
-// each later change for the next launch. The application calls Keep once,
-// at launch, before its loop starts and before the window draws: Keep asks
-// no window to draw again.
-// With no file, or an unreadable or damaged one, s keeps its text size and
-// the next change writes the file. A kept value outside the range gives
-// the nearest end. Keep reports an error only when appName is
-// empty or the platform has no config directory.
+// appName is the same name that [mvu.RememberFrame] takes. The application
+// calls Keep once, at launch, before its loop starts and before the window
+// draws: Keep asks no window to draw again. With no file, or an unreadable or
+// damaged one, s keeps its text size and the next change writes the file. Keep
+// reports an error only when appName is empty or the platform has no config
+// directory.
 func (s *State) Keep(appName string) error {
 	if appName == "" {
 		return errors.New("textsize: Keep needs an application name")
@@ -230,10 +112,9 @@ func (s *State) Keep(appName string) error {
 }
 
 // KeepIn is [State.Keep] with the file at path. A test gives it a path in a
-// temporary directory. KeepIn writes no file. It gives the kept text size
-// to the stream of [State.Values] before any window subscribes, so it asks
-// no window to draw again: the window's first frame draws the kept text
-// size.
+// temporary directory. KeepIn gives the kept text size to the stream of
+// [State.Values] before any window subscribes, so it asks no window to draw
+// again: the window's first frame draws the kept text size.
 func (s *State) KeepIn(path string) {
 	kept, ok := load(path)
 	s.path = path
@@ -244,8 +125,6 @@ func (s *State) KeepIn(path string) {
 	}
 }
 
-// load reads the text size from path. It reports false for a missing,
-// unreadable or damaged file.
 func load(path string) (tokens.TextSize, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -258,8 +137,7 @@ func load(path string) (tokens.TextSize, bool) {
 	return v.TextSize, true
 }
 
-// save writes size to path, with the intermediate directories. A failed
-// write is dropped: the next change writes the file again.
+// A failed write is dropped: the next change writes the file again.
 func save(path string, size tokens.TextSize) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return
@@ -271,12 +149,7 @@ func save(path string, size tokens.TextSize) {
 	_ = os.WriteFile(path, data, 0o644)
 }
 
-// MenuItems returns the three items, in order, with their titles, keys and
-// disabled states at the current text size. "Make Text Bigger" has
-// Cmd-+, "Make Text Smaller" has Cmd--, and "Actual Size"
-// has Cmd-0. Each item posts a [Message] when it is chosen, and
-// [State.Update] changes the text size. The application calls MenuItems
-// before its loop starts.
+// The application calls MenuItems before its loop starts.
 func (s *State) MenuItems() []desktop.MenuItem {
 	off := disabled(s.value.size)
 	return []desktop.MenuItem{
@@ -286,19 +159,10 @@ func (s *State) MenuItems() []desktop.MenuItem {
 	}
 }
 
-// Message is what the text size's menu items, its keys in [Frame] and its
-// [Slider] post, and what [SetTo] returns.
-// The application's update function gives each Message to [State.Update]
-// with one case:
-//
-//	case textsize.Message:
-//		size.Update(m)
-//
 // The zero Message does nothing.
 type Message struct {
 	action action
-	// size is the text size that a Message of SetTo or of a slider names.
-	size tokens.TextSize
+	size   tokens.TextSize
 	// from is the id of the slider that made the Message, and seq is the
 	// number of Messages that the slider made up to this one. SetTo's
 	// Message has neither.
@@ -306,15 +170,11 @@ type Message struct {
 	seq  uint64
 }
 
-// SetTo returns the Message that sets the text size to size. A size
-// outside the range gives the nearest end. An application gives it to
-// [State.Update] from its update function: for a text size control of its
-// own, or for a text size that it keeps in a store of its own.
+// An application gives it to [State.Update] from its update function.
 func SetTo(size tokens.TextSize) Message {
 	return Message{action: setTextSize, size: size}
 }
 
-// action is what a [Message] asks for.
 type action int
 
 const (
@@ -325,15 +185,10 @@ const (
 	setTextSize
 )
 
-// Update performs the action of msg. "Actual Size", "Make Text Bigger" and
-// "Make Text Smaller" change the text size as their titles say, and the
-// Message of [SetTo] or of a slider gives the text size it names. Each change is kept for
-// the next launch, and gives a new [Value] to the stream of
-// [State.Values]. A Message that changes nothing gives no Value. Update
-// never blocks. The application calls
-// it from its update function, never from a platform callback. Before its
-// loop starts, the application may give it SetTo's Message to set the
-// first text size.
+// A Message that changes nothing gives no Value. Update never blocks. The
+// application calls it from its update function, never from a platform
+// callback. Before its loop starts, the application may give it SetTo's
+// Message to set the first text size.
 func (s *State) Update(msg Message) {
 	switch msg.action {
 	case actualSize:
@@ -347,33 +202,25 @@ func (s *State) Update(msg Message) {
 	}
 }
 
-// Bind tells s that bar holds the items of [State.MenuItems] from
-// declaration index first, in order. s then keeps each item's disabled
-// state with the text size. Bind gives the items the state of the current
-// text size at once. The application calls Bind once, before its loop
-// starts.
+// bar holds the items of [State.MenuItems] from declaration index first, in
+// order. The application calls Bind once, before its loop starts.
 func (s *State) Bind(bar *desktop.MenuBar, first int) {
 	s.bar, s.first = bar, first
 	s.show()
 }
 
-// Frame reads the three keys that reach the window. The application calls
-// it once each frame, in the layout of the content. A key adds its item's
-// [Message] to the frame with [mvu.MessageOp], and the application's update
-// gives the Message to [State.Update], as it gives the item's. So the text
-// size changes after the frame that reads the key, and that frame draws
-// the Value from before it. The window's next frame after the update draws
-// the new Value. Frame needs the gtx of the window's frame. A Message added
-// to a private op.Ops never arrives. On macOS a key reaches the window
-// only when its item is disabled, and there its Message changes nothing.
+// The application calls it once each frame, in the layout of the content. The
+// text size changes after the frame that reads the key, and that frame draws
+// the Value from before it. Frame needs the gtx of the window's frame. A
+// Message added to a private op.Ops never arrives. On macOS a key reaches the
+// window only when its item is disabled, and there its Message changes
+// nothing.
 func Frame(gtx layout.Context) {
 	for _, msg := range keyMessages(gtx) {
 		mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 	}
 }
 
-// keyMessages reads the frame's presses of the three keys and returns the
-// Message of each, in order.
 func keyMessages(gtx layout.Context) []Message {
 	var msgs []Message
 	for {
@@ -396,10 +243,15 @@ func keyMessages(gtx layout.Context) []Message {
 	}
 }
 
-// keyFilters are the items' keys as the window reads them. Gio names the
-// key "=" on macOS and X11, and "+" on Windows and for Shift-= on macOS, so
-// "Make Text Bigger" takes both names, with Shift or without it. Command is
-// [key.ModShortcut]. Option-Cmd with these keys changes nothing.
+// Gio names the key "=" on macOS and X11, and "+" on Windows and for Shift-=
+// on macOS, so "Make Text Bigger" takes both names, with Shift or without it.
+//
+// The keys have no Option: the platform's menu files give Cmd-+ and Cmd-- to
+// the one action that makes what a window shows bigger or smaller. Safari
+// alone adds Option, because it has two such actions. The keys are RECORDED
+// from the menu files of Preview, Mail and others, in the stored reference
+// under "What the platform's menu files hold". Cmd-= without Shift makes the
+// text bigger too; the platform's reading of that key is UNMEASURED.
 var keyFilters = []event.Filter{
 	key.Filter{Name: "=", Required: key.ModShortcut, Optional: key.ModShift},
 	key.Filter{Name: "+", Required: key.ModShortcut, Optional: key.ModShift},
@@ -407,11 +259,8 @@ var keyFilters = []event.Filter{
 	key.Filter{Name: "0", Required: key.ModShortcut},
 }
 
-// choose gives s the text size next(current) and the bound items their
-// disabled states. When the text size changes, choose writes it to the
-// kept file and gives the new Value to the stream. msg names the slider
-// that made the change, if a slider made it. Only [State.Update] calls
-// choose.
+// msg names the slider that made the change, if a slider made it. Only
+// [State.Update] calls choose.
 func (s *State) choose(next func(tokens.TextSize) tokens.TextSize, msg Message) {
 	size := next(s.value.size)
 	if size == s.value.size {
@@ -425,9 +274,8 @@ func (s *State) choose(next func(tokens.TextSize) tokens.TextSize, msg Message) 
 	s.send.Next(s.value)
 }
 
-// show gives each bound item its disabled state at the current text size.
-// [desktop.MenuBar.Set] crosses to no native code for an item whose state
-// does not change.
+// [desktop.MenuBar.Set] crosses to no native code for an item whose state does
+// not change.
 func (s *State) show() {
 	if s.bar == nil {
 		return
@@ -438,8 +286,9 @@ func (s *State) show() {
 	}
 }
 
-// disabled is each item's disabled state at size: an item is disabled where
-// its action changes nothing.
+// Safari's file holds no rule for when an item is disabled, so the disabled
+// states are DERIVED from the rule that an item is disabled when its action
+// changes nothing.
 func disabled(size tokens.TextSize) [itemCount]bool {
 	return [itemCount]bool{
 		ActualSize:      size.IsPlatform(),
@@ -448,9 +297,8 @@ func disabled(size tokens.TextSize) [itemCount]bool {
 	}
 }
 
-// Slider is the text size slider of Settings. Allocate it once and keep it
-// across frames. The window's goroutine owns it: each field is a frame
-// value.
+// Allocate it once and keep it across frames. The window's goroutine owns it:
+// each field is a frame value.
 type Slider struct {
 	id   uint64
 	knob slider.State
@@ -464,39 +312,39 @@ type Slider struct {
 	sentAt uint64
 }
 
-// NewSlider returns a text size slider.
 func NewSlider() *Slider {
 	return &Slider{id: sliderIDs.Add(1)}
 }
 
-// sliderIDs gives each slider an id that no other slider of the process
-// has. A Value names the slider whose Message made it by this id.
+// No other slider of the process has the id that it gives a slider. A Value
+// names the slider whose Message made it by this id.
 var sliderIDs atomic.Uint64
 
-// SliderStyle is how the text size slider is drawn for one frame.
 type SliderStyle struct {
-	// Platform is the colour set the slider is drawn from.
 	Platform tokens.PlatformColors
 
-	// Surface is the opaque fill the slider stands on. The zero value is
-	// the window's own fill.
+	// The slider stands on this opaque fill. The zero value is the window's
+	// own fill.
 	Surface color.NRGBA
 
-	// Disabled draws the slider disabled. It then takes no input.
 	Disabled bool
 
-	// Shaper draws the symbols. It is required: Gio's shaper is not safe on
-	// two goroutines, so each window gives the shaper of its own theme.
+	// It is required: Gio's shaper is not safe on two goroutines, so each
+	// window gives the shaper of its own theme.
 	Shaper *text.Shaper
 
-	// Body is the role the symbols are drawn in, at the platform's text
-	// size. The slider gives each symbol the text size of its end. The zero
-	// value is tokens.DefaultTypography.Body.
+	// Body is at the platform's text size. The slider gives each symbol the
+	// text size of its end. The zero value is tokens.DefaultTypography.Body.
 	Body tokens.TextStyle
 }
 
-// Style returns the slider's style for one frame: one step for each text
-// size, the small A at the low end and the large A at the high end.
+// The knob stops at the tick marks only. That stop is DERIVED: the platform
+// gives no reading of a text size between two steps. Each A is the Body role's
+// capital at the text size its end chooses: 10 pt and 16 pt. Settings holds no
+// content, so the slider and its symbols keep these sizes at every text size.
+// The platform's slider draws no symbols and no capture holds them, so their
+// sizes are DERIVED, in the stored reference under "What the platform's slider
+// draws offscreen".
 func (st SliderStyle) Style() slider.Style {
 	sh := st.Shaper
 	if sh == nil {
@@ -518,20 +366,12 @@ func (st SliderStyle) Style() slider.Style {
 	}
 }
 
-// Layout takes the frame's events and draws the slider at v, the Value
-// that the window's layer gave to this frame. A move of the knob adds a
-// [Message] that names the new text size to the frame with
-// [mvu.MessageOp], and changes no text size. The application's update
-// gives the Message to [State.Update].
+// v is the Value that the window's layer gave to this frame.
 //
-// The slider keeps the text size of its last Message as a frame value.
-// Until a Value shows that the State took that Message, each frame puts
-// the knob there, and the next move steps from there. So the knob does not
-// go back while the update runs, and two arrow keys before the update give
-// two steps. After that, each frame puts the knob at v. A Value that
-// another change of the text size made, such as a menu item's, also puts
-// the knob at v. When no update takes the Message and nothing else changes
-// the text size, the knob stays where the user put it.
+// The slider keeps the text size of its last Message as a frame value. Until a
+// Value shows that the State took that Message, each frame puts the knob
+// there, and the next move steps from there. So the knob does not go back
+// while the update runs, and two arrow keys before the update give two steps.
 func (sl *Slider) Layout(gtx layout.Context, style SliderStyle, v Value) layout.Dimensions {
 	st := style.Style()
 	sl.knob.Value = float32(sl.shown(v).Position())
@@ -544,12 +384,8 @@ func (sl *Slider) Layout(gtx layout.Context, style SliderStyle, v Value) layout.
 	return st.Layout(gtx, &sl.knob)
 }
 
-// shown is the text size where the knob stands in a frame that draws v. It
-// is the text size of the slider's last Message while no Value after the
-// one that the slider saw has come, or while v comes from an older Message
-// of this slider. Else it is the text size of v. A Message that the update
-// takes and that changes nothing makes no Value, and the slider's last
-// Message then names the text size of v.
+// A Message that the update takes and that changes nothing makes no Value, and
+// the slider's last Message then names the text size of v.
 func (sl *Slider) shown(v Value) tokens.TextSize {
 	if sl.seq == 0 {
 		return v.size
@@ -560,8 +396,8 @@ func (sl *Slider) shown(v Value) tokens.TextSize {
 	return v.size
 }
 
-// addMessage adds msg to the frame of gtx. A test replaces it to read the
-// slider's Messages from a frame that mvu does not collect.
+// A test replaces it to read the slider's Messages from a frame that mvu does
+// not collect.
 var addMessage = func(gtx layout.Context, msg Message) {
 	mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 }
