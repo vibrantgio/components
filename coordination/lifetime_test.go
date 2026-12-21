@@ -10,9 +10,8 @@ import (
 	"github.com/vibrantgio/components/coordination"
 )
 
-// subscribeOne subscribes to stream and returns the subscription, a channel of
-// values and a channel of errors. Values and errors are non-blocking sends, so
-// a caller that stops reading never wedges the receiver.
+// Values and errors are non-blocking sends, so a caller that stops reading
+// never wedges the receiver.
 func subscribeOne[T any](stream rx.Observable[T]) (rx.Subscription, <-chan T, <-chan error) {
 	values := make(chan T, 64)
 	errs := make(chan error, 1)
@@ -48,11 +47,9 @@ func awaitValue[T any](t *testing.T, what string, values <-chan T, errs <-chan e
 	return zero
 }
 
-// TestUnsubscribeReleasesTheSlot: a Subject must not leak a subscription slot
-// on Unsubscribe. The loop deliberately runs far past MaxSubscribers with only
-// ever one live subscription, because that is the shape of a long-running
-// application: shells open and close, and at no instant are many subscribed at
-// once.
+// The loop runs far past MaxSubscribers with only ever one live
+// subscription, because that is the shape of a long-running application:
+// shells open and close, and at no instant are many subscribed at once.
 func TestUnsubscribeReleasesTheSlot(t *testing.T) {
 	obs, stream := coordination.Subject[int](coordination.BufCapSignal)
 
@@ -66,11 +63,10 @@ func TestUnsubscribeReleasesTheSlot(t *testing.T) {
 	}
 }
 
-// TestProducerRunsFreeAfterUnsubscribe: a departed rx subscription keeps a
-// frozen cursor and the producer's ring window is pinned to the slowest
-// cursor, so a producer must not block once bufCap more items are written with
-// nothing subscribed. On the Gio frame goroutine that would be a hung window,
-// not a dropped signal.
+// A departed rx subscription keeps a frozen cursor, and the producer's ring
+// window is pinned to the slowest cursor. On the Gio frame goroutine a
+// producer that blocks once bufCap more items are written with nothing
+// subscribed would be a hung window, not a dropped signal.
 func TestProducerRunsFreeAfterUnsubscribe(t *testing.T) {
 	obs, stream := coordination.Subject[int](coordination.BufCapSignal)
 
@@ -93,8 +89,6 @@ func TestProducerRunsFreeAfterUnsubscribe(t *testing.T) {
 	}
 }
 
-// TestManyConcurrentSubscribers holds the ceiling: many subscriptions are live
-// at once and every one of them receives the emission.
 func TestManyConcurrentSubscribers(t *testing.T) {
 	const n = coordination.MaxSubscribers
 	obs, stream := coordination.Subject[int](coordination.BufCapSignal)
@@ -122,8 +116,8 @@ func TestManyConcurrentSubscribers(t *testing.T) {
 	}
 }
 
-// TestSubscriberLimitNamesItself: overrunning the limit must say what ran out
-// and who is holding it, rather than surfacing on an innocent bystander.
+// Overrunning the limit must say what ran out and who is holding it, rather
+// than surfacing on an innocent bystander.
 func TestSubscriberLimitNamesItself(t *testing.T) {
 	_, stream := coordination.Subject[int](coordination.BufCapSignal)
 
@@ -150,20 +144,17 @@ func TestSubscriberLimitNamesItself(t *testing.T) {
 		t.Fatalf("error is not ErrSubscriberLimit: %v", err)
 	}
 	msg := err.Error()
-	// What ran out, and the size of the thing that ran out.
 	for _, want := range []string{"Subject subscriber limit", "slots are held by live subscriptions", "Unsubscribe"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message does not mention %q:\n%s", want, msg)
 		}
 	}
-	// Who holds them: this test file is the call site of every slot.
+	// This test file is the call site of every slot.
 	if !strings.Contains(msg, "lifetime_test.go") {
 		t.Errorf("message does not name the holders' call site:\n%s", msg)
 	}
 }
 
-// TestSlotFreedByLimitIsReusable checks the limit is a ceiling on live
-// subscriptions and nothing more: release one and the next caller gets in.
 func TestSlotFreedByLimitIsReusable(t *testing.T) {
 	obs, stream := coordination.Subject[int](coordination.BufCapSignal)
 
@@ -188,9 +179,6 @@ func TestSlotFreedByLimitIsReusable(t *testing.T) {
 	}
 }
 
-// TestCompletionReachesEverySubscriber checks the producer's done signal still
-// terminates every live subscription, and that a subscriber arriving after
-// completion is completed rather than left hanging on a dead Subject.
 func TestCompletionReachesEverySubscriber(t *testing.T) {
 	obs, stream := coordination.Subject[int](coordination.BufCapSignal)
 
@@ -249,9 +237,8 @@ func TestCompletionReachesEverySubscriber(t *testing.T) {
 	}
 }
 
-// TestUnsubscribeDeliversNoCompletion guards the seam between the leg's
-// private buffer and the caller: detaching closes that buffer, and the caller
-// must not see that close as an ordinary completion of the Subject.
+// Detaching closes the leg's private buffer, and the caller must not see
+// that close as an ordinary completion of the Subject.
 func TestUnsubscribeDeliversNoCompletion(t *testing.T) {
 	_, stream := coordination.Subject[int](coordination.BufCapSignal)
 

@@ -1,44 +1,3 @@
-// Package composite paints an overlay over what the frame has already drawn,
-// compositing it in encoded sRGB the way the platform does.
-//
-// # Why an overlay needs this at all
-//
-// Gio renders into an sRGB render target and blends there, so a translucent
-// fill it is handed is mixed in linear light: the hardware decodes the
-// surface byte, mixes, and encodes the result again. The platform mixes the
-// byte itself. Black at 0x33 over white lands on #e7e7e7 that way where
-// macOS and the browser both land on #cccccc.
-//
-// Where the surface beneath an overlay is one known fill, the fix is
-// [github.com/vibrantgio/theme/color.Flatten]: flatten before painting and
-// hand Gio an opaque fill. An overlay over mixed content — a scrim over a
-// whole page — has no one fill to flatten onto, so this package reads the
-// pixels instead: it renders the frame recorded so far into an offscreen
-// window, flattens the overlay over every pixel of it, and paints the
-// result opaque. Painting an opaque image round-trips exactly, so the byte
-// is the platform's.
-//
-// # What it costs, and when it is available
-//
-// One offscreen render of the frame so far, one readback of it, one flatten
-// per pixel and one texture upload, each frame the overlay is up: 2 ms at
-// 320x240 and 27 ms at 1440x900 on an Apple M1 Max, 23 of those 27 the
-// readback alone, which is the only part no public Gio API can make cheaper.
-// It is paid per frame, not per second — a window with a dialog open draws
-// only when something in it changes — but it is why an overlay declares
-// itself here rather than the whole frame going through it, and why the
-// overlays that use it are the ones a window shows while it waits: a scrim
-// over an interrupted page.
-//
-// Reading the pixels beneath an overlay needs to know where the overlay
-// stands in the frame, and Gio offers no way to ask for the transform in
-// force. So the frame's owner — the window's root layout, or a test's
-// renderer — declares its plane on the context with [WithFrame], and
-// [Flatten] composites only for an overlay that covers
-// exactly that plane, which is what a full-window scrim is. Every other
-// overlay, and every frame that declared no plane, falls back to a coverage
-// fitted to Gio's blend ([github.com/vibrantgio/theme/color.LinearCoverage]),
-// which misses the platform by at most three 255ths instead of twenty-seven.
 package composite
 
 import (
@@ -56,31 +15,25 @@ import (
 	vgcolor "github.com/vibrantgio/theme/color"
 )
 
-// planeKey is the key the declared plane is set under in
-// layout.Context.Values. This file is the one place that names it.
 const planeKey = "github.com/vibrantgio/components/composite.Plane"
 
-// plane is the frame one window declared. ops identifies the frame: an
-// overlay laid out into other ops, such as an offscreen cache's, is not
-// in the plane even when its rectangle matches.
+// ops identifies the frame: an overlay laid out into other ops, such as an
+// offscreen cache's, is not in the plane even when its rectangle matches.
 type plane struct {
 	ops  *op.Ops
 	size image.Point
 }
 
-// WithFrame returns gtx with its constraints declared as the plane this
-// frame draws, so that an overlay laid out under the returned context that
-// covers the plane is composited against what is beneath. Whatever lays
-// out the root of a window calls it first, where the constraints are the
-// window's own plane and nothing is offset yet. A renderer that drives Gio
-// itself, such as a golden harness, calls it too.
+// Gio offers no way to ask for the transform in force, so the frame's owner
+// declares its plane on the context. Whatever lays out the root of a window
+// calls WithFrame first, where the constraints are the window's own plane and
+// nothing is offset yet. A renderer that drives Gio itself, such as a golden
+// harness, calls it too.
 //
-// The plane travels in the context because each window lays out on its
-// own goroutine. gtx.Values is cloned rather than written, so the caller's
-// context keeps what it had.
-//
-// A context with no declared plane is safe: every overlay then falls back
-// to the fitted coverage.
+// The plane travels in the context because each window lays out on its own
+// goroutine. gtx.Values is cloned rather than written, so the caller's
+// context keeps what it had. A context with no declared plane is safe: every
+// overlay then falls back to the fitted coverage.
 func WithFrame(gtx layout.Context) layout.Context {
 	values := maps.Clone(gtx.Values)
 	if values == nil {
@@ -91,14 +44,22 @@ func WithFrame(gtx layout.Context) layout.Context {
 	return gtx
 }
 
-// Flatten paints overlay over rect, in encoded sRGB.
+// Gio blends a translucent fill in linear light, and the platform mixes the
+// encoded byte: black at 0x33 over white lands on #e7e7e7 in Gio, where macOS
+// and the browser both land on #cccccc.
 //
-// When rect is the plane [WithFrame] declared on gtx, for gtx.Ops, it reads
-// what the frame has drawn there and lands the platform's byte on every
-// pixel. Otherwise it fills rect at the coverage fitted to Gio's blend: a
-// specimen tile that holds a scrim of its own, a frame that declared no
-// plane, or a platform with no offscreen renderer. Either way the rect is
-// painted.
+// When rect is the plane [WithFrame] declared on gtx, for gtx.Ops, and the
+// platform has an offscreen renderer, Flatten lands the platform's byte on
+// every pixel: painting an opaque image round-trips exactly. Otherwise it
+// fills rect at the coverage fitted to Gio's blend
+// ([github.com/vibrantgio/theme/color.LinearCoverage]), which misses the
+// platform by at most three 255ths instead of twenty-seven. Either way the
+// rect is painted.
+//
+// Each frame the overlay is up, the composite costs one offscreen render, one
+// readback, one flatten per pixel and one texture upload: 2 ms at 320x240 and
+// 27 ms at 1440x900 on an Apple M1 Max, 23 of those 27 the readback alone. No
+// public Gio API can make the readback cheaper.
 func Flatten(gtx layout.Context, rect image.Rectangle, overlay color.NRGBA) {
 	if overlay.A == 0 || overlay.A == 0xff || rect.Empty() {
 		paint.FillShape(gtx.Ops, overlay, clip.Rect(rect).Op())
@@ -122,8 +83,7 @@ func Flatten(gtx layout.Context, rect image.Rectangle, overlay color.NRGBA) {
 // offscreen is package state because its window is a GPU context, which
 // costs more to make than the composite. The goroutines of several windows
 // render through it, so its lock serialises them. Two windows of different
-// sizes rebuild it at each call. It holds no application state, and each
-// flatten returns a new image.
+// sizes rebuild it at each call. It holds no application state.
 var offscreen renderer
 
 type renderer struct {
@@ -134,7 +94,7 @@ type renderer struct {
 	shot   *image.RGBA
 }
 
-// flatten returns nil when the platform has no offscreen renderer to give.
+// A nil result means that the platform has no offscreen renderer to give.
 func (r *renderer) flatten(ops *op.Ops, size image.Point, overlay color.NRGBA) *image.RGBA {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -163,8 +123,7 @@ func (r *renderer) flatten(ops *op.Ops, size image.Point, overlay color.NRGBA) *
 	return over(overlay, r.shot)
 }
 
-// release lets the next frame build a fresh window. The caller holds the
-// lock.
+// The caller holds the lock.
 func (r *renderer) release() {
 	if r.window != nil {
 		r.window.Release()
@@ -172,15 +131,14 @@ func (r *renderer) release() {
 	r.window, r.size, r.shot = nil, image.Point{}, nil
 }
 
-// over lays overlay over every pixel of beneath in encoded sRGB and returns
-// the result premultiplied, which is how Gio reads an [image.RGBA] handed to
-// [paint.NewImageOp]. beneath carries straight alpha, which is what an
+// The result is premultiplied, which is how Gio reads an [image.RGBA] handed
+// to [paint.NewImageOp]. beneath carries straight alpha, which is what an
 // offscreen screenshot holds.
 //
 // On an opaque pixel this is exactly
 // [github.com/vibrantgio/theme/color.Flatten]. Where the frame drew nothing
-// the overlay keeps its own coverage, so a plane nothing filled comes back
-// as it went in rather than turning into a black sheet.
+// the overlay keeps its own coverage, so a plane nothing filled comes back as
+// it went in rather than turning into a black sheet.
 //
 // The result is a fresh image every frame: [paint.NewImageOp] hands Gio the
 // pixels by reference and they are read when the frame renders, which is
@@ -188,11 +146,9 @@ func (r *renderer) release() {
 func over(overlay color.NRGBA, beneath *image.RGBA) *image.RGBA {
 	size := beneath.Bounds().Size()
 	out := image.NewRGBA(image.Rectangle{Max: size})
-	// Integer arithmetic on the eight-bit channels, in 1/65025ths: a·src +
-	// (1−a)·dst with a = overlay.A/255 and dst premultiplied by its own
-	// alpha, rounded the way [vgcolor.Flatten] rounds. The loop runs once
-	// per pixel of the plane every frame the overlay is up, so it carries no
-	// floating point and no bounds check it can avoid.
+	// Integer arithmetic in 1/65025ths, rounded the way [vgcolor.Flatten]
+	// rounds. The loop runs once per pixel of the plane every frame the overlay
+	// is up, so it carries no floating point and no bounds check it can avoid.
 	a := int(overlay.A)
 	keep := 255 - a
 	sr, sg, sb := a*int(overlay.R)*255, a*int(overlay.G)*255, a*int(overlay.B)*255

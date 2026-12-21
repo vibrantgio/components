@@ -29,10 +29,10 @@ var platformStem13 = map[bool][2]float64{
 	true:  {1.51, 1.57},
 }
 
-// gtxNone is a context with no fill, which [typeset.WithFill] gives one.
+// A zero context has no fill; [typeset.WithFill] gives one.
 var gtxNone layout.Context
 
-// stemOffsets are the four horizontal offsets the word is set at, in px.
+// The four horizontal offsets the word is set at, in px.
 var stemOffsets = []float32{0, 0.25, 0.5, 0.75}
 
 const (
@@ -42,13 +42,6 @@ const (
 	stemW     = 120
 )
 
-// TestTheStemFollowsTheTextAgainstItsFill: the golden test window of each
-// scheme draws "Vibrant Gio" in the System font, in the label colour on
-// controlBackground. The text is told that fill. Text darker than the fill
-// in light and lighter than it in dark each meet their own row. The stem is
-// the mean of four readings at the offsets 0, ¼, ½ and ¾ px. It is within
-// 0.06 px of the platform's row, or of the nearer row where the platform
-// gives two.
 func TestTheStemFollowsTheTextAgainstItsFill(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -88,8 +81,6 @@ func TestTheStemFollowsTheTextAgainstItsFill(t *testing.T) {
 	}
 }
 
-// plateau is the text colour of a line: the red channel farthest from the
-// fill's.
 func plateau(img *image.RGBA, fill uint8) uint8 {
 	p := fill
 	b := img.Bounds()
@@ -103,9 +94,8 @@ func plateau(img *image.RGBA, fill uint8) uint8 {
 	return p
 }
 
-// readStem13 reads one 13 pt line the reference's way: the left stem of the
-// n in "Vibrant", four rows over the line's own baseline. The stem is the
-// coverage summed over the run of covered columns. f is the font the line
+// It reads one 13 pt line the reference's way: the left stem of the n in
+// "Vibrant", four rows over the line's own baseline. f is the font the line
 // is drawn in, so the reader finds the glyphs the line draws.
 func readStem13(img *image.RGBA, sh *text.Shaper, f font.Font, role tokens.TextStyle, base int, left float64, fill, foreground uint8) float64 {
 	fv, tv := float64(fill), float64(foreground)
@@ -115,7 +105,6 @@ func readStem13(img *image.RGBA, sh *text.Shaper, f font.Font, role tokens.TextS
 	})
 }
 
-// readStem13With is readStem13 with the coverage of a pixel given by cov.
 func readStem13With(img *image.RGBA, sh *text.Shaper, f font.Font, role tokens.TextStyle, base int, left float64, cov func(x, y int) float64) float64 {
 	sh.LayoutString(text.Parameters{
 		Font:     f,

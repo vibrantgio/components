@@ -14,8 +14,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestSizeFollowsDensity pins the size of a symbol in a control: 20 dp at
-// Comfortable and 19 dp at Compact, the density's own value.
 func TestSizeFollowsDensity(t *testing.T) {
 	if got := icon.Size(tokens.Comfortable); got != 20 {
 		t.Errorf("Size(Comfortable) = %v dp, want 20", got)
@@ -28,9 +26,7 @@ func TestSizeFollowsDensity(t *testing.T) {
 	}
 }
 
-// TestIconDensityGolden records or diffs a deterministic symbol stand-in (a
-// solid square, no SVG/IVG rasterisation) at each density's default icon
-// size: 20 px Comfortable, 19 px Compact at 1:1 scale.
+// A solid square stands in for the symbol: no SVG or IVG rasterisation.
 func TestIconDensityGolden(t *testing.T) {
 	cases := []struct {
 		name    string

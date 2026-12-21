@@ -1,53 +1,3 @@
-// Package coordination provides the Subject primitive for cross-component
-// coordination in Gio applications.
-//
-// The package codifies four invariants:
-//
-//  1. One-frame lag. Subject delivery is asynchronous. Cross-component state
-//     changes are visible on the frame AFTER the emitting frame. This is
-//     correct for drag, dialog, and tooltip concerns and is imperceptible at
-//     ≥30 fps.
-//
-//  2. Mutable per-component state must be hoisted outside FRP closures. Gesture
-//     accumulators (gesture.Drag, gesture.Hover, widget.Clickable) must live
-//     in the owning struct, not inside rx.Map closures that are regenerated on
-//     every Subject emission.
-//
-//  3. Buffer capacity must exceed maximum burst. For pointer-event emitters,
-//     BufCapPointer prevents frame-goroutine blocking. For infrequent signals
-//     (dialogs, tooltips) BufCapSignal suffices.
-//
-//  4. Intermediate emissions are silently dropped under burst. The
-//     mvu.Window atomic snapshot retains only the most recent layout.Widget closure
-//     before the next frame fires. Signals where every value is load-bearing
-//     (undo stacks, event logs) require a different mechanism.
-//
-// # Subscriptions are released on Unsubscribe
-//
-// A fifth invariant, not an rx property but a property of this package:
-// unsubscribing a Subject subscription releases its slot, at once and
-// deterministically.
-//
-// rx.Subject does not do that. Its subscription list reuses an entry only
-// once that entry's cursor has been parked, and the only code that parks a
-// cursor runs inside the subscription's own scheduled receiver task — which
-// Unsubscribe cancels before it can run. So under a bare rx.Subject a slot is
-// consumed for the life of the process, and the departed subscription's
-// frozen cursor pins the ring buffer's window: once the producer has written
-// bufCap more items it blocks forever, on whatever goroutine called it. For a
-// process-global Subject emitted from the Gio frame goroutine that is a hung
-// application, not a dropped signal.
-//
-// Subject therefore does not hand rx.Subject's subscription list to callers.
-// It keeps its own registry of live subscriptions and gives each one a
-// private single-subscriber rx.Subject to deliver through, so that rx's
-// scheduler backoff, trampoline support and one-frame-lag semantics are all
-// still rx's, while the lifetime is this package's. Detaching a subscription
-// removes it from the registry and closes its private buffer, which also
-// releases a producer blocked inside it.
-//
-// # Deprecated
-//
 // Deprecated: use [github.com/vibrantgio/mvu/stream.Value] instead. That
 // primitive is smaller and faster, has no subscriber ceiling, and its
 // conflating write cannot be blocked by a consumer that stops draining.
@@ -70,59 +20,63 @@ import (
 	"github.com/reactivego/rx"
 )
 
-// BufCapPointer is the recommended producer-side buffer depth for Subjects
-// that emit on every pointer event (drag, hover). Sized to ~2×60 fps so the
-// frame goroutine is never blocked under burst pointer events.
+// The depth for Subjects that emit on every pointer event (drag, hover). It
+// is sized to ~2×60 fps so the frame goroutine is never blocked under burst
+// pointer events.
 const BufCapPointer = 128
 
-// BufCapSignal is the recommended producer-side buffer depth for infrequent
-// coordination signals (dialog depth, focus owner, tooltip arbitration).
+// The depth for infrequent coordination signals (dialog depth, focus owner,
+// tooltip arbitration).
 const BufCapSignal = 8
 
-// MaxSubscribers is the number of subscriptions a Subject will hold at once.
-//
-// It is a leak detector, not a backpressure control. Slots are released on
-// Unsubscribe, so a well-behaved application never approaches it however many
-// shells it opens and closes over its lifetime; reaching it means
-// subscriptions are being created and never unsubscribed. The limit exists so
-// that shows up as ErrSubscriberLimit — which names the holders — rather than
-// as unbounded goroutine and buffer growth.
-//
-// The value is deliberately well above any plausible live subscriber count
-// (rx's own default subscription capacity is 32). Each live subscription costs
-// one goroutine and one ring of bufCap items, so it is not free, merely
-// cheap.
+// It is a leak detector, not a backpressure control. Reaching it means that
+// subscriptions are being created and never unsubscribed, and the limit
+// makes that show up as ErrSubscriberLimit, which names the holders, rather
+// than as unbounded goroutine and buffer growth. The value is deliberately
+// well above any plausible live subscriber count (rx's own default
+// subscription capacity is 32).
 const MaxSubscribers = 64
 
-// ErrSubscriberLimit is returned to a subscriber that arrives when a Subject
-// already holds MaxSubscribers live subscriptions. It is delivered as the
-// subscription's error rather than panicking, matching how rx reports
-// ErrOutOfSubjectSubscriptions. The wrapped message names the limit and the
-// call sites holding the slots.
+// It is delivered as the subscription's error rather than panicking,
+// matching how rx reports ErrOutOfSubjectSubscriptions.
 var ErrSubscriberLimit = errors.Join(rx.Err, errors.New("coordination: Subject subscriber limit reached"))
 
-// Subject creates a typed broadcast channel for cross-component coordination.
-// The Observer side is held by one producer; the Observable side may be
-// subscribed by up to MaxSubscribers concurrent consumers, and a slot is
-// returned as soon as its subscription is unsubscribed.
+// The Observer side is held by one producer. bufCap is the producer-side
+// buffer depth, applied per subscription, and it must exceed the maximum
+// burst.
 //
-// bufCap is the producer-side buffer depth, applied per subscription. Use
-// BufCapPointer for signals emitted on every pointer event; use BufCapSignal
-// for infrequent signals.
+// Delivery is asynchronous: a cross-component state change is visible on the
+// frame after the emitting frame, which is imperceptible at ≥30 fps. Gesture
+// accumulators (gesture.Drag, gesture.Hover, widget.Clickable) must live in
+// the owning struct, not inside rx.Map closures that are regenerated on every
+// Subject emission. Under burst, intermediate emissions are silently dropped:
+// the mvu.Window atomic snapshot retains only the most recent layout.Widget
+// closure before the next frame fires. Signals where every value is
+// load-bearing (undo stacks, event logs) require a different mechanism.
 //
 // Deprecated: use [github.com/vibrantgio/mvu/stream.Value], which lives at
 // tier 0 where every layer can use it, costs no goroutine while nobody is
 // watching, has no subscriber ceiling, and cannot be blocked by a consumer
-// that stops draining. See this package's doc for the measurements.
+// that stops draining.
 func Subject[T any](bufCap int) (rx.Observer[T], rx.Observable[T]) {
 	h := &hub[T]{bufCap: bufCap}
 	return h.emit, h.subscribe
 }
 
-// hub is the subscription registry behind Subject. It owns the list of live
-// legs; the producer fans out to a snapshot of that list taken under the
-// mutex and released before any delivery, so that a subscriber departing
-// while the producer is blocked inside its buffer can always make progress.
+// rx.Subject reuses a subscription entry only once that entry's cursor has
+// been parked, and only the subscription's own receiver task parks it, which
+// Unsubscribe cancels before it can run. Under a bare rx.Subject a slot is
+// consumed for the life of the process, and the departed subscription's
+// frozen cursor pins the ring buffer's window: once the producer has written
+// bufCap more items, it blocks forever on whatever goroutine called it.
+//
+// So hub keeps its own registry of live subscriptions and gives each one a
+// private single-subscriber rx.Subject, so that rx's scheduler backoff,
+// trampoline support and one-frame-lag semantics are all still rx's, while
+// the lifetime is this package's. The producer fans out to a snapshot of the
+// list taken under the mutex and released before any delivery, so that a
+// subscriber departing while the producer is blocked inside its buffer can
+// always make progress.
 type hub[T any] struct {
 	bufCap int
 
@@ -132,8 +86,6 @@ type hub[T any] struct {
 	err    error
 }
 
-// leg is one live subscription: a private single-subscriber rx.Subject that
-// carries values to it, plus the provenance the limit error reports.
 type leg[T any] struct {
 	send     rx.Observer[T]
 	site     string
@@ -141,7 +93,7 @@ type leg[T any] struct {
 	detached atomic.Bool
 }
 
-// emit is the Observer side. It is held by one producer, as rx.Subject's is.
+// The Observer side is held by one producer, as rx.Subject's is.
 func (h *hub[T]) emit(next T, err error, done bool) {
 	h.mu.Lock()
 	if h.closed {
@@ -166,7 +118,6 @@ func (h *hub[T]) emit(next T, err error, done bool) {
 	}
 }
 
-// subscribe is the Observable side.
 func (h *hub[T]) subscribe(observe rx.Observer[T], scheduler rx.Scheduler, subscriber rx.Subscriber) {
 	h.mu.Lock()
 	switch {
@@ -187,18 +138,16 @@ func (h *hub[T]) subscribe(observe rx.Observer[T], scheduler rx.Scheduler, subsc
 	h.legs = append(h.legs, l)
 	h.mu.Unlock()
 
-	// rx owns delivery: the leg's own receiver task runs on the subscriber's
-	// scheduler with rx's backoff, and registers its cancellation on
-	// subscriber. Detach is registered after it, so by the time we close the
-	// leg its receiver is already cancelled and the downstream observer sees
-	// no spurious completion.
+	// The leg's own receiver task registers its cancellation on subscriber here.
+	// Detach is registered after it, so by the time we close the leg its
+	// receiver is already cancelled and the downstream observer sees no spurious
+	// completion.
 	stream(observe, scheduler, subscriber)
 	subscriber.OnUnsubscribe(func() { h.detach(l) })
 }
 
-// detach releases l's slot and closes its buffer. Closing matters as much as
-// removing: a producer parked inside a full leg buffer only returns once that
-// buffer leaves the active state.
+// Closing matters as much as removing: a producer parked inside a full leg
+// buffer only returns once that buffer leaves the active state.
 func (h *hub[T]) detach(l *leg[T]) {
 	if l.detached.Swap(true) {
 		return
@@ -216,8 +165,7 @@ func (h *hub[T]) detach(l *leg[T]) {
 	l.send(zero, nil, true)
 }
 
-// holdersLocked renders the live subscription sites, most-held first, for the
-// limit error. Callers must hold h.mu.
+// Callers must hold h.mu.
 func (h *hub[T]) holdersLocked() string {
 	type row struct {
 		site   string
@@ -247,8 +195,8 @@ func (h *hub[T]) holdersLocked() string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// terminate delivers err to a subscriber that never got a slot, on its own
-// scheduler, exactly as rx.Subject reports ErrOutOfSubjectSubscriptions.
+// It delivers err on the subscriber's own scheduler, exactly as rx.Subject
+// reports ErrOutOfSubjectSubscriptions.
 func terminate[T any](observe rx.Observer[T], scheduler rx.Scheduler, subscriber rx.Subscriber, err error) {
 	runner := scheduler.Schedule(func() {
 		if subscriber.Subscribed() {
@@ -259,10 +207,9 @@ func terminate[T any](observe rx.Observer[T], scheduler rx.Scheduler, subscriber
 	subscriber.OnUnsubscribe(runner.Cancel)
 }
 
-// subscribeSite names the code that took the slot: the nearest call frames
-// that are neither rx's plumbing nor this package's. Subscription is rare, so
-// walking the stack here costs nothing that matters, and it is the difference
-// between an error that names the leak and one that surfaces on a bystander.
+// Subscription is rare, so walking the stack here costs nothing that
+// matters, and it is the difference between an error that names the leak and
+// one that surfaces on a bystander.
 func subscribeSite() string {
 	var pcs [64]uintptr
 	n := runtime.Callers(3, pcs[:])
@@ -287,8 +234,6 @@ func subscribeSite() string {
 	return strings.Join(parts, " ← ")
 }
 
-// shortFunc drops the module path from a fully qualified function name,
-// keeping the last package element and the symbol.
 func shortFunc(fn string) string {
 	if i := strings.LastIndex(fn, "/"); i >= 0 {
 		return fn[i+1:]
@@ -296,7 +241,6 @@ func shortFunc(fn string) string {
 	return fn
 }
 
-// shortFile keeps the last two path elements of a source file.
 func shortFile(file string) string {
 	if i := strings.LastIndex(file, "/"); i > 0 {
 		if j := strings.LastIndex(file[:i], "/"); j >= 0 {

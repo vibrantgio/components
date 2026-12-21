@@ -49,8 +49,8 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
-// blocking draws the item's image and registers an event handler over it
-// that blocks the handlers under it, as an application's own item does.
+// The event handler over the image blocks the handlers under it, as an
+// application's own item does.
 func blocking(gtx layout.Context, from Place) layout.Dimensions {
 	paint.FillShape(gtx.Ops, color.NRGBA{A: 255}, clip.Rect{Max: gtx.Constraints.Min}.Op())
 	a := clip.Rect{Max: gtx.Constraints.Min}.Push(gtx.Ops)
@@ -139,8 +139,6 @@ func (h *harness) pointer(kind pointer.Kind, x, y float32) {
 	h.frame()
 }
 
-// drag presses at (x0, y0), moves in steps to (x1, y1) and releases
-// there.
 func (h *harness) drag(x0, y0, x1, y1 float32) {
 	h.pointer(pointer.Move, x0, y0)
 	h.pointer(pointer.Press, x0, y0)
@@ -276,8 +274,6 @@ func TestPointerNearTheBottomEdgeScrolls(t *testing.T) {
 	h.pointer(pointer.Release, 50, 150)
 }
 
-// The window scrolls sideways while the pointer is near its leading or
-// its trailing edge, and not away from them.
 func TestPointerNearTheSideEdgesScrolls(t *testing.T) {
 	h := newHarness(t)
 	h.pointer(pointer.Move, 50, 10)
@@ -309,8 +305,6 @@ func TestPointerNearTheSideEdgesScrolls(t *testing.T) {
 	}
 }
 
-// In a corner, the pointer is in the bottom band of a sequence and in the
-// leading band of the area that scrolls sideways, and both scroll.
 func TestPointerInACornerScrollsBothWays(t *testing.T) {
 	h := newHarness(t)
 	h.pointer(pointer.Move, 50, 10)

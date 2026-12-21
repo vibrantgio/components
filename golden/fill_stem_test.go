@@ -21,12 +21,6 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// TestTextOnTheWindowMeetsThePlatformStem: a layer of a golden window built
-// on StaticTheme draws "Vibrant Gio" in the System font in the label colour
-// on the window background. The harness tells the layer the window
-// background as its fill. In each scheme the mean stem of the n over four
-// offsets is within 0.06 px of the platform's row for the n, or of the
-// nearer row where the platform gives two.
 func TestTextOnTheWindowMeetsThePlatformStem(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -68,11 +62,8 @@ func TestTextOnTheWindowMeetsThePlatformStem(t *testing.T) {
 	}
 }
 
-// TestTheDefaultButtonTitleDrawsAtItsOwnStemWeight: the default button's
-// title is white on DefaultButtonFill, lighter text in both schemes. FontOn
-// gives it the stem weight of its size and of its colour on that fill. The
-// blend widens white on the accent less than the dark label on its fill, so
-// the title's stem weight is above the dark label's.
+// The blend widens white on the accent less than the dark label on its fill,
+// so the title's stem weight is above the dark label's.
 func TestTheDefaultButtonTitleDrawsAtItsOwnStemWeight(t *testing.T) {
 	for _, sc := range []struct {
 		name string
@@ -101,12 +92,8 @@ func TestTheDefaultButtonTitleDrawsAtItsOwnStemWeight(t *testing.T) {
 	}
 }
 
-// TestTheSecondaryLabelMeetsThePlatformStem: on the window background,
-// text in the secondary label colour has the platform's stem as stored, as
-// text in the label colour has. The platform's stem does not move with the
-// contrast, so the System font row at 13 pt holds for both colours. The
-// stem is the mean of four readings at the offsets 0, ¼, ½ and ¾ px, within
-// 0.06 px of the row, or of the nearer row where the platform gives two.
+// The platform's stem does not move with the contrast, so the System font row
+// at 13 pt holds for both colours.
 func TestTheSecondaryLabelMeetsThePlatformStem(t *testing.T) {
 	for _, sc := range []struct {
 		name string

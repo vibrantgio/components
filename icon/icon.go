@@ -2,7 +2,6 @@ package icon
 
 import "github.com/vibrantgio/svg"
 
-// Kind identifies the icon format.
 type Kind uint8
 
 const (
@@ -10,48 +9,47 @@ const (
 	KindIVG
 )
 
-// Icon holds an icon in either SVG or IVG format.
+// An Icon stores icon data, not a painter: button.Props.Icon wants a painter
+// with the signature func(gtx, sizePx, col), so rasterise through
+// ivg/raster/gio or svg/driver/gio yourself.
 type Icon struct {
 	kind    Kind
 	svgIcon *svg.Icon
 	ivgData []byte
 }
 
-// FromSVG wraps a parsed SVG icon.
 func FromSVG(i *svg.Icon) Icon {
 	return Icon{kind: KindSVG, svgIcon: i}
 }
 
-// FromIVG wraps raw IVG bytes.
 func FromIVG(data []byte) Icon {
 	return Icon{kind: KindIVG, ivgData: data}
 }
 
-// Kind returns the icon's format.
 func (i Icon) Kind() Kind { return i.kind }
 
-// SVG returns the parsed SVG icon. Only valid when Kind() == KindSVG.
+// Only valid when Kind() == KindSVG: for another kind it returns the zero
+// value rather than reporting an error.
 func (i Icon) SVG() *svg.Icon { return i.svgIcon }
 
-// IVG returns the raw IVG bytes. Only valid when Kind() == KindIVG.
+// Only valid when Kind() == KindIVG: for another kind it returns the zero
+// value rather than reporting an error.
 func (i Icon) IVG() []byte { return i.ivgData }
 
-// Registry maps names to icons.
+// Registry is a plain map with no locking, so register during start-up and
+// read from the frame goroutine afterwards.
 type Registry struct {
 	m map[string]Icon
 }
 
-// New creates an empty Registry.
 func New() *Registry {
 	return &Registry{m: make(map[string]Icon)}
 }
 
-// Register adds an icon under the given name.
 func (r *Registry) Register(name string, icon Icon) {
 	r.m[name] = icon
 }
 
-// Icon resolves an icon by name.
 func (r *Registry) Icon(name string) (Icon, bool) {
 	icon, ok := r.m[name]
 	return icon, ok

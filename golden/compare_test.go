@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// filled returns an w×h image painted a single colour.
 func filled(w, h int, c color.RGBA) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for i := 0; i < len(img.Pix); i += 4 {
@@ -18,15 +17,12 @@ func filled(w, h int, c color.RGBA) *image.RGBA {
 
 var blue = color.RGBA{R: 100, G: 149, B: 237, A: 255}
 
-// TestCompareMatch is the baseline: identical images compare clean.
 func TestCompareMatch(t *testing.T) {
 	if err := compare(filled(8, 8, blue), filled(8, 8, blue)); err != nil {
 		t.Fatalf("compare of identical images: %v", err)
 	}
 }
 
-// TestCompareSizeChange: a golden whose dimensions moved must compare as a
-// failure, not a pass.
 func TestCompareSizeChange(t *testing.T) {
 	err := compare(filled(300, 60, blue), filled(44, 44, blue))
 	if err == nil {
@@ -40,7 +36,6 @@ func TestCompareSizeChange(t *testing.T) {
 	}
 }
 
-// TestComparePixelChange keeps the pixel path honest alongside the size path.
 func TestComparePixelChange(t *testing.T) {
 	img := filled(8, 8, blue)
 	img.Pix[0] = 0
@@ -53,9 +48,6 @@ func TestComparePixelChange(t *testing.T) {
 	}
 }
 
-// TestPixelDiffPanicsOnSizeMismatch pins the documented contract: there is no
-// count to return for images of different shapes, so PixelDiff refuses rather
-// than inventing a sentinel that reads as an answer.
 func TestPixelDiffPanicsOnSizeMismatch(t *testing.T) {
 	defer func() {
 		r := recover()

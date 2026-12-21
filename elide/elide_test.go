@@ -26,8 +26,6 @@ func pad() (layout.Context, *op.Ops) {
 	}, ops
 }
 
-// TestTextThatFitsIsLeftAlone is the case every short line is in: nothing is
-// taken out and no ellipsis is added.
 func TestTextThatFitsIsLeftAlone(t *testing.T) {
 	gtx, _ := pad()
 	sh := tokens.DefaultTypography.DeterministicShaper()
@@ -41,9 +39,6 @@ func TestTextThatFitsIsLeftAlone(t *testing.T) {
 	}
 }
 
-// TestTheMiddleGoesAndTheEndsStay narrows the room to half the address and
-// reads what is left: one ellipsis between a start and an end that are both
-// the address's own, inside the width it was given.
 func TestTheMiddleGoesAndTheEndsStay(t *testing.T) {
 	gtx, _ := pad()
 	sh := tokens.DefaultTypography.DeterministicShaper()
@@ -73,8 +68,6 @@ func TestTheMiddleGoesAndTheEndsStay(t *testing.T) {
 	}
 }
 
-// TestLessRoomKeepsLess walks the room down and reads the lines back: each
-// one is at most as long as the one before it, and every one of them fits.
 func TestLessRoomKeepsLess(t *testing.T) {
 	gtx, _ := pad()
 	sh := tokens.DefaultTypography.DeterministicShaper()
@@ -85,8 +78,7 @@ func TestLessRoomKeepsLess(t *testing.T) {
 	for width := full; width > 0; width -= full / 8 {
 		got := elide.Middle(gtx, sh, address, style, width)
 		if got == address {
-			// Room for nothing at all: the whole line comes back and is
-			// drawn clipped, which is the documented floor.
+			// Room for nothing at all: the whole line comes back and is drawn clipped.
 			continue
 		}
 		if n := len([]rune(got)); n > prev {
@@ -100,9 +92,6 @@ func TestLessRoomKeepsLess(t *testing.T) {
 	}
 }
 
-// TestNoRoomIsTheWholeLine asks for a line in no room at all: the caller gets
-// the text it handed over, which is drawn clipped rather than replaced by an
-// ellipsis saying nothing.
 func TestNoRoomIsTheWholeLine(t *testing.T) {
 	gtx, _ := pad()
 	sh := tokens.DefaultTypography.DeterministicShaper()

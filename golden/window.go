@@ -17,31 +17,24 @@ import (
 	"github.com/vibrantgio/theme/window"
 )
 
-// ThemeOption overrides one field of the emission [StaticTheme] freezes.
 type ThemeOption func(*theme.Theme)
 
-// WithDensity sets the density the frozen theme emits.
 func WithDensity(d tokens.Density) ThemeOption {
 	return func(th *theme.Theme) { th.Density = rx.Of(d) }
 }
 
-// WithTypography sets the typography the frozen theme emits.
 func WithTypography(typo tokens.Typography) ThemeOption {
 	return func(th *theme.Theme) { th.Typography = rx.Of(typo) }
 }
 
-// WithRadius sets the radius scale the frozen theme emits.
-//
-// A stored render pins it to the zero scale: anti-aliased rounded corners vary
-// between GPU contexts by enough to fail a pixel-exact diff.
+// A stored render pins it to the zero scale: anti-aliased rounded corners
+// vary between GPU contexts by enough to fail a pixel-exact diff.
 func WithRadius(r tokens.RadiusScale) ThemeOption {
 	return func(th *theme.Theme) { th.Radius = rx.Of(r) }
 }
 
-// StaticTheme freezes one colour scheme into a theme whose every field emits
-// once — the shape theme/window feeds an application's layers, minus the live
-// platform poll. Every field but the colours is the package default; the
-// options override one each.
+// It is the shape theme/window feeds an application's layers, minus the live
+// platform poll. Every field but the colours is the package default.
 func StaticTheme(c tokens.PlatformColors, opts ...ThemeOption) theme.Theme {
 	th := theme.Default()
 	th.Platform = rx.Of(c)
@@ -51,19 +44,16 @@ func StaticTheme(c tokens.PlatformColors, opts ...ThemeOption) theme.Theme {
 	return th
 }
 
-// resolveAttempts and resolveWindow bound [Resolve]: how long one subscription
-// is given to emit, and how many are tried before the layer is called dead.
+// How long one subscription is given to emit, and how many are tried before
+// the layer is called dead.
 const (
 	resolveAttempts = 3
 	resolveWindow   = 2 * time.Second
 )
 
-// Resolve returns the first layout.Widget a layer emits.
-//
-// A layer that folds live streams onto its output never completes, so waiting
-// for completion would block forever; the first non-nil emission is taken off
-// a goroutine subscription that is then unsubscribed, with a timeout for a
-// layer that emits nothing at all.
+// A layer that folds live streams onto its output never completes, so
+// waiting for completion would block forever: the first non-nil emission is
+// taken off a goroutine subscription that is then unsubscribed.
 //
 // The completion case drains the value first. A cold chain delivers its value
 // and its completion back to back on the subscription goroutine, so both
@@ -118,9 +108,9 @@ func Resolve(obs rx.Observable[layout.Widget]) (layout.Widget, error) {
 	}
 }
 
-// Stack draws layers back to front into one layout.Widget and reports the
-// frontmost one's dimensions. It is the composition an mvu window performs on
-// the layer stack it is rendering, with the frame's event loop left out.
+// It reports the frontmost layer's dimensions. It is the composition an mvu
+// window performs on the layer stack it is rendering, with the frame's event
+// loop left out.
 func Stack(layers ...layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		var dims layout.Dimensions
@@ -131,9 +121,8 @@ func Stack(layers ...layout.Widget) layout.Widget {
 	}
 }
 
-// Layers resolves a layer stack — the one an application builds for its
-// window to render — into the single layout.Widget [Stack] composes. It tells
-// the layers no fill. [ThemeLayers] tells them the theme's window background.
+// It tells the layers no fill. [ThemeLayers] tells them the theme's window
+// background.
 func Layers(t *testing.T, layers ...rx.Observable[layout.Widget]) layout.Widget {
 	t.Helper()
 	resolved := make([]layout.Widget, len(layers))
@@ -147,48 +136,41 @@ func Layers(t *testing.T, layers ...rx.Observable[layout.Widget]) layout.Widget 
 	return Stack(resolved...)
 }
 
-// Window lays an application's whole layer stack out at size and captures it
-// headlessly: the window's frame as the application composes it, with no
-// display and no event loop. Pass one scheme's theme to the stack builder and
-// call it again with the other to get the pair.
+// The capture has no display and no event loop. Pass one scheme's theme to
+// the stack builder and call it again with the other to get the pair.
 func Window(t *testing.T, size image.Point, layers ...rx.Observable[layout.Widget]) *image.RGBA {
 	t.Helper()
 	return Capture(t, size, Layers(t, layers...))
 }
 
-// WindowGolden is [Window] stored: the captured frame diffed against
-// testdata/golden/<name>.png, with the update, missing-file and mismatch
-// behaviour of [Render].
+// It has the update, missing-file and mismatch behaviour of [Render].
 func WindowGolden(t *testing.T, name string, size image.Point, layers ...rx.Observable[layout.Widget]) {
 	t.Helper()
 	Compare(t, name, Window(t, size, layers...))
 }
 
-// On returns w laid out on fill: the text w draws is told that it stands on
-// fill, [typeset.WithFill]. On paints nothing, so a capture keeps the clear
-// plane that [CoverageRow] reads. A render whose text stands on the window
-// passes the window background of the scheme it draws, [OnWindow].
+// The text w draws is told that it stands on fill. On paints nothing, so a
+// capture keeps the clear plane that [CoverageRow] reads. A render whose
+// text stands on the window passes the window background of the scheme it
+// draws, [OnWindow].
 func On(fill color.NRGBA, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return w(typeset.WithFill(gtx, fill))
 	}
 }
 
-// OnWindow is [On] with the window background of p.
 func OnWindow(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	return On(p.WindowBackground, w)
 }
 
-// ThemeLayers resolves the layer stack that build makes from th, as
-// theme/window renders it: each layer lays out on the window background of
-// th, [window.OnWindowBackground]. Pass a theme from [StaticTheme].
+// Each layer lays out on the window background of th, as theme/window
+// renders it. Pass a theme from [StaticTheme].
 func ThemeLayers(t *testing.T, th theme.Theme, build func(rx.Observable[theme.Theme]) []rx.Observable[layout.Widget]) layout.Widget {
 	t.Helper()
 	obs := rx.Of(th)
 	return Layers(t, window.OnWindowBackground(obs, build(obs)...)...)
 }
 
-// ThemeWindow is [ThemeLayers] captured at size, as [Window] captures.
 func ThemeWindow(t *testing.T, size image.Point, th theme.Theme, build func(rx.Observable[theme.Theme]) []rx.Observable[layout.Widget]) *image.RGBA {
 	t.Helper()
 	return Capture(t, size, ThemeLayers(t, th, build))

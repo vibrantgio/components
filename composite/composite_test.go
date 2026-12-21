@@ -25,17 +25,14 @@ func at(img *image.RGBA, x, y int) stdcolor.NRGBA {
 	return stdcolor.NRGBA{R: img.Pix[o], G: img.Pix[o+1], B: img.Pix[o+2], A: img.Pix[o+3]}
 }
 
-// page paints the frame half white, half the platform's accent.
 func page(gtx layout.Context, size image.Point) {
 	paint.FillShape(gtx.Ops, white, clip.Rect(image.Rect(0, 0, size.X/2, size.Y)).Op())
 	paint.FillShape(gtx.Ops, accent, clip.Rect(image.Rect(size.X/2, 0, size.X, size.Y)).Op())
 }
 
-// TestFlattenOverTheDeclaredPlaneLandsTheFlattenedByte pins the composite
-// against the blend the platform does, per pixel and on both fills a page is
-// made of. The transition between them is part of it: a single coverage
-// cannot hold two fills at once, which is the whole reason the pixels are
-// read.
+// The transition between the two fills is part of the test: a single
+// coverage cannot hold two fills at once, which is the whole reason the
+// pixels are read.
 func TestFlattenOverTheDeclaredPlaneLandsTheFlattenedByte(t *testing.T) {
 	size := image.Pt(64, 32)
 	img := golden.Capture(t, size, func(gtx layout.Context) layout.Dimensions {
@@ -59,12 +56,9 @@ func TestFlattenOverTheDeclaredPlaneLandsTheFlattenedByte(t *testing.T) {
 	}
 }
 
-// TestFlattenFallsBackToTheFittedCoverage pins the other half of the
-// contract: an overlay that is not the frame's own plane — a specimen tile
-// with a scrim of its own — cannot be placed in what was rendered, so it is
-// painted at the coverage fitted to Gio's blend instead, and lands within
-// that fit's recorded three 255ths rather than the twenty-seven a raw
-// coverage would.
+// An overlay that is not the frame's own plane cannot be placed in what was
+// rendered. At the coverage fitted to Gio's blend it lands within that fit's
+// recorded three 255ths rather than the twenty-seven a raw coverage would.
 func TestFlattenFallsBackToTheFittedCoverage(t *testing.T) {
 	size := image.Pt(64, 32)
 	tile := image.Rect(0, 0, size.X/2, size.Y)
@@ -85,10 +79,8 @@ func TestFlattenFallsBackToTheFittedCoverage(t *testing.T) {
 	}
 }
 
-// TestEachWindowCompositesOverItsOwnPlane draws two windows of different
-// sizes at once, as two windows of one application do on their own
-// goroutines. Each window declares its own plane, and each scrim must land
-// the flattened byte over its own window's page.
+// The test draws two windows of different sizes at once, as two windows of
+// one application do on their own goroutines.
 func TestEachWindowCompositesOverItsOwnPlane(t *testing.T) {
 	for _, size := range []image.Point{image.Pt(64, 32), image.Pt(48, 40)} {
 		t.Run(size.String(), func(t *testing.T) {

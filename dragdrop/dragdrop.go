@@ -1,33 +1,3 @@
-// Package dragdrop moves an item to a new place in a window with the
-// pointer, and reorders an item in its own sequence.
-//
-// The user presses an item, moves the pointer and releases it at the place
-// the item goes to. A press that does not move past [Threshold] stays a
-// click. While the pointer moves, an image of the item follows it, and a
-// line marks the place where the item would land, between the items that
-// are there. Released over a place, the item lands there and the
-// application gets one [Move]. Released anywhere else, or after Escape,
-// the application gets nothing. While the pointer is near an edge of a
-// scroll area, the area scrolls toward that edge: [State.Edges] and
-// [State.Scroll] do it at the top and the bottom of a sequence, and
-// [State.SideEdges] and [State.SideScroll] at the leading and the trailing
-// edge of an area that scrolls sideways.
-//
-// The package changes no data. The application keeps its own sequences,
-// lays out each item through [State.Item] and the space after the last
-// item of a sequence through [State.End], and applies each [Move] that
-// [State.Update] returns.
-//
-// # Frames
-//
-// Gio gives no way to read the transform of a frame back, and the items of
-// a window are in different scrolled and clipped frames. So the
-// application gives no rectangles. Each item registers its places in its
-// own frame, and Gio's hit test finds the place under the pointer: the
-// drag area is the source of a Gio transfer, and each place is a target of
-// it, so each place gets the pointer's Enter and Leave while the button is
-// down. The line is drawn in the frame of the place that holds the
-// pointer, and the image in the frame of the drag area.
 package dragdrop
 
 import (
@@ -51,57 +21,53 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// mime is the transfer type that joins the drag area to its places. No
-// data moves through it: the drag area offers an empty body, because the
-// application keeps the item.
+// Gio gives no way to read the transform of a frame back, and the items of a
+// window are in different scrolled and clipped frames. So each item
+// registers its places in its own frame, and Gio's hit test finds the place
+// under the pointer: the drag area is the source of a Gio transfer, and each
+// place is a target of it, so each place gets the pointer's Enter and Leave
+// while the button is down. No data moves through the transfer: the drag
+// area offers an empty body, because the application keeps the item.
 const mime = "application/x-vibrantgio-dragdrop"
 
-// Threshold is the distance the pointer moves from the press before a
-// drag starts. DERIVED: the 3 dp slop that Gio's gesture package waits
-// for before its own drag starts. The stored reference holds no platform
-// drag threshold.
+// The distance the pointer moves from the press before a drag starts; a
+// shorter press stays a click. DERIVED: the 3 dp slop that Gio's gesture
+// package waits for before its own drag starts. The stored reference holds no
+// platform drag threshold.
 const Threshold = unit.Dp(3)
 
-// LineWidth is the thickness of the line that marks the place. DERIVED
-// until a capture of a platform drag is stored.
+// The thickness of the line that marks the place. DERIVED until a capture of
+// a platform drag is stored.
 const LineWidth = unit.Dp(2)
 
-// Opacity is the opacity of the image that follows the pointer. DERIVED:
-// the platform draws the dragged image translucent, and the stored
-// reference does not measure its opacity.
+// The opacity of the image that follows the pointer. DERIVED: the platform
+// draws the dragged image translucent, and the stored reference does not
+// measure its opacity.
 const Opacity = 0.75
 
-// EdgeDp is the depth of the band along each edge of a scroll area where
-// the pointer scrolls it: the top and the bottom of a scrolling sequence,
-// and the leading and the trailing edge of an area that scrolls sideways.
-// DERIVED: the regular control height.
+// The depth of the band along each edge of a scroll area where the pointer
+// scrolls it. DERIVED: the regular control height.
 const EdgeDp = unit.Dp(24)
 
-// ScrollSpeed is how far a scroll area scrolls each second while the
-// pointer is in one of its edge bands, in both directions. DERIVED until a
-// platform drag is measured.
+// The distance a scroll area scrolls each second while the pointer is in one
+// of its edge bands. DERIVED until a platform drag is measured.
 const ScrollSpeed = unit.Dp(480)
 
-// Place is a position in a sequence of items. Sequence is the application's
-// number for the sequence. For an item, Index is the item's index in
-// its sequence. For a place where an item lands, Index is the gap
-// before the item at that index: 0 is before the first item, and the
-// length of the sequence is after the last item.
+// For an item, Index is the item's index in its sequence. For a place where
+// an item lands, Index is the gap before the item at that index: 0 is before
+// the first item, and the length of the sequence is after the last item.
 type Place struct {
 	Sequence int
 	Index    int
 }
 
-// Move is the one message the application gets when an item lands. From is
-// the item's place. To is the gap it lands in, counted in the destination
-// sequence before the item leaves From.
+// To is the gap the item lands in, counted in the destination sequence
+// before the item leaves From.
 type Move struct {
 	From, To Place
 }
 
-// Index returns the index the item has in the destination sequence after
-// the move: the application removes the item at From and inserts it at
-// this index.
+// The application removes the item at From and inserts it at this index.
 func (m Move) Index() int {
 	if m.From.Sequence == m.To.Sequence && m.To.Index > m.From.Index {
 		return m.To.Index - 1
@@ -109,28 +75,25 @@ func (m Move) Index() int {
 	return m.To.Index
 }
 
-// Style is what the image and the line are drawn in.
 type Style struct {
-	// Line is the colour of the line that marks the place.
+	// The colour of the line that marks the place.
 	Line color.NRGBA
 }
 
-// FromTokens returns the style for the platform's colours. The line is in
-// the accent fill, the fill of a checked checkbox. DERIVED until a capture
-// of a platform drag is stored.
+// The line is in the accent fill, the fill of a checked checkbox. DERIVED
+// until a capture of a platform drag is stored.
 func FromTokens(p tokens.PlatformColors) Style {
 	return Style{Line: p.AccentFill}
 }
 
-// Image draws the item at from as the image that follows the pointer.
-// It gets a context whose constraints are the item's size at the press.
-// It draws the item as it is and registers no event handlers of its own;
-// a static render is right. Event handlers it registers do not block the
-// places under the pointer.
+// The context's constraints are the item's size at the press. Event handlers
+// that it registers do not block the places under the pointer.
 type Image func(gtx layout.Context, from Place) layout.Dimensions
 
-// State is one drag area across frames. The application holds one per drag
-// area and uses it only on the frame goroutine.
+// The application holds one per drag area and uses it only on the frame
+// goroutine. The application keeps its own sequences, lays out each item
+// through [State.Item] and the space after the last item of a sequence
+// through [State.End], and applies each [Move] that [State.Update] returns.
 type State struct {
 	// area is non-zero-size so that its address is a unique event tag.
 	area struct{ _ byte }
@@ -139,15 +102,11 @@ type State struct {
 	edges map[int]*edgeTags
 	sides map[int]*edgeTags
 
-	// pressed is true while the button that pressed an item is down.
 	pressed bool
-	// from is the pressed item, grab the press in the item's frame and
-	// size the item's size.
-	from Place
-	grab f32.Point
-	size image.Point
-	// pressedItem records an item press seen this frame, before the
-	// drag area sees the same press.
+	// grab is the press in the item's frame.
+	from        Place
+	grab        f32.Point
+	size        image.Point
 	pressedItem bool
 
 	start, at f32.Point // the press and the pointer, in the drag area's frame
@@ -155,20 +114,15 @@ type State struct {
 	dragging  bool
 	cancelled bool
 
-	// target is the tag of the place that holds the pointer, and place
-	// its gap. They follow the pointer's Enter and Leave also when no
-	// drag is in progress, so a drag that starts inside a place knows
-	// it.
+	// target and place follow the pointer's Enter and Leave also when no drag is
+	// in progress, so a drag that starts inside a place knows it.
 	target event.Tag
 	place  Place
 
-	// style is the drag area's style for the frame being laid out.
 	style Style
 
-	// vert is the band at the top or the bottom of a sequence that holds
-	// the pointer, and side the band at the leading or the trailing edge
-	// of an area that scrolls sideways. The two are apart because a
-	// corner of a sequence can be in a band of each.
+	// vert and side are apart because a corner of a sequence can be in a band of
+	// each.
 	vert, side band
 
 	moves []Move
@@ -182,16 +136,12 @@ type itemTags struct {
 	size          image.Point
 }
 
-// edgeTags are the two bands of one scroll area: the top and the bottom
-// band of a sequence, or the leading and the trailing band of an area that
-// scrolls sideways.
 type edgeTags struct {
 	start, end tag
 }
 
-// band is the edge band that holds the pointer on one axis. key is the
-// application's number for the scroll area, and dir -1 for the band at its
-// start and +1 for the band at its end. dir is 0 for none.
+// key is the application's number for the scroll area. dir is -1 for the
+// band at its start, +1 for the band at its end, and 0 for none.
 type band struct {
 	tag  event.Tag
 	key  int
@@ -199,16 +149,12 @@ type band struct {
 	last time.Time
 }
 
-// Dragging reports whether a drag is in progress and Escape has not
-// cancelled it.
 func (s *State) Dragging() bool { return s.dragging && !s.cancelled }
 
-// From returns the place of the item that is dragged. It is valid while
-// [State.Dragging] is true.
+// It is valid while [State.Dragging] is true.
 func (s *State) From() Place { return s.from }
 
-// Target returns the place where the dragged item would land, and false
-// when the pointer is over no place.
+// The result is false when the pointer is over no place.
 func (s *State) Target() (Place, bool) {
 	if !s.Dragging() || s.target == nil {
 		return Place{}, false
@@ -216,9 +162,6 @@ func (s *State) Target() (Place, bool) {
 	return s.place, true
 }
 
-// Update returns the moves of the items that landed since the last
-// call, in order. Most frames return none, and a frame returns at most
-// one per release.
 func (s *State) Update() []Move {
 	m := s.moves
 	s.moves = nil
@@ -237,10 +180,8 @@ func (s *State) itemTags(at Place) *itemTags {
 	return t
 }
 
-// Layout lays out the drag area: content, the items it lays out
-// through Item and End, and the image of a dragged item over them. The
-// drag area takes the context's maximum constraints; a press outside it
-// starts no drag.
+// The content lays out the items through Item and End. The drag area takes
+// the context's maximum constraints; a press outside it starts no drag.
 func (s *State) Layout(gtx layout.Context, st Style, img Image, content layout.Widget) layout.Dimensions {
 	s.style = st
 	// Pass mode covers only the drag area's own event handler: a handler
@@ -260,9 +201,8 @@ func (s *State) Layout(gtx layout.Context, st Style, img Image, content layout.W
 	return dims
 }
 
-// update reads the drag area's events. It runs after the content, so the
-// item press and the place changes of this frame are known before the
-// drag area's press and release of the same frame.
+// It runs after the content, so the item press and the place changes of this
+// frame are known before the drag area's press and release of the same frame.
 func (s *State) update(gtx layout.Context) {
 	for {
 		e, ok := gtx.Event(
@@ -332,8 +272,6 @@ func (s *State) pointer(gtx layout.Context, e pointer.Event) {
 	}
 }
 
-// noop reports whether m lands the item in one of the two gaps next to
-// it in its own sequence, where it already is.
 func noop(m Move) bool {
 	return m.From.Sequence == m.To.Sequence &&
 		(m.To.Index == m.From.Index || m.To.Index == m.From.Index+1)
@@ -357,13 +295,12 @@ func (s *State) drawImage(gtx layout.Context, img Image) {
 	op.Defer(gtx.Ops, m.Stop())
 }
 
-// Item lays out w as the item at the place at and registers the item's two
-// places: the gap before it over its leading half and the gap after it
-// over its trailing half. The sequence is vertical. gap is the space in
-// pixels the application leaves between items: each half reaches half of
-// it beyond the item, and the line is drawn in its middle. A press on the
-// item starts a drag once it passes [Threshold]; the item's own controls
-// still get the press, and a press that does not move is their click.
+// The item has two places: the gap before the item over its leading half
+// and the gap after it over its trailing half. The sequence is vertical. gap
+// is the space in pixels the application leaves between items: each place
+// reaches half of it beyond the item, and the line is drawn in its middle.
+// The item's own controls still get the press, and a press that does not
+// move is their click.
 func (s *State) Item(gtx layout.Context, at Place, gap int, w layout.Widget) layout.Dimensions {
 	t := s.itemTags(at)
 	for {
@@ -403,11 +340,10 @@ func (s *State) Item(gtx layout.Context, at Place, gap int, w layout.Widget) lay
 	return dims
 }
 
-// End registers the place after the last item of the sequence
-// seq, which holds n items, over the context's maximum
-// constraints. The application lays it out after the last item, or over the
-// whole of an empty sequence. gap is the gap Item takes: the line is
-// drawn half of it below the top, where the last item's line is.
+// n is the number of items in seq. The application lays End out after the
+// last item, or over the whole of an empty sequence. gap is the gap Item
+// takes: the line is drawn half of it below the top, where the last item's
+// line is.
 func (s *State) End(gtx layout.Context, seq, n, gap int) layout.Dimensions {
 	t := s.itemTags(Place{seq, -1})
 	at := Place{seq, n}
@@ -422,8 +358,6 @@ func (s *State) End(gtx layout.Context, seq, n, gap int) layout.Dimensions {
 	return layout.Dimensions{Size: size}
 }
 
-// readPlace reads the events of one place's tag. The place holds the
-// pointer from its Enter to its Leave.
 func (s *State) readPlace(gtx layout.Context, tg event.Tag, at Place) {
 	for {
 		e, ok := gtx.Event(
@@ -460,8 +394,7 @@ func (s *State) addHandler(gtx layout.Context, tg event.Tag, r image.Rectangle) 
 	a.Pop()
 }
 
-// drawLine draws the line across width at y, centred on y. It is
-// deferred so that it is drawn over the items after it.
+// The line is deferred so that it is drawn over the items after it.
 func (s *State) drawLine(gtx layout.Context, y, width int) {
 	if !s.Dragging() {
 		return
@@ -473,10 +406,8 @@ func (s *State) drawLine(gtx layout.Context, y, width int) {
 	op.Defer(gtx.Ops, m.Stop())
 }
 
-// Edges registers the edge bands of the scrolling sequence seq over a
-// viewport of size, in the viewport's frame: a band at its top and a band
-// at its bottom. The application lays it out after the sequence's items,
-// so that the bands are over them.
+// size and the bands are in the viewport's frame. The application lays it
+// out after the sequence's items, so that the bands are over them.
 func (s *State) Edges(gtx layout.Context, seq int, size image.Point) {
 	t := edgeTagsFor(&s.edges, seq)
 	s.edgeEvents(gtx, &s.vert, &t.start, seq, -1)
@@ -488,9 +419,7 @@ func (s *State) Edges(gtx layout.Context, seq int, size image.Point) {
 	pass.Pop()
 }
 
-// SideEdges registers the edge bands of a scroll area that scrolls
-// sideways over a viewport of size, in the viewport's frame: a band at its
-// leading edge and a band at its trailing edge. area is the application's
+// size and the bands are in the viewport's frame. area is the application's
 // number for the scroll area, apart from the numbers of the sequences. The
 // application lays it out after the area's content, so that the bands are
 // over it. The places in the area stay vertical sequences.
@@ -542,19 +471,19 @@ func (s *State) edgeEvents(gtx layout.Context, b *band, tg event.Tag, key, dir i
 	}
 }
 
-// Scroll returns the pixels the sequence seq scrolls by in this frame:
-// negative towards its top, positive towards its bottom, and 0 while the
-// pointer is in neither of its edge bands. The application adds it to the
-// sequence's scroll position before it lays the sequence out.
+// The result is in pixels, for this frame: negative towards the top,
+// positive towards the bottom, and 0 while the pointer is in neither edge
+// band. The application adds it to the sequence's scroll position before it
+// lays the sequence out.
 func (s *State) Scroll(gtx layout.Context, seq int) int {
 	return s.scroll(gtx, &s.vert, seq)
 }
 
-// SideScroll returns the pixels the area that scrolls sideways scrolls by
-// in this frame: negative towards its leading edge, positive towards its
-// trailing edge, and 0 while the pointer is in neither of its edge bands.
-// area is the number that [State.SideEdges] takes. The application adds
-// it to the area's scroll offset before it lays the area out.
+// The result is in pixels, for this frame: negative towards the leading
+// edge, positive towards the trailing edge, and 0 while the pointer is in
+// neither edge band. area is the number that [State.SideEdges] takes. The
+// application adds the result to the area's scroll offset before it lays the
+// area out.
 func (s *State) SideScroll(gtx layout.Context, area int) int {
 	return s.scroll(gtx, &s.side, area)
 }

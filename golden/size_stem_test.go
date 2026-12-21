@@ -20,8 +20,7 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// platformSmallStems are the platform's stem rows as stored, in px at 1x,
-// for text darker than its fill and text lighter than it. They are
+// In px at 1x, for text darker than its fill and text lighter than it.
 // MEASURED in the reference's section "What the platform's small text
 // measures at 1x", from Finder's file names.
 var platformSmallStems = map[float32][2]float64{
@@ -30,27 +29,17 @@ var platformSmallStems = map[float32][2]float64{
 	13: {1.26, 1.52},
 }
 
-// platformStem28 is the platform's stem row at 28 pt, MEASURED in the
-// reference's section "What the stem measures at the title sizes and at
-// mid contrast", for darker and lighter text.
+// MEASURED in the reference's section "What the stem measures at the title
+// sizes and at mid contrast", for darker and lighter text.
 var platformStem28 = [2]float64{2.15, 2.44}
 
-// derivedStem is the DERIVED line through the 13 pt and 28 pt rows. No
-// stored capture checks a size between the two, so the line holds above
-// 13 pt only.
+// DERIVED: the line through the 13 pt and 28 pt rows. No stored capture
+// checks a size between the two, so the line holds above 13 pt only.
 func derivedStem(size float32, lighter int) float64 {
 	a, b := platformSmallStems[13][lighter], platformStem28[lighter]
 	return a + float64(size-13)*(b-a)/15
 }
 
-// TestTheStoredStemMeetsThePlatformAtEachSize: in both schemes, the golden
-// test window draws "Vibrant Gio" in the label colour and in the secondary
-// label colour on the window background, and in white on the default
-// button's fill. The stem is read as stored, per channel, over the
-// channels in which the text and the fill differ, and it is the mean of
-// four readings at the offsets 0, ¼, ½ and ¾ px. At 10, 11 and 13 pt it is
-// within 0.06 px of the platform's measured row. Above 13 pt it is within
-// 0.1 px of the DERIVED line through the 13 pt and 28 pt rows.
 func TestTheStoredStemMeetsThePlatformAtEachSize(t *testing.T) {
 	white := stdcolor.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	for _, sc := range []struct {
@@ -112,9 +101,6 @@ func TestTheStoredStemMeetsThePlatformAtEachSize(t *testing.T) {
 	}
 }
 
-// storedCoverage returns the coverage of a pixel of img as stored: per
-// channel (fill − pixel) / (fill − text), averaged over the channels in
-// which fg and fill differ.
 func storedCoverage(img *image.RGBA, fill, fg stdcolor.NRGBA) func(x, y int) float64 {
 	f := [3]float64{float64(fill.R), float64(fill.G), float64(fill.B)}
 	g := [3]float64{float64(fg.R), float64(fg.G), float64(fg.B)}

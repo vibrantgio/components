@@ -1,56 +1,6 @@
-// Package golden provides a golden-image test harness for Gio components.
-//
-// It is exported rather than internal on purpose: it owns the one headless-Gio
-// capture path, so a golden test anywhere imports it rather than inlining a
-// copy.
-//
-// # Usage
-//
-//	func TestMyWidget(t *testing.T) {
-//	    golden.Render(t, "my-widget", image.Pt(200, 200), func(gtx layout.Context) layout.Dimensions {
-//	        paint.FillShape(gtx.Ops, color.NRGBA{R: 255, A: 255},
-//	            clip.Rect{Max: gtx.Constraints.Max}.Op())
-//	        return layout.Dimensions{Size: gtx.Constraints.Max}
-//	    })
-//	}
-//
-// [Render] is [Capture] followed by [Compare]. Split them when the image comes
-// from somewhere other than a headless window ([CompareNRGBA] takes a CPU-drawn
-// one), or when a test diffs two live captures against each other rather than
-// against a stored file ([PixelDiff]).
-//
-// # File layout
-//
-// Golden images live in testdata/golden/<name>.png relative to the calling
-// test's package directory (the directory go test uses as the working directory).
-//
-// That directory is shared by every test file in the package, so names must be
-// unique across the whole package and not merely within one test. Prefix them
-// with the component: a directory holding several components will otherwise
-// have two of them collide on a state name.
-//
-// # Updating goldens
-//
-// Name the packages explicitly and put the flag AFTER them:
-//
-//	go test ./button ./golden ./icon ./input ./layout ./list ./paragraph ./scrollbar -golden.update
-//
-// Both halves of that line matter. go test cannot tell that an unfamiliar flag
-// is boolean, so -golden.update placed before the packages swallows them and
-// only the package in the current directory is tested. And ./... cannot stand
-// in for the list: a module has test packages that store no goldens, and a
-// test binary rejects a flag it never declared.
-//
-// The flag is declared here, exactly once, and reaches every importing package
-// through the linked test binary. A package that imports this one must not also
-// declare a -golden.update of its own: two registrations of one flag name in a
-// single binary is a panic in flag.Bool at init, before any test runs.
-//
-// # CI gate
-//
-// If a golden file does not exist and -golden.update is NOT set, the test
-// fails with a message directing the developer to run -golden.update. This
-// prevents silently passing tests with no stored baseline.
+// Package golden is exported rather than internal on purpose: it owns the one
+// headless-Gio capture path, so a golden test anywhere imports it rather than
+// inlining a copy.
 package golden
 
 import (
@@ -71,29 +21,25 @@ import (
 	"github.com/vibrantgio/components/composite"
 )
 
+// A package that imports this one must not declare a -golden.update of its
+// own: two registrations of one flag name in a single binary is a panic in
+// flag.Bool at init, before any test runs.
 var update = flag.Bool("golden.update", false, "overwrite golden images with current output")
 
-// Render renders draw into a headless window of size and diffs the result
-// against testdata/golden/<name>.png.
+// The golden is testdata/golden/<name>.png in the calling test's package
+// directory. That directory is shared by every test file in the package, so a
+// name must be unique across the whole package: prefix it with the component.
 //
-// If -golden.update is set, the stored image is written (or overwritten) and
-// the test passes. Otherwise the stored golden must exist; if it is absent the
-// test fails with instructions to run -golden.update.
-//
-// On a mismatch — a changed size or a changed pixel — the test fails and saves
-// the actual output alongside the golden as testdata/golden/<name>.actual.png
-// for side-by-side inspection.
+// Without -golden.update a missing golden fails the test, which prevents
+// silently passing tests with no stored baseline. A mismatch saves the actual
+// output beside the golden as testdata/golden/<name>.actual.png.
 func Render(t *testing.T, name string, size image.Point, draw layout.Widget) {
 	t.Helper()
 	Compare(t, name, Capture(t, size, draw))
 }
 
-// Compare diffs an already-rendered image against testdata/golden/<name>.png,
-// with the same update, missing-file and mismatch behaviour as [Render].
-//
-// It is the half of [Render] that does not need a GPU: a test that composes its
-// image some other way — several captures blended, a CPU rasterisation, a frame
-// pulled out of an interaction sequence — calls this directly.
+// It has the update, missing-file and mismatch behaviour of [Render], and it
+// does not need a GPU.
 func Compare(t *testing.T, name string, img *image.RGBA) {
 	t.Helper()
 	path := filepath.Join("testdata", "golden", name+".png")
@@ -122,24 +68,19 @@ func Compare(t *testing.T, name string, img *image.RGBA) {
 	}
 }
 
-// CompareNRGBA is [Compare] for an image drawn on the CPU, where the natural
-// type is *image.NRGBA rather than the *image.RGBA headless.Screenshot fills.
-//
-// The two are the same bytes here and the conversion is free: Screenshot writes
-// straight-alpha (non-premultiplied) samples into its *image.RGBA, which is
-// exactly what an *image.NRGBA holds, and saveImage re-labels them the other
-// way round before encoding. A golden stored by either path is the same file.
+// The conversion is free: Screenshot writes straight-alpha samples into its
+// *image.RGBA, which is exactly what an *image.NRGBA holds, and saveImage
+// re-labels them the other way round before encoding. A golden stored by
+// either path is the same file.
 func CompareNRGBA(t *testing.T, name string, img *image.NRGBA) {
 	t.Helper()
 	Compare(t, name, &image.RGBA{Pix: img.Pix, Stride: img.Stride, Rect: img.Rect})
 }
 
-// compare reports how img fails to match stored, or nil if it matches.
-//
-// The size check comes first and is a failure in its own right: once the
-// bounds differ there is no pixel count to report. It is a separate function
-// from Render so that both failure conditions can be tested without a
-// *testing.T that has to actually fail.
+// The result is nil when img matches. The size check comes first: once the
+// bounds differ there is no pixel count to report. compare is apart from
+// Render so that both failure conditions can be tested without a *testing.T
+// that has to actually fail.
 func compare(stored, img *image.RGBA) error {
 	if sb, ib := stored.Bounds(), img.Bounds(); sb != ib {
 		return fmt.Errorf("size changed: golden is %dx%d, render is %dx%d",
@@ -151,15 +92,13 @@ func compare(stored, img *image.RGBA) error {
 	return nil
 }
 
-// Capture renders draw into a headless window of size and returns the RGBA
-// pixel data. The test is skipped if headless rendering is not available on
-// the current platform, so it never returns nil.
+// The test is skipped if headless rendering is not available on the current
+// platform, so it never returns nil.
 //
 // The metric is pinned at one pixel per dp and per sp. Every conversion in
-// gioui.org/unit reads the zero unit.Metric as exactly that, but code that
-// reads PxPerDp straight out of the struct does not: gio's widget.Image
-// multiplies its transform by PxPerDp with no zero guard, so an image laid out
-// under the zero metric collapses to nothing.
+// gioui.org/unit reads the zero unit.Metric as exactly that, but gio's
+// widget.Image multiplies its transform by PxPerDp with no zero guard, so an
+// image laid out under the zero metric collapses to nothing.
 func Capture(t *testing.T, size image.Point, draw layout.Widget) *image.RGBA {
 	t.Helper()
 	w, err := headless.NewWindow(size.X, size.Y)
@@ -190,21 +129,11 @@ func Capture(t *testing.T, size image.Point, draw layout.Widget) *image.RGBA {
 	return img
 }
 
-// PixelDiff counts the number of pixels that differ between a and b, which
-// must have equal bounds. It panics if they do not.
-//
-// The panic is deliberate rather than a sentinel count. "How many pixels
-// differ" has no answer for two images of different shapes, and callers test
-// the count with some variant of n > 0 or n == 0, which a sentinel answers
+// a and b must have equal bounds; it panics if they do not. Callers test the
+// count with some variant of n > 0 or n == 0, which a sentinel count answers
 // wrongly in one direction or the other with no way to tell it apart from a
-// real count.
-//
-// So the one caller for which a size change is a real outcome rather than a
-// bug — the stored-golden comparison, where an image is allowed to have
-// changed shape since it was recorded — compares Bounds itself first and
-// reports the change on its own terms. Every other caller diffs two images it
-// captured in the same test at the same requested size, where differing bounds
-// is a defect in the test.
+// real count. The stored-golden comparison, where a size change is a real
+// outcome, compares Bounds itself first.
 func PixelDiff(a, b *image.RGBA) int {
 	if a.Bounds() != b.Bounds() {
 		panic(fmt.Sprintf("golden: PixelDiff: images must have equal bounds, got %v and %v",
@@ -227,10 +156,8 @@ func PixelDiff(a, b *image.RGBA) int {
 	return n
 }
 
-// Save writes img to path as a PNG, creating the containing directory if it is
-// missing. It is the same encoder [Compare] stores goldens with, exported for
-// tests that write an image without diffing it, so that a diagnostic PNG and a
-// stored golden are byte-for-byte the same file.
+// It uses the encoder [Compare] stores goldens with, so that a diagnostic PNG
+// and a stored golden are byte-for-byte the same file.
 func Save(path string, img *image.RGBA) error { return saveImage(path, img) }
 
 func saveImage(path string, img *image.RGBA) error {
@@ -250,7 +177,6 @@ func saveImage(path string, img *image.RGBA) error {
 	return png.Encode(f, nrgba)
 }
 
-// loadImage reads a PNG from path and returns it as *image.RGBA.
 // The raw pixel bytes are reinterpreted directly, so straight-alpha data
 // written by saveImage round-trips without any alpha conversion.
 func loadImage(path string) (*image.RGBA, error) {

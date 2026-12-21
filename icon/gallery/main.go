@@ -1,7 +1,3 @@
-// Gallery demonstrates the Components Icon component by rendering one SVG and one
-// IVG icon side by side.
-//
-// Run with: go run ./gallery
 package main
 
 import (
@@ -22,12 +18,11 @@ import (
 	"github.com/vibrantgio/components/icon"
 )
 
-// circleSVG is a minimal 24×24 filled circle.
 const circleSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <circle cx="12" cy="12" r="10" fill="#1a1a2e"/>
 </svg>`
 
-// actionInfoIVG is the action-info icon in IVG low-res format.
+// The action-info icon, in IVG low-res format.
 var actionInfoIVG = []byte{
 	0x89, 0x49, 0x56, 0x47, 0x02, 0x0a, 0x00, 0x50, 0x50, 0xb0, 0xb0, 0xc0,
 	0x80, 0x58, 0xa0, 0xf5, 0x74, 0x58, 0x58, 0xf5, 0x74, 0x58, 0x80, 0x91,
