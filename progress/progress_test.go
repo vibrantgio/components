@@ -23,14 +23,12 @@ var schemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// differs answers whether a pixel lies more than 8 levels off the fill on
-// any channel, the reference's threshold for reading the indicator's extent.
+// The stored reference's threshold for reading the indicator's extent.
 func differs(px color.RGBA, fill color.NRGBA) bool {
 	d := func(a, b uint8) bool { return int(a)-int(b) > 8 || int(b)-int(a) > 8 }
 	return d(px.R, fill.R) || d(px.G, fill.G) || d(px.B, fill.B)
 }
 
-// painted is the bounding box of the pixels in r that differ from fill.
 func painted(img *image.RGBA, r image.Rectangle, fill color.NRGBA) image.Rectangle {
 	var box image.Rectangle
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -53,9 +51,6 @@ func onFill(fill color.NRGBA, at image.Point, w layout.Widget) layout.Widget {
 	}
 }
 
-// TestTheIndicatorIsDrawnAtTheMeasuredSize holds the wheel to the
-// reference's extent, 16 × 16 px at 1x, at every phase and in both schemes,
-// and holds its darkest stroke to the stroke the phase names.
 func TestTheIndicatorIsDrawnAtTheMeasuredSize(t *testing.T) {
 	for _, sc := range schemes {
 		for phase := range progress.Strokes {
@@ -91,8 +86,6 @@ func near(px color.RGBA, c color.NRGBA) bool {
 	return d(px.R, c.R) && d(px.G, c.G) && d(px.B, c.B)
 }
 
-// TestTheStrokesSpanTheMeasuredGreys holds the darkest and the lightest
-// stroke to the reference's readings over the System Settings row's fill.
 func TestTheStrokesSpanTheMeasuredGreys(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
@@ -114,9 +107,8 @@ func TestTheStrokesSpanTheMeasuredGreys(t *testing.T) {
 	}
 }
 
-// specimen is what the stored images hold: the wheel alone at three phases,
-// the row shape on the platform's card fill with the measured 10 px padding,
-// and the region shape in a frame of its own.
+// The row shape stands on the platform's card fill with the measured 10 px
+// padding.
 func specimen(sc tokens.PlatformColors) layout.Widget {
 	sh := tokens.DefaultTypography.DeterministicShaper()
 	page := sc.WindowBackground
@@ -145,16 +137,12 @@ func specimen(sc tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// TestProgressGolden stores the specimen per scheme.
 func TestProgressGolden(t *testing.T) {
 	for _, sc := range schemes {
 		golden.Render(t, "progress-"+sc.name, image.Pt(324, 196), specimen(sc.c))
 	}
 }
 
-// TestTheRegionStandsTheIndicatorAboveTheText holds the region shape: the
-// indicator is centred across the frame, the text's glyphs begin under it
-// past the gap, and the group's middle is the frame's middle.
 func TestTheRegionStandsTheIndicatorAboveTheText(t *testing.T) {
 	sh := tokens.DefaultTypography.DeterministicShaper()
 	for _, sc := range schemes {

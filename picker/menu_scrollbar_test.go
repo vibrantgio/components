@@ -1,8 +1,5 @@
-// An internal test: it builds two reference renderings stackRows' public
-// surface no longer offers a switch for — the capped viewport with its bar
-// held back, and the uncapped stack the scrollbar coupling never touched —
-// so it needs drawOptionRow directly, which is unexported on purpose (see
-// menu_contrast_test.go).
+// An internal test: it builds two reference renderings that stackRows
+// offers no switch for, so it needs the unexported drawOptionRow.
 package picker
 
 import (
@@ -20,8 +17,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// scrollTestOptions is a catalogue long enough to overflow any cap the tests
-// below reach for — the same shape TestCappedMenuIsTheCapAndScrolls uses.
+// Long enough to overflow any cap the tests below reach for.
 func scrollTestOptions() []string {
 	opts := make([]string, 40)
 	for i := range opts {
@@ -30,11 +26,8 @@ func scrollTestOptions() []string {
 	return opts
 }
 
-// scrollTestTokens is the resolvedTokens both references below draw with —
-// the platform's light colours at comfortable density, the same pair
-// RenderMenu hands drawMenu, carrying the theme's own bar with nothing
-// spent on it: the fading overlay bar, which is what the WhenScrolling and
-// Automatic settings come to.
+// The theme's own bar with nothing spent on it: the fading overlay bar,
+// which is what the WhenScrolling and Automatic settings come to.
 func scrollTestTokens() resolvedTokens {
 	return resolvedTokens{
 		platform: tokens.PlatformLight,
@@ -45,11 +38,8 @@ func scrollTestTokens() resolvedTokens {
 	}
 }
 
-// scrollTestRowHeight is what one option row measures at comfortable density
-// under scrollTestTokens: one SystemFont line box, floored at the density's
-// control height. picker_test.go carries
-// the same derivation (rowHeight) for its own, external, test package; this
-// file is internal (package picker, for drawOptionRow) and cannot use it.
+// picker_test.go has the same derivation (rowHeight) in its external test
+// package; this file is internal and cannot use it.
 func scrollTestRowHeight() int {
 	d := tokens.Comfortable
 	h := int(tokens.DefaultTypography.SystemFont.LineHeight)
@@ -59,12 +49,8 @@ func scrollTestRowHeight() int {
 	return h
 }
 
-// suppressedCappedMenu reproduces the capped path stackRows drew before this
-// task: the same rows in the same components/list viewport, laid out through
-// [list.LayoutSelectable] rather than [list.LayoutSelectableScrollbar] — no
-// scrollbar.Style in sight. Production code has no switch to ask for this
-// rendering any more, so the test builds it directly to serve as "the same
-// menu with the bar suppressed."
+// It stands in for the same menu with the bar suppressed, which production
+// code has no switch for.
 func suppressedCappedMenu(shaper *text.Shaper, tok resolvedTokens, s MenuState) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		n := len(s.Options)
@@ -88,9 +74,6 @@ func suppressedCappedMenu(shaper *text.Shaper, tok resolvedTokens, s MenuState) 
 	}
 }
 
-// suppressedCappedMenuAt is suppressedCappedMenu with the rows standing at
-// first, so it can be compared against a menu whose own rows have been
-// scrolled there.
 func suppressedCappedMenuAt(shaper *text.Shaper, tok resolvedTokens, s MenuState, first int) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		n := len(s.Options)
@@ -114,12 +97,8 @@ func suppressedCappedMenuAt(shaper *text.Shaper, tok resolvedTokens, s MenuState
 	}
 }
 
-// stackedRows reproduces stackRows' uncapped branch directly: n rows stacked
-// one after the other with no components/list and no bar anywhere near them.
-// That branch is untouched by this task, so a menu built through the public
-// RenderMenu entry point with no MaxHeight must draw pixel-for-pixel what
-// this draws — which is the sense in which the uncapped path is "byte-
-// identical to before."
+// It stands in for stackRows' uncapped branch: no components/list and no
+// bar.
 func stackedRows(shaper *text.Shaper, tok resolvedTokens, s MenuState) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		fieldW := gtx.Constraints.Max.X
@@ -139,10 +118,8 @@ func stackedRows(shaper *text.Shaper, tok resolvedTokens, s MenuState) layout.Wi
 	}
 }
 
-// cappedMenuRows reproduces the capped path the live menu takes, against a
-// rows state the caller keeps: the bar is an overlay bar and shows while the
-// rows move, so a test that wants to see it has to carry the state from one
-// frame to the next the way a running menu does.
+// The overlay bar shows only while the rows move, so a test that wants to
+// see it carries the rows state from one frame to the next.
 func cappedMenuRows(shaper *text.Shaper, tok resolvedTokens, s MenuState, rows *list.State) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		capPx := gtx.Dp(s.MaxHeight)
@@ -155,16 +132,8 @@ func cappedMenuRows(shaper *text.Shaper, tok resolvedTokens, s MenuState, rows *
 	}
 }
 
-// TestCappedOverflowingMenuDrawsTheBarOnlyInTheGutter is BI2.4's core claim in
-// pixels: a capped menu whose catalogue overflows the cap draws something the
-// same menu with the bar suppressed does not, and everything that differs
-// sits inside the bar's own gutter — the trailing scrollbar.Style.Width() of
-// the plane. Nothing about a row's own pixels moves to make room for it: the
-// bar is Overlay, not Occupy.
-//
-// The bar is caught on a SCROLLING frame, because that is the only frame an
-// overlay bar is drawn on: the first frame gives it a viewport to compare
-// against and the second moves the rows under it.
+// The bar is caught on a scrolling frame, because that is the only frame an
+// overlay bar is drawn on.
 func TestCappedOverflowingMenuDrawsTheBarOnlyInTheGutter(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	tok := scrollTestTokens()
@@ -201,10 +170,6 @@ func TestCappedOverflowingMenuDrawsTheBarOnlyInTheGutter(t *testing.T) {
 	}
 }
 
-// TestCappedMenuThatFitsStaysBareWithTheBarWired pins the other half of the
-// same rule: handing the capped path a scrollbar.Style costs it nothing when
-// the cap never bites, because scrollbar.Style.Layout itself draws nothing
-// once the viewport already shows the whole of the content.
 func TestCappedMenuThatFitsStaysBareWithTheBarWired(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	tok := scrollTestTokens()
@@ -222,12 +187,6 @@ func TestCappedMenuThatFitsStaysBareWithTheBarWired(t *testing.T) {
 	}
 }
 
-// TestUncappedMenuStaysBareWithTheScrollbarCoupling is the uncapped half of
-// BI2.4: stackRows' maxH<=0 branch never touches components/list or
-// components/scrollbar, so an uncapped menu drawn through the public
-// RenderMenu entry point must still match plain stacked rows pixel for pixel
-// — the same drawing the uncapped path made before this task, since nothing
-// in it changed.
 func TestUncappedMenuStaysBareWithTheScrollbarCoupling(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	tok := scrollTestTokens()

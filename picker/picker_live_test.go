@@ -22,9 +22,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// materialize subscribes to a component observable and returns the
-// layout.Widget it emitted. A static theme emits once synchronously, so the
-// subscription is finished by the time Wait returns.
+// A static theme emits once synchronously, so the subscription is finished
+// by the time Wait returns.
 func materialize(t *testing.T, obs rx.Observable[layout.Widget]) layout.Widget {
 	t.Helper()
 	var w layout.Widget
@@ -41,10 +40,8 @@ func materialize(t *testing.T, obs rx.Observable[layout.Widget]) layout.Widget {
 	return w
 }
 
-// driver lays a layout.Widget out against a router, one frame per call, and
-// hands back the dimensions it reported. Clicked has to run inside the frame
-// that processes the events, which is why every assertion below drives a frame
-// rather than querying it.
+// Clicked has to run inside the frame that processes the events, so every
+// assertion drives a frame rather than querying it.
 func driver(w layout.Widget, r *gioinput.Router, size image.Point) func() layout.Dimensions {
 	ops := new(op.Ops)
 	return func() layout.Dimensions {
@@ -61,7 +58,6 @@ func driver(w layout.Widget, r *gioinput.Router, size image.Point) func() layout
 	}
 }
 
-// click queues a press and a release at pos and drives one frame.
 func click(r *gioinput.Router, drive func() layout.Dimensions, pos f32.Point) layout.Dimensions {
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
@@ -70,32 +66,22 @@ func click(r *gioinput.Router, drive func() layout.Dimensions, pos f32.Point) la
 	return drive()
 }
 
-// standing reports whether a downward field's menu is up, by the one thing a
-// live field still makes observable now that an open field reports the box a
-// closed one does: a press on the band the option at index would occupy picks
-// that option, and lands on nothing at all when there is no menu. The probe is
-// the contract itself, pinned by TestFieldOpensItsMenuAndSelectsFromIt.
-//
-// It CONSUMES what it reports on — picking closes the menu — so a caller that
-// must carry on opens again.
+// An open field reports the box a closed one does, so the probe presses on
+// the band the option at index would occupy. Picking closes the menu, so a
+// caller that must carry on opens it again.
 func standing(r *gioinput.Router, drive func() layout.Dimensions, trig, row, index int, picked *[]int) bool {
 	before := len(*picked)
 	click(r, drive, f32.Pt(100, float32(trig+index*row)+float32(row)/2))
 	return len(*picked) > before
 }
 
-// liveTheme is the default theme with sharp corners and a pinned shaper, so a
-// live component measures the same on every machine.
+// A pinned shaper, so a live component measures the same on every machine.
 func liveTheme() theme.Theme {
 	th := theme.Default()
 	th.Radius = rx.Of(tokens.RadiusScale{})
 	return th
 }
 
-// TestFieldOpensItsMenuAndSelectsFromIt walks the form variant end to end:
-// the trigger toggles the menu, a row picks a value, and picking closes the
-// menu again — the whole of what a select does, driven through the Gio event
-// system rather than asserted off a render state.
 func TestFieldOpensItsMenuAndSelectsFromIt(t *testing.T) {
 	var picked []int
 	w := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
@@ -113,15 +99,13 @@ func TestFieldOpensItsMenuAndSelectsFromIt(t *testing.T) {
 		t.Fatalf("closed field measured %d px tall, want the trigger's %d px", dims.Size.Y, trig)
 	}
 
-	// The trigger's own band, well inside it on both axes.
 	dims := click(r, drive, f32.Pt(100, float32(trig)/2))
 	if dims.Size.Y != trig {
 		t.Fatalf("with its menu open the field measured %d px tall, want the trigger's %d px: the menu floats and takes no room", dims.Size.Y, trig)
 	}
 
-	// The second option's row. The menu stands OVER the trigger with the held
-	// row — index 0 here — centred on it, so the plane begins (trig-row)/2
-	// above the trigger's top and row index i occupies
+	// The menu stands over the trigger with the held row, index 0, centred on
+	// it, so row index i occupies
 	// [ (trig-row)/2 + i*row, (trig-row)/2 + (1+i)*row ).
 	top := (trig - row) / 2
 	dims = click(r, drive, f32.Pt(100, float32(top+row)+float32(row)/2))
@@ -133,16 +117,8 @@ func TestFieldOpensItsMenuAndSelectsFromIt(t *testing.T) {
 	}
 }
 
-// TestFieldWithNoRoomBelowIsPushedUpAndStillSelects walks the same path with
-// the menu pushed off the place it wants to stand: a field told there is no
-// room below its trigger floats its plane up until its foot is at the
-// trigger's, over whatever the window laid out before it, and a click lands on
-// the option drawn where it was clicked. Where the plane lands is a placement
-// and the field stays one component — nothing about picking changes with it.
-//
-// The field is laid out a menu's height down the window because that is the
-// room the pushed-up menu takes: a field placed at the top would have its rows
-// pushed off the window's own edge.
+// The field is laid out a menu's height down the window, because a field
+// placed at the top would have its pushed-up rows off the window's edge.
 func TestFieldWithNoRoomBelowIsPushedUpAndStillSelects(t *testing.T) {
 	var picked []int
 	w := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
@@ -172,7 +148,6 @@ func TestFieldWithNoRoomBelowIsPushedUpAndStillSelects(t *testing.T) {
 		t.Fatalf("closed field measured %d px tall, want the trigger's %d px", dims.Size.Y, trig)
 	}
 
-	// The trigger's own band, which the placement does not move.
 	dims := click(r, drive, f32.Pt(100, float32(top)+float32(trig)/2))
 	if dims.Size.Y != trig {
 		t.Fatalf("with its menu open the field measured %d px tall, want the trigger's %d px: the menu floats and takes no room", dims.Size.Y, trig)
@@ -190,9 +165,6 @@ func TestFieldWithNoRoomBelowIsPushedUpAndStillSelects(t *testing.T) {
 	}
 }
 
-// TestFieldTriggerTargetIsItsBar is the pointer-target contract for the form
-// variant: the component measures the bar it drew and that bar is what the
-// pointer lands on. A click inside it opens the menu; one below it does not.
 func TestFieldTriggerTargetIsItsBar(t *testing.T) {
 	var picked []int
 	w := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
@@ -216,9 +188,6 @@ func TestFieldTriggerTargetIsItsBar(t *testing.T) {
 	}
 }
 
-// TestMenuSelectsWithoutATriggerOfItsOwn: the open surface is a component in
-// its own right, which is what lets a toolbar trigger's caller hand it to a popover.
-// It reports the rows it drew and dispatches the index that was clicked.
 func TestMenuSelectsWithoutATriggerOfItsOwn(t *testing.T) {
 	var picked []int
 	w := materialize(t, picker.Menu(rx.Of(liveTheme()), picker.MenuProps{
@@ -240,9 +209,6 @@ func TestMenuSelectsWithoutATriggerOfItsOwn(t *testing.T) {
 	}
 }
 
-// TestToolbarActivatesOverTheControlItDrew: the chrome variant's trigger
-// reports the control it drew — it is sized to its title — and that control is
-// the pointer target, exactly as components/button's and the chip's are.
 func TestToolbarActivatesOverTheControlItDrew(t *testing.T) {
 	var clicks int
 	w := materialize(t, picker.Toolbar(rx.Of(liveTheme()), picker.ToolbarProps{
@@ -261,8 +227,6 @@ func TestToolbarActivatesOverTheControlItDrew(t *testing.T) {
 		t.Fatalf("toolbar measured %d px wide at a 400 px constraint: it is sized to its title", dims.Size.X)
 	}
 
-	// The pointer target is the control: a press inside it activates, a press
-	// below it belongs to whatever is laid out there.
 	click(r, drive, f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y-1)))
 	if clicks != 1 {
 		t.Errorf("click inside the toolbar: OnClick fired %d times, want 1", clicks)
@@ -273,10 +237,6 @@ func TestToolbarActivatesOverTheControlItDrew(t *testing.T) {
 	}
 }
 
-// TestToolbarPinTrailingReportsTheBoxItWasOffered is the placement seam: pinned,
-// the trigger draws the same control at the same width and reports the cap it
-// was handed, so a caller upstream of a pattern finds the trailing edge where
-// it asked for it.
 func TestToolbarPinTrailingReportsTheBoxItWasOffered(t *testing.T) {
 	box := image.Pt(400, 120)
 	free := materialize(t, picker.Toolbar(rx.Of(liveTheme()), picker.ToolbarProps{
@@ -302,10 +262,6 @@ func TestToolbarPinTrailingReportsTheBoxItWasOffered(t *testing.T) {
 	}
 }
 
-// TestOpenFieldClosesOnAPressLandingElsewhere is half of what a transient
-// overlay owes the window it covers: while the menu stands, the next press
-// anywhere but on the field puts it away. The press below lands well under the
-// last row, where nothing the field drew is.
 func TestOpenFieldClosesOnAPressLandingElsewhere(t *testing.T) {
 	var picked []int
 	w := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
@@ -333,15 +289,9 @@ func TestOpenFieldClosesOnAPressLandingElsewhere(t *testing.T) {
 	}
 }
 
-// TestEscapeClosesTheMenuAndGoesNoFurther is the other half, and the half a
-// dialog around the field depends on: Escape with the menu open closes the
-// menu and is CONSUMED, so the dialog that would also have answered it never
-// sees the key. Closed, the field asks for nothing and the same key reaches
-// the dialog untouched.
-//
-// The stand-in dialog below asks the way patterns/dialog asks — a key.Filter
-// for Escape, drained after its content has been laid out — so what is
-// measured is the ordering the real one has.
+// The stand-in dialog asks the way patterns/dialog asks — a key.Filter for
+// Escape, drained after its content has been laid out — so the test
+// measures the ordering the real one has.
 func TestEscapeClosesTheMenuAndGoesNoFurther(t *testing.T) {
 	field := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
 		Options: options,
@@ -366,7 +316,6 @@ func TestEscapeClosesTheMenuAndGoesNoFurther(t *testing.T) {
 	drive := driver(w, r, image.Pt(200, 400))
 	row := rowHeight(tokens.Comfortable)
 
-	// Closed: the field asks for nothing and Escape is the dialog's.
 	drive()
 	drive()
 	r.Queue(key.Event{Name: key.NameEscape, State: key.Press})
@@ -375,7 +324,6 @@ func TestEscapeClosesTheMenuAndGoesNoFurther(t *testing.T) {
 		t.Fatalf("with the menu closed Escape reached the dialog %d times, want 1", reachedTheDialog)
 	}
 
-	// Open: the field asks first and takes it.
 	click(r, drive, f32.Pt(100, float32(row)/2))
 	drive()
 	r.Queue(key.Event{Name: key.NameEscape, State: key.Press})
@@ -384,8 +332,6 @@ func TestEscapeClosesTheMenuAndGoesNoFurther(t *testing.T) {
 		t.Errorf("Escape reached the dialog %d times, want the 1 it arrived with: an open menu consumes the key", reachedTheDialog)
 	}
 
-	// And the menu it consumed the key for is down: the next Escape is the
-	// dialog's again, which is the whole of what closing means to the caller.
 	r.Queue(key.Event{Name: key.NameEscape, State: key.Press})
 	drive()
 	if reachedTheDialog != 2 {
@@ -393,11 +339,6 @@ func TestEscapeClosesTheMenuAndGoesNoFurther(t *testing.T) {
 	}
 }
 
-// TestCappedMenuOpensOnTheSelectedRow: a cap makes the menu a viewport, and a
-// viewport that opens at the top of a forty-row catalogue hides the answer the
-// field is already holding. The row it opens on is the selected one, which the
-// pointer can then reach — a click at the leading edge of the capped plane
-// picks a row near the selection rather than the first option.
 func TestCappedMenuOpensOnTheSelectedRow(t *testing.T) {
 	long := make([]string, 40)
 	for i := range long {
@@ -422,9 +363,9 @@ func TestCappedMenuOpensOnTheSelectedRow(t *testing.T) {
 		t.Fatalf("the open capped field measured %d px tall, want the trigger's %d px: the capped plane floats and takes no room", dims.Size.Y, trig)
 	}
 
-	// The second row of the viewport, which is inside the selected row's own
-	// band once the viewport has been scrolled to it. A capped plane is placed
-	// by its room, and told none it begins at the trigger's top edge.
+	// The second row of the viewport is inside the selected row's band once the
+	// viewport has been scrolled to it. A capped plane told no room begins at
+	// the trigger's top edge.
 	click(r, drive, f32.Pt(100, float32(row)+float32(row)/2))
 	if len(picked) != 1 {
 		t.Fatalf("clicking the first visible row selected %v, want exactly one option", picked)
@@ -434,17 +375,6 @@ func TestCappedMenuOpensOnTheSelectedRow(t *testing.T) {
 	}
 }
 
-// ---- The dropped menu is deferred ----
-//
-// The menu's ops go through op.Defer, which puts them above every sibling
-// laid out after the field's slot for hit-testing as well as for paint. These
-// two hold the consequences: a press meant for a row is not taken by whatever
-// the row covers; and the menu leaves with its trigger, so a scroll that
-// carries the field away puts the menu down rather than leaving it standing
-// over a window its trigger has left.
-
-// pressCounter draws nothing and counts the presses landing on the whole box
-// it is given.
 func pressCounter(tag *int, count *int, size image.Point) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		area := clip.Rect{Max: size}.Push(gtx.Ops)
@@ -463,11 +393,9 @@ func pressCounter(tag *int, count *int, size image.Point) layout.Widget {
 	}
 }
 
-// scroller is a scroller's stand-in: it claims the wheel over the box it is
-// given, sums what it was handed, and lays the child out INSIDE that box, the
-// way a real scroller encloses what it carries. A pointer hit walks the area
-// it landed in and that area's ancestors — never its siblings — so nesting is
-// what puts this in the same chain as the field's own absorber.
+// A pointer hit walks the area it landed in and that area's ancestors, never
+// its siblings, so nesting puts this stand-in in the same chain as the
+// field's own absorber.
 func scroller(tag *int, sum *float32, size image.Point, child layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		for {
@@ -491,10 +419,6 @@ func scroller(tag *int, sum *float32, size image.Point, child layout.Widget) lay
 	}
 }
 
-// TestPressOnADeferredMenuRowReachesTheRow is the hit-order half of the
-// deferral: the menu is topmost for input as well as for paint, so a press on
-// an option picks that option and the sibling painted over the menu's band
-// never sees it.
 func TestPressOnADeferredMenuRowReachesTheRow(t *testing.T) {
 	var picked []int
 	fieldW := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
@@ -518,11 +442,11 @@ func TestPressOnADeferredMenuRowReachesTheRow(t *testing.T) {
 	r := new(gioinput.Router)
 	drive := driver(scene, r, size)
 	drive()
-	click(r, drive, f32.Pt(100, float32(row)/2)) // the trigger: open
+	click(r, drive, f32.Pt(100, float32(row)/2))
 
-	// The second option's row, which the sibling covers whole. The menu stands
-	// over the trigger on the held row — index 0 — so the plane begins
-	// (trig-row)/2 above the trigger's top.
+	// The sibling covers the second option's row whole. The menu stands over
+	// the trigger on the held row, index 0, so the plane begins (trig-row)/2
+	// above the trigger's top.
 	onRow := f32.Pt(100, float32((trig-row)/2+row)+float32(row)/2)
 	click(r, drive, onRow)
 	if len(picked) != 1 || picked[0] != 1 {
@@ -533,11 +457,6 @@ func TestPressOnADeferredMenuRowReachesTheRow(t *testing.T) {
 	}
 }
 
-// TestScrollingTheFieldAwayClosesItsMenu is the attachment's other half: the
-// menu leaves with its trigger. A scroll landing anywhere but inside the menu
-// closes it, and the absorber that notices takes none of the distance — the
-// scroller under the field still receives the whole wheel, so the field is
-// carried away on the same frame its menu goes down.
 func TestScrollingTheFieldAwayClosesItsMenu(t *testing.T) {
 	var picked []int
 	fieldW := materialize(t, picker.Field(rx.Of(liveTheme()), picker.FieldProps{
@@ -578,16 +497,6 @@ func TestScrollingTheFieldAwayClosesItsMenu(t *testing.T) {
 	}
 }
 
-// TestTheMenuDrawsNoRingWhileItHoldsTheKeyboard is the pixel proof of what a
-// list shows for the place a menu is: the held row and nothing else.
-//
-// A list standing in the content or at the front of a dialog has the
-// keyboard focus ring on its own box (components/list's FocusRing). A menu
-// does not: the platform's own menus answer the keyboard by moving the row
-// that is drawn in the pill, and a band around the whole surface would be a
-// second answer to one question. The menu wraps its rows in no ring, so a
-// frame holding the keyboard and a frame that never took it draw the same
-// pixels.
 func TestTheMenuDrawsNoRingWhileItHoldsTheKeyboard(t *testing.T) {
 	size := image.Pt(200, 400)
 	frame := func(takeKeyboard bool) *image.RGBA {

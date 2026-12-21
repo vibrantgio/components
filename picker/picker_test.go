@@ -18,8 +18,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// defaultShaper pins the faces every measurement here draws with, so a
-// comparison is of the drawing and not of whatever fonts the machine has.
+// Pinned faces, so a comparison is of the drawing and not of whatever fonts
+// the machine has.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
@@ -30,8 +30,6 @@ func defaultShaper(t *testing.T) *text.Shaper {
 // renderings pixel for pixel.
 var sharpRadius = tokens.RadiusScale{}
 
-// rowHeight is the height an option row draws at: one SystemFont line box,
-// floored at the density's control height.
 func rowHeight(d tokens.Density) int {
 	h := int(tokens.DefaultTypography.SystemFont.LineHeight)
 	if floor := int(d.ControlHeight); h < floor {
@@ -40,13 +38,10 @@ func rowHeight(d tokens.Density) int {
 	return h
 }
 
-// triggerHeight is the height the form trigger draws at: the control height
-// and nothing else, because the trigger is the platform's pop-up button and a
-// pop-up is not sized by the line box it carries. It is shorter than a menu
-// row, which is why the two are named apart here.
+// The trigger is the platform's pop-up button, which is not sized by the
+// line box it carries, so it is shorter than a menu row.
 func triggerHeight(d tokens.Density) int { return int(d.ControlHeight) }
 
-// measure lays w out at an exact size and reports what it said it used.
 func measure(t *testing.T, size image.Point, w layout.Widget) layout.Dimensions {
 	t.Helper()
 	var ops op.Ops
@@ -57,14 +52,12 @@ func measure(t *testing.T, size image.Point, w layout.Widget) layout.Dimensions 
 	})
 }
 
-// field is RenderField in the platform's light colours at comfortable density.
 func field(t *testing.T, s picker.FieldState) layout.Widget {
 	t.Helper()
 	return picker.RenderField(defaultShaper(t), tokens.PlatformLight, tokens.Spacing,
 		sharpRadius, tokens.DefaultTypography.SystemFont, tokens.Comfortable, s)
 }
 
-// menu is RenderMenu in the same colours at the same density.
 func menu(t *testing.T, s picker.MenuState) layout.Widget {
 	t.Helper()
 	return picker.RenderMenu(defaultShaper(t), tokens.PlatformLight, tokens.Spacing,
@@ -73,30 +66,21 @@ func menu(t *testing.T, s picker.MenuState) layout.Widget {
 
 var options = []string{"Alpha", "Beta", "Gamma"}
 
-// menuTop is where an open field puts its plane, measured from the trigger's
-// own top edge: the held row's box centred on the trigger's, with every row
-// above it laid out above. It is the arithmetic the field does, spelled once
-// here so a composition test can put a standalone menu where the field puts
-// one.
+// The field's arithmetic, spelled once here so a composition test can put a
+// standalone menu where the field puts one.
 func menuTop(d tokens.Density, selected int) int {
 	return (triggerHeight(d)-rowHeight(d))/2 - selected*rowHeight(d)
 }
 
-// planeInset is how far inside its own box a comparison reads the plane: the
-// corner the field cuts the plane to plus the line it draws round it, which is
-// where a rounded, antialiased outline stops being the rows' own pixels.
+// The corner the field cuts the plane to plus the line it draws round it,
+// which is where a rounded, antialiased outline stops being the rows' own
+// pixels.
 const planeInset = 10
 
-// standsThere reports whether the plane itself covers a pixel of a capture
-// painted on [menuCover]. That surface carries no green at all and the shadow
-// the plane casts only darkens what it falls on, so any green in a pixel is
-// the plane's own fill and nothing else.
+// [menuCover] carries no green, and the plane's shadow only darkens what it
+// falls on, so any green in a pixel is the plane's own fill.
 func standsThere(img *image.RGBA, x, y int) bool { return px(img, x, y).G > 0 }
 
-// TestFieldTriggerShowsTheTitle is the single-choice contract in pixels: the
-// closed trigger draws the option Selected names and nothing else about the
-// list, so a picker holding the second of three is indistinguishable from one
-// whose only option is that same string.
 func TestFieldTriggerShowsTheTitle(t *testing.T) {
 	size := image.Pt(200, 44)
 	ofThree := golden.Capture(t, size, field(t, picker.FieldState{Options: options, Selected: 1}))
@@ -106,14 +90,8 @@ func TestFieldTriggerShowsTheTitle(t *testing.T) {
 	}
 }
 
-// TestFieldTriggerDrawsThePopUpsHeight holds the trigger to the control it is
-// drawn as. MEASURED, save-dialog-{light,dark}.png at 1x: the "File Format:"
-// pop-up runs y 336–359, 24 px, the same number the push button beside it
-// draws — a pop-up takes the control height and is not sized by the line box
-// it carries, which is what the 27 px text field above it in that capture is.
-// So the trigger draws 24 comfortable and 20 compact, the chrome variant's
-// number in both cases, and the two variants agree. That drawn bar is the
-// pointer target, which picker_live_test.go measures.
+// MEASURED, save-dialog-{light,dark}.png at 1x: the "File Format:" pop-up
+// runs y 336–359, 24 px, the same number the push button beside it draws.
 func TestFieldTriggerDrawsThePopUpsHeight(t *testing.T) {
 	for _, d := range []struct {
 		name string
@@ -131,16 +109,9 @@ func TestFieldTriggerDrawsThePopUpsHeight(t *testing.T) {
 	}
 }
 
-// TestOpenFieldStandsTheSharedMenuOverItsTrigger is this platform's pop-up
-// behaviour in pixels: the open menu does not drop below the trigger, it
-// stands OVER it with the row the picker is holding on the trigger's own
-// title, and the rows either side of it are laid out above and below.
-//
-// What stands there is the SHARED menu — the same surface [picker.Menu] emits
-// standing alone — so the interior of the field's plane is a standalone menu
-// placed at that offset, pixel for pixel. The comparison is read inside the
-// plane's own corner: the field cuts the plane to a corner and draws a line
-// round it, and neither is the rows' drawing.
+// The comparison is read inside the plane's own corner: the field cuts the
+// plane to a corner and draws a line round it, and neither is the rows'
+// drawing.
 func TestOpenFieldStandsTheSharedMenuOverItsTrigger(t *testing.T) {
 	row, trig := rowHeight(tokens.Comfortable), triggerHeight(tokens.Comfortable)
 	const sel = 1
@@ -185,9 +156,6 @@ func TestOpenFieldStandsTheSharedMenuOverItsTrigger(t *testing.T) {
 	}
 }
 
-// TestOpenMenuStandsOnTheHeldRow reads the placement off the pixels: the plane
-// begins exactly [menuTop] above the trigger's top edge, so the held row
-// covers the trigger and the rows above it stand above.
 func TestOpenMenuStandsOnTheHeldRow(t *testing.T) {
 	row := rowHeight(tokens.Comfortable)
 	const sel = 1
@@ -209,8 +177,6 @@ func TestOpenMenuStandsOnTheHeldRow(t *testing.T) {
 	}
 }
 
-// laidOutAt lays w out y px down the frame and reports the frame, so a capture
-// can place a field where a container would.
 func laidOutAt(y int, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		off := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
@@ -220,7 +186,6 @@ func laidOutAt(y int, w layout.Widget) layout.Widget {
 	}
 }
 
-// onCover paints [menuCover] behind w, the surface [standsThere] reads against.
 func onCover(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, menuCover, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -228,15 +193,6 @@ func onCover(w layout.Widget) layout.Widget {
 	}
 }
 
-// TestOpenFieldReportsTheTriggerAlone is the floating-surface contract in
-// measurements: the menu is deferred to the end of the frame and bounded by
-// the window, so it takes no room from the container the trigger stands in.
-// An open field reports what the closed one reports, whichever side its Drop
-// names, and a container places the two identically.
-//
-// The second half is why that is not simply a field that stopped drawing: the
-// band past the reported box is painted. The menu still paints whole where the
-// reported box no longer reaches.
 func TestOpenFieldReportsTheTriggerAlone(t *testing.T) {
 	row, trig := rowHeight(tokens.Comfortable), triggerHeight(tokens.Comfortable)
 	closed := measure(t, image.Pt(200, 400), field(t, picker.FieldState{Options: options}))
@@ -273,11 +229,6 @@ func TestOpenFieldReportsTheTriggerAlone(t *testing.T) {
 	}
 }
 
-// TestOpenMenusPlaneIsCorneredAndShadowed is what tells the level. The Level
-// entry gives a floating surface the window background under the platform's
-// shadow, and the window background is what the rows themselves fill: nothing
-// but the shadow parts the menu from the window behind it. The corner is the
-// plane's own, so the square pixel at its corner is not the plane.
 func TestOpenMenusPlaneIsCorneredAndShadowed(t *testing.T) {
 	row := rowHeight(tokens.Comfortable)
 	const sel = 1
@@ -307,10 +258,6 @@ func TestOpenMenusPlaneIsCorneredAndShadowed(t *testing.T) {
 	}
 }
 
-// TestCappedMenuIsTheCapAndScrolls: a cap is a plane height, so a menu given
-// one draws exactly that and no more however many options it holds, while the
-// same cap over a short list changes nothing — the rows are still shorter than
-// it.
 func TestCappedMenuIsTheCapAndScrolls(t *testing.T) {
 	row := rowHeight(tokens.Comfortable)
 	long := make([]string, 40)
@@ -334,15 +281,8 @@ func TestCappedMenuIsTheCapAndScrolls(t *testing.T) {
 	}
 }
 
-// TestCappedFieldFloatsExactlyTheCap: the cap reaches the field the same way
-// it reaches the menu, so an open field over a catalogue floats a plane
-// exactly the cap tall rather than one forty rows tall — and measures its
-// trigger either way, because the plane is not the field's to make room for.
-//
-// A capped plane is a viewport and is placed by its room rather than by the
-// held row; told no room, it takes the trigger's own edges, so a DropDown cap
-// begins at the trigger's top. The extent is read off the pixels, which is
-// where a floating plane's height is visible at all.
+// The extent is read off the pixels, because the field reports its trigger
+// alone.
 func TestCappedFieldFloatsExactlyTheCap(t *testing.T) {
 	row, trig := rowHeight(tokens.Comfortable), triggerHeight(tokens.Comfortable)
 	long := catalogue(40)
@@ -367,11 +307,6 @@ func TestCappedFieldFloatsExactlyTheCap(t *testing.T) {
 	}
 }
 
-// TestTriggerDrawsItsPromptApartFromItsTitle is the empty-state contract: a
-// field holding no value says so, in the prompt's own foreground, and the two prompts
-// are two sentences — a field with options and none picked asks the reader to
-// choose, and one with no options reports that there is nothing to choose.
-// None of the three drawings may be the same image.
 func TestTriggerDrawsItsPromptApartFromItsTitle(t *testing.T) {
 	size := image.Pt(200, 44)
 	picked := golden.Capture(t, size, field(t, picker.FieldState{
@@ -390,8 +325,8 @@ func TestTriggerDrawsItsPromptApartFromItsTitle(t *testing.T) {
 		t.Error("a field asking the reader to choose draws the same image as one with nothing to choose")
 	}
 
-	// The prompt is drawn in the prompt's foreground, not the body's: the same
-	// wording as a TITLE is a different image.
+	// The prompt is drawn in the prompt's foreground, so the same wording as a
+	// title is a different image.
 	asTitle := golden.Capture(t, size, field(t, picker.FieldState{
 		Options: []string{"Choose one…"},
 	}))
@@ -400,14 +335,9 @@ func TestTriggerDrawsItsPromptApartFromItsTitle(t *testing.T) {
 	}
 }
 
-// TestTheTriggersMarkIsSteadyWhicheverWayItsMenuOpens is the platform's mark
-// written down where a future change cannot silently undo it. A pop-up
-// button's mark is a pair of chevrons pointing opposite ways — MEASURED,
-// save-dialog-{light,dark}.png, the "File Format:" pop-up's x 435–442, upper
-// y 343–347 and lower y 349–353 — and a pair pointing both ways cannot say a
-// direction. So a field that drops upwards draws the downward field's trigger
-// pixel for pixel, and the reader learns the direction from the menu rather
-// than from the closed control.
+// MEASURED, save-dialog-{light,dark}.png: the "File Format:" pop-up's mark
+// at x 435–442, upper y 343–347 and lower y 349–353, a pair pointing both
+// ways.
 func TestTheTriggersMarkIsSteadyWhicheverWayItsMenuOpens(t *testing.T) {
 	size := image.Pt(200, 44)
 	down := golden.Capture(t, size, field(t, picker.FieldState{Options: options, Selected: 1}))
@@ -417,18 +347,12 @@ func TestTheTriggersMarkIsSteadyWhicheverWayItsMenuOpens(t *testing.T) {
 	}
 }
 
-// TestMenuWithNoOptionsIsNoSurface: an empty menu is not an empty plane, it is
-// nothing at all, so a caller that opens one with nothing to offer paints no
-// overlay over its content.
 func TestMenuWithNoOptionsIsNoSurface(t *testing.T) {
 	if dims := measure(t, image.Pt(200, 200), menu(t, picker.MenuState{})); dims.Size != (image.Point{}) {
 		t.Errorf("menu with no options measured %v, want the zero size", dims.Size)
 	}
 }
 
-// TestMenuSelectedRowIsDrawnApartFromTheRest: the row the picker is holding
-// is drawn in the pill and carries the check, so which row is held changes the
-// drawing.
 func TestMenuSelectedRowIsDrawnApartFromTheRest(t *testing.T) {
 	size := image.Pt(200, rowHeight(tokens.Comfortable)*len(options))
 	first := golden.Capture(t, size, menu(t, picker.MenuState{Options: options, Selected: 0}))
@@ -442,10 +366,6 @@ func TestMenuSelectedRowIsDrawnApartFromTheRest(t *testing.T) {
 	}
 }
 
-// TestToolbarIsSizedToItsTitle: the chrome variant's trigger is a control
-// around its title, not a bar across its container — it clamps to what it is
-// offered and otherwise reports its own width, at the density's TOOLBAR
-// control height.
 func TestToolbarIsSizedToItsTitle(t *testing.T) {
 	w := picker.RenderToolbar(defaultShaper(t), "Anthropic · Opus 5", tokens.PlatformLight,
 		tokens.Spacing, tokens.DefaultTypography.SystemFont,
@@ -459,10 +379,6 @@ func TestToolbarIsSizedToItsTitle(t *testing.T) {
 	}
 }
 
-// TestMenuMarksTheRowUnderThePointer: the pill says where the choice would
-// land if the press came now, so it goes on the row under the pointer and only
-// falls back to the held row when the pointer is over none. Two pills on one
-// menu would be two answers to one question.
 func TestMenuMarksTheRowUnderThePointer(t *testing.T) {
 	size := image.Pt(200, rowHeight(tokens.Comfortable)*len(options))
 	rest := golden.Capture(t, size, menu(t, picker.MenuState{Options: options, Selected: 0}))
@@ -481,11 +397,6 @@ func TestMenuMarksTheRowUnderThePointer(t *testing.T) {
 	}
 }
 
-// TestTheCheckStandsBesideTheHeldRowAndNowhereElse: the check says which row
-// the picker is holding, which is a different question from where the pointer
-// is. It stands in the pill's own leading column, it moves only when the held
-// row moves, and a menu holding nothing draws none at all. Nothing else in the
-// row moves with it — the titles stand in one line whichever row is held.
 func TestTheCheckStandsBesideTheHeldRowAndNowhereElse(t *testing.T) {
 	row := rowHeight(tokens.Comfortable)
 	size := image.Pt(200, row*len(options))
@@ -493,17 +404,15 @@ func TestTheCheckStandsBesideTheHeldRowAndNowhereElse(t *testing.T) {
 	// the mark is drawn in.
 	const markLead, markBox = 10, 16
 
-	// One pointer position throughout — the third row — so the pill stands in
-	// the same place in all three and every difference is the check's.
+	// One pointer position throughout, so the pill stands in the same place in
+	// all three and every difference is the check's.
 	held0 := golden.Capture(t, size, menu(t, picker.MenuState{Options: options, Selected: 0, Hovered: 3}))
 	held1 := golden.Capture(t, size, menu(t, picker.MenuState{Options: options, Selected: 1, Hovered: 3}))
 	none := golden.Capture(t, size, menu(t, picker.MenuState{Options: options, Selected: -1, Hovered: 3}))
 
-	// differs reports whether two captures differ anywhere in the column
-	// [from,to) of row r, by more than the one 255th two renderings of the
-	// same shape can land apart on: the rasterizer answers a pill's flat
-	// interior a level either way depending on what else the frame drew, and
-	// a level is below any reading the reference records.
+	// By more than one level: the rasterizer answers a pill's flat interior a
+	// level either way depending on what else the frame drew, and a level is
+	// below any reading the reference records.
 	differs := func(a, b *image.RGBA, r, from, to int) bool {
 		apart := func(p, q uint8) bool { d := int(p) - int(q); return d > 1 || d < -1 }
 		for x := from; x < to; x++ {
@@ -557,21 +466,9 @@ func TestTheCheckStandsBesideTheHeldRowAndNowhereElse(t *testing.T) {
 	}
 }
 
-// ---- Paint-order tests ----
-//
-// The defect these cover (feeds, 2026-09-06, on the popover): a floating
-// surface drawn inline in its anchor's own paint order is painted over by
-// every sibling the window lays out after that anchor's slot. The field's
-// dropped menu is such a surface and takes the same idiom.
-
-// menuCover is the opaque sibling painted after the field, over everything
-// below the trigger's own band — the way a shell paints its main column after
-// the row the field stands in. It carries no green at all, which is what
-// [standsThere] reads it by.
+// It carries no green at all, which is what [standsThere] reads it by.
 var menuCover = color.NRGBA{R: 255, G: 0, B: 255, A: 255}
 
-// coveredField lays the field out at y and then, when covered, paints
-// menuCover over everything below the trigger's band.
 func coveredField(w layout.Widget, bg color.NRGBA, y, triggerH int, covered bool) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bg, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -587,9 +484,6 @@ func coveredField(w layout.Widget, bg color.NRGBA, y, triggerH int, covered bool
 	}
 }
 
-// TestOpenMenuIsWholeOverALaterSibling is the paint-order contract: the open
-// menu stands above the sibling laid out after the field, so every pixel of
-// its plane is the one it draws with nothing over it at all.
 func TestOpenMenuIsWholeOverALaterSibling(t *testing.T) {
 	row, trig := rowHeight(tokens.Comfortable), triggerHeight(tokens.Comfortable)
 	const sel = 1
@@ -614,15 +508,13 @@ func TestOpenMenuIsWholeOverALaterSibling(t *testing.T) {
 	}
 }
 
-// px reads one pixel as an opaque NRGBA, so a capture compares against the
-// colours it was painted with.
 func px(img *image.RGBA, x, y int) color.NRGBA {
 	r, g, b, _ := img.At(x, y).RGBA()
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
 }
 
-// catalogue is an option list longer than any room a test gives it, so what
-// bounds the menu is the room and never the list running out.
+// Longer than any room a test gives it, so the room bounds the menu and
+// never the list.
 func catalogue(n int) []string {
 	out := make([]string, n)
 	for i := range out {
@@ -631,14 +523,8 @@ func catalogue(n int) []string {
 	return out
 }
 
-// TestUpwardMenuStaysInTheRoomAbove is the fitting contract on the side the
-// caller asked for: a field pinned near the top of a short container, whose
-// Drop names the room above it, floats a plane no taller than that room — and
-// the caller's own MaxHeight, three times that room, does not buy it back. The
-// available room tightens a preference and never loosens it.
-//
-// The extent is read off the pixels, which is where a floating plane's height
-// is visible at all: the field reports its trigger either way.
+// The extent is read off the pixels: the field reports its trigger either
+// way.
 func TestUpwardMenuStaysInTheRoomAbove(t *testing.T) {
 	row := rowHeight(tokens.Comfortable)
 	long := catalogue(40)
@@ -661,12 +547,6 @@ func TestUpwardMenuStaysInTheRoomAbove(t *testing.T) {
 	}
 }
 
-// TestACappedMenuIsAnchoredByItsDrop is the fitting contract where moving the
-// plane cannot help: a catalogue taller than the whole room is capped to the
-// room and scrolls inside that cap, and [picker.Drop] says which end of the
-// room the cap takes — DropUp the room above the trigger, DropDown the room
-// below. The trigger is one drawing either way: the pop-up's mark says no
-// direction.
 func TestACappedMenuIsAnchoredByItsDrop(t *testing.T) {
 	row, trig := rowHeight(tokens.Comfortable), triggerHeight(tokens.Comfortable)
 	long := catalogue(40)
@@ -729,30 +609,12 @@ func TestACappedMenuIsAnchoredByItsDrop(t *testing.T) {
 	}
 }
 
-// TestTheTriggerStandsOnThePopUpsColumnAndItsRowsOnTheFields reads off the
-// drawn pixels the column a picker starts its text on, at the trigger and in
-// the menu that trigger drops. They are two columns because they are two
-// controls.
-//
-// THE TRIGGER is the platform's pop-up button. MEASURED,
-// save-dialog-{light,dark}.png at 1x: the "File Format:" pop-up's fill runs
-// x 264–451 with no edge column of any kind, and the first covered pixel of
-// its title is x=276 — twelve columns in from the fill's own edge, five
-// further than the field beside it. What is spent is the origin,
-// [control.PopupLeadDp]'s eleven, and the face adds its first glyph's left
-// side bearing to reach the twelfth.
-//
-// THE MENU'S ROWS are not pop-ups either, and they are not bare text: a row is
-// read inside its pill, and the pill leads with the column the check stands
-// in. So a row's title starts at the pill's own inset from the plane — the
-// sidebar pill's measured 10 — plus the box the mark is drawn in (16, the
-// smallest of the three sizes components/icons is drawn at) plus the text
-// field's own leading inset, [control.TextLeadDp]. None of those three is read
-// off an open menu, because no stored capture holds one; the capture is on the
-// reference's list.
-//
-// The faces are pinned by DeterministicShaper, so both columns are the same on
-// every machine.
+// MEASURED, save-dialog-{light,dark}.png at 1x: the pop-up's fill runs
+// x 264–451 with no edge column, and the first covered pixel of its title is
+// x=276: [control.PopupLeadDp]'s eleven plus the first glyph's left side
+// bearing. A menu row's title starts at the sidebar pill's measured 10, plus
+// the 16 px mark box, plus [control.TextLeadDp]; none of those three is read
+// off an open menu, because no stored capture holds one.
 func TestTheTriggerStandsOnThePopUpsColumnAndItsRowsOnTheFields(t *testing.T) {
 	// The face bears one column on this word, as input's own reading of the
 	// same inset does. A column counts as covered from
@@ -790,17 +652,11 @@ func TestTheTriggerStandsOnThePopUpsColumnAndItsRowsOnTheFields(t *testing.T) {
 	}
 }
 
-// TestFieldStateGolden records the form trigger's states in both schemes, on
-// the plane a form field stands on.
-//
-// The trigger is the platform's pop-up button and takes the platform's own
-// pointer overlays: MEASURED, control-hover-{light,dark}.png, where the
-// Finder toolbar's view pop-up under the pointer reads #f2f2f2 on the white
-// band and #384146 on the #242d32 one. No capture holds a pressed pop-up, so
-// the held image is the push button's press overlay
-// (control-pressed-{light,dark}.png) until one is taken. Switched off, the
-// whole control fades toward the plane at the platform's measured disabled
-// coverage, which is what parts these four images from one another.
+// MEASURED, control-hover-{light,dark}.png: the Finder toolbar's view pop-up
+// under the pointer reads #f2f2f2 on the white band and #384146 on the
+// #242d32 one. No capture holds a pressed pop-up, so the held image is the
+// push button's press overlay (control-pressed-{light,dark}.png) until one
+// is taken.
 func TestFieldStateGolden(t *testing.T) {
 	opts := []string{"Alpha", "Beta", "Gamma"}
 	states := []struct {
@@ -824,12 +680,8 @@ func TestFieldStateGolden(t *testing.T) {
 	}
 }
 
-// TestOpenFieldGolden records the open menu in both schemes: the plane on the
-// floating level's own fill under the platform's shadow, cornered, the held
-// row drawn in the inset pill with its check, and the trigger under it in the
-// held drawing. The frame carries room above and below the control, because
-// the menu stands over the trigger rather than beside it, and the picture is
-// only the picture if the shadow has somewhere to fall.
+// The frame has room above and below the control, because the menu stands
+// over the trigger and the shadow needs somewhere to fall.
 func TestOpenFieldGolden(t *testing.T) {
 	opts := []string{"Alpha", "Beta", "Gamma"}
 	row := rowHeight(tokens.Comfortable)
@@ -858,9 +710,6 @@ func inset(w int, child layout.Widget) layout.Widget {
 	}
 }
 
-// The four state images are four images: a trigger that answered the same
-// pixels under the pointer, held, and switched off would be reporting states
-// it does not draw.
 func TestTheFormTriggersStatesAreApart(t *testing.T) {
 	opts := []string{"Alpha", "Beta", "Gamma"}
 	frame := func(s picker.FieldState) *image.RGBA {
@@ -886,8 +735,6 @@ func TestTheFormTriggersStatesAreApart(t *testing.T) {
 	}
 }
 
-// A press wins over a hover on the trigger too: the two overlays are one
-// answer and are never laid on each other.
 func TestTheTriggersPressWinsOverItsHover(t *testing.T) {
 	opts := []string{"Alpha", "Beta", "Gamma"}
 	frame := func(s picker.FieldState) *image.RGBA {
@@ -905,13 +752,9 @@ func TestTheTriggersPressWinsOverItsHover(t *testing.T) {
 	}
 }
 
-// TestCompactTriggerKeepsItsTitleInside holds the Compact box. The platform's
-// small control is 20 px (controls.md's small control rows: the small pop-ups
-// in finder-view-options-{light,dark}.png and
-// finder-search-criteria-{light,dark}.png, which CompactControlHeight
-// holds). The System font role's line stands inside 20 px, and the trigger
-// clips what it draws to its own shape, so nothing it paints falls outside
-// the box it reports.
+// The platform's small control is 20 px: controls.md's small control rows,
+// the small pop-ups in finder-view-options-{light,dark}.png and
+// finder-search-criteria-{light,dark}.png.
 func TestCompactTriggerKeepsItsTitleInside(t *testing.T) {
 	const pad = 10
 	surface := color.NRGBA{R: 0xff, G: 0x00, B: 0x00, A: 0xff}
@@ -948,13 +791,8 @@ func TestCompactTriggerKeepsItsTitleInside(t *testing.T) {
 	}
 }
 
-// TestBothTriggersDrawOneMark holds the two variants to one drawing at one
-// size. MEASURED: the Save panel's pop-up and the Finder toolbar's both draw
-// the pair 8 px wide and 11 px tall, in controls 24 px and 36 px tall, so the
-// mark is sized by its point size and not by the control it stands in. The
-// form trigger's mark and the chrome trigger's are therefore the same pixels,
-// and the chrome trigger no longer draws the pull-down's single chevron:
-// a picker is single-choice by contract and has no pull-down purpose.
+// MEASURED: the Save panel's pop-up and the Finder toolbar's both draw the
+// pair 8 px wide and 11 px tall, in controls 24 px and 36 px tall.
 func TestBothTriggersDrawOneMark(t *testing.T) {
 	const box = 40
 	p := tokens.PlatformLight
@@ -1008,12 +846,6 @@ func TestBothTriggersDrawOneMark(t *testing.T) {
 	}
 }
 
-// TestDisabledTriggerFadesTowardItsStatedSurface: a switched-off control fades
-// toward what it stands on at the platform's measured coverage, so a caller
-// that put the field on a card or a coloured fill has to be able to say so —
-// every field in this library states its surface. An unstated surface is the
-// window's own plane, which is what the fade landed on before the property
-// existed, so the default drawing does not move.
 func TestDisabledTriggerFadesTowardItsStatedSurface(t *testing.T) {
 	p := tokens.PlatformLight
 	size := image.Pt(160, triggerHeight(tokens.Comfortable))

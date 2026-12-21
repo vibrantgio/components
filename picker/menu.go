@@ -25,149 +25,72 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// MenuState holds the explicit visual state a static menu render draws in.
 // The zero value draws nothing, because a menu with no options is not a
 // surface.
-//
-// Intended for golden-image testing and static rendering; production code
-// obtains the selection from the Gio event system via [Menu].
 type MenuState struct {
-	// Options is the list of selectable items, in the order they are drawn.
 	Options []string
 
-	// Selected is the index of the one row the picker is holding: the row the
-	// check stands beside, and the row that is drawn in the pill while no row is
-	// under the pointer. An index outside Options selects nothing, which is
-	// what a picker with no value yet looks like.
+	// An index outside Options selects nothing.
 	Selected int
 
-	// Hovered is the row the pointer is over, counted from ONE, so that the
-	// zero value is no row. A hovered row is drawn in the pill and Selected keeps
-	// the check — see [highlightedRow].
-	//
-	// Selected counts from zero because a picker always holds a value and
-	// some row is always it. Hover is the opposite: a menu holds a pointer
-	// for a moment and holds none the rest of the time, so the state a
-	// caller writes when it has nothing to say has to mean nothing is
-	// hovered, and zero is the only value a caller can leave out.
+	// Counted from one, so the zero value is no row: a caller with nothing to
+	// say leaves it out.
 	Hovered int
 
-	// MaxHeight caps the plane the rows are drawn on. The zero value is no
-	// cap: the menu draws its full height, which is what a handful of
-	// options wants and what runs off the bottom of the window at forty.
-	// Above the cap the rows scroll inside it and the plane is the cap
-	// exactly — see [MenuProps.MaxHeight] for what the cap costs.
+	// The zero value is no cap. Above the cap the rows scroll inside it, and the
+	// plane is the cap exactly.
 	MaxHeight unit.Dp
 }
 
-// MenuProps configures a [Menu] instance.
 type MenuProps struct {
-	// Options is the list of selectable items.
 	Options []string
 
-	// Selected is the initial selected index established on subscribe. A
-	// later value does not move a running instance — see the package doc.
+	// Read on subscribe only: a later value does not move a running instance.
+	// Rebuild the subscription to reseed it.
 	Selected int
 
-	// MaxHeight caps the height of the plane the rows are drawn on. The zero
-	// value is no cap and the menu draws every row, which is what it has
-	// always done and what a handful of options wants.
-	//
-	// A capped menu scrolls (components/list) and keeps the selected row in
-	// view, and the cap is the whole of what makes a long list usable: a
-	// catalogue of forty options is taller than the window it opens in, so
-	// uncapped its far end is not merely unscrolled but undrawn.
-	//
-	// What the cap costs is per-row focus tags for the rows a frame did not
-	// lay out — a scrolling viewport has tags for what is on screen, where
-	// the uncapped menu has one for every option (see the keyboard-reach
-	// note below). It buys back the rows the uncapped menu drew past the
-	// bottom edge, which no tag could reach either.
+	// The zero value is no cap. A capped menu scrolls and keeps the selected row
+	// in view. A catalogue of forty options is taller than the window it opens
+	// in, so uncapped its far end is not merely unscrolled but undrawn. The cap
+	// costs per-row focus tags for the rows a frame did not lay
+	// out.
 	MaxHeight unit.Dp
 
-	// OnSelect is called with the newly selected index on every selection.
-	// This is the FRP path. The gtx argument is the layout.Context active on
-	// the frame the selection is processed in, so a consumer may emit
-	// mvu.MessageOp{Message: …}.Add(gtx.Ops) from inside it.
+	// The gtx argument is the context of the frame the selection is processed
+	// in, so a consumer may emit mvu.MessageOp{Message: …}.Add(gtx.Ops) from
+	// inside it.
 	OnSelect func(gtx layout.Context, index int)
 
-	// Message, if non-nil, is emitted as mvu.MessageOp into the frame's ops on
-	// every selection — the MVU path, where OnSelect is the FRP one. Both fire
-	// when both are set, and they fire from the one place the selection is
-	// noticed, so neither can dispatch twice.
+	// If non-nil, it is emitted as mvu.MessageOp on every selection. Both fire
+	// when both are set, from the one place the selection is noticed, so
+	// neither can dispatch twice.
 	Message any
 
-	// Scrollbar, if non-nil, is handed the bar a capped menu scrolls its
-	// rows under — the theme's own, built from the colours the menu is
-	// drawn in — and returns the bar to draw.
-	//
-	// It is where an application spends the platform's "Show scroll bars"
-	// setting: [scrollbar.Style.Always] for a reader who asked for the
-	// standing bar, and the style untouched for the other two settings,
-	// which are the fading overlay bar the colours alone already give. The
-	// application is asked because that setting is read through the
-	// platform bridge, which stands above this library — the same reason
-	// [scrollbar.Style.Always] exists at all.
-	//
-	// It is asked once per theme emission rather than given a style once,
-	// so the bar keeps the colours of the appearance the menu is standing
-	// in. Nil draws the theme's bar as it comes.
+	// An application applies the platform's "Show scroll bars" setting here,
+	// because that setting is read through the platform bridge above this
+	// library. It is asked once per theme emission, so the bar keeps the
+	// colours of the current appearance. Nil draws the theme's bar as it comes.
 	Scrollbar func(scrollbar.Style) scrollbar.Style
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave it
-	// nil in normal use: the menu then shapes with the theme's shaper
-	// (tokens.Typography.Shaper()), built once for the process and shared by
-	// every component reading that typography. Set it only when this menu must
-	// shape with a different one.
-	//
-	// A shaper is not safe to use from two goroutines; Gio lays the layout
-	// tree out on the one goroutine that runs the event loop, which is what
-	// makes sharing it correct. See theme/tokens.Typography.Shaper.
+	// Nil uses the theme's shaper. A shaper is not safe to use from two
+	// goroutines; Gio lays the tree out on the one goroutine that runs the event
+	// loop, which makes sharing it correct.
 	Shaper *text.Shaper
 }
 
-// Menu returns an rx.Observable[layout.Widget] emitting the open surface both
-// triggers stand under: the option rows, stacked from the top of the box it is
-// handed and sized to the width of that box. The layout.Widget it emits reports the
-// rows' own height, so a caller may put it in a popover, under a field or in a
-// golden test without the menu assuming where it is.
-//
-// The selection lives in the rx.Defer scope and survives every theme emission
-// for the life of the subscription. Both integration paths are supported:
-//   - FRP: set MenuProps.OnSelect.
-//   - MVU: set MenuProps.Message; the menu emits mvu.MessageOp on selection.
-//
-// # Keyboard reach
-//
-// Uncapped, the menu is not virtualised: it walks every option, so while it
-// stands every option row exists in the op tree with its own widget.Clickable
-// focus tag, and Tab plus Enter/Space operates all of them. There is no
-// inoperable option because there is no offscreen option.
-//
-// That guarantee is bounded by the option count, and [MenuProps.MaxHeight] is
-// where the bound is answered: an uncapped menu draws its full height and runs
-// off the window long before it runs out of focus tags, so a catalogue that
-// long is drawn where nothing can operate it either. A capped menu is a
-// components/list viewport, which reaches rows a different way — one focus tag
-// for the whole list, arrow keys and Home/End moving the selection over every
-// option including the ones no frame laid out, and the viewport following the
-// row that moved. Per-row tags then cover what is on screen, and the list's
-// own tag covers the rest.
-//
-// What the keyboard does NOT draw here is a ring. A list shows its focus as
-// the platform does for the place it stands in, and a menu's answer is the
-// held row: the pill moves, and nothing is drawn around the surface. So the
-// rows are wrapped in no ring — see components/list's FocusRing, which is
-// where a list standing in the content or at the front of a dialog takes one.
+// The layout.Widget reports the rows' own height. Uncapped, every option row has
+// its own focus tag, so Tab with Enter or Space reaches all of them. Capped,
+// the list has one focus tag, and the arrow keys and Home/End move the
+// selection over every option. The menu draws no focus ring: the platform's
+// menus answer the keyboard by moving the pill.
 func Menu(th rx.Observable[theme.Theme], props MenuProps) rx.Observable[layout.Widget] {
 	resolved := menuTokens(th, props.Scrollbar)
 
 	return rx.Defer(func() rx.Observable[layout.Widget] {
 		optClicks := make([]widget.Clickable, len(props.Options))
 		selected := props.Selected
-		// The viewport a capped menu scrolls in. It is seeded with the
-		// selection so that the first frame of a long menu shows the row the
-		// picker is holding rather than the top of the catalogue.
+		// Seeded with the selection, so the first frame of a long menu shows the
+		// held row rather than the top of the catalogue.
 		rows := list.NewState()
 		rows.Select(selected)
 		rows.Reveal(selected)
@@ -204,8 +127,8 @@ func Menu(th rx.Observable[theme.Theme], props MenuProps) rx.Observable[layout.W
 	})
 }
 
-// dispatch announces one selection down both integration paths from the one
-// place the selection is noticed, so neither can fire twice for one change.
+// Called from the one place the selection is noticed, so neither path can
+// fire twice for one change.
 func dispatch(gtx layout.Context, onSelect func(layout.Context, int), message any, index int) {
 	if onSelect != nil {
 		onSelect(gtx, index)
@@ -215,9 +138,8 @@ func dispatch(gtx layout.Context, onSelect func(layout.Context, int), message an
 	}
 }
 
-// hoveredRow reports which row the pointer is over in [MenuState.Hovered]'s
-// counting: the first hovered clickable plus one, or zero for none. Rows abut
-// without overlapping, so at most one can answer.
+// The result counts as [MenuState.Hovered] does. Rows abut without
+// overlapping, so at most one can answer.
 func hoveredRow(optClicks []widget.Clickable) int {
 	for i := range optClicks {
 		if optClicks[i].Hovered() {
@@ -227,8 +149,7 @@ func hoveredRow(optClicks []widget.Clickable) int {
 	return 0
 }
 
-// capPixels converts a stated [MenuProps.MaxHeight] into the pixel cap the row
-// stack takes, where zero is no cap at all.
+// Zero is no cap.
 func capPixels(gtx layout.Context, h unit.Dp) int {
 	if h <= 0 {
 		return 0
@@ -236,19 +157,10 @@ func capPixels(gtx layout.Context, h unit.Dp) int {
 	return gtx.Dp(h)
 }
 
-// RenderMenu produces a layout.Widget for the open surface in an explicit
-// visual state, without any event processing or rx machinery. Intended for
-// golden-image testing and static demonstrations; production code should use
-// [Menu], which reads both of the parameters below off the theme.
-//
-// body is the SystemFont role's whole text style — typeface, weight, size and
-// line height all reach the shaper — and d is the density the rows draw at.
-// Pass tokens.DefaultTypography.SystemFont and tokens.Comfortable for the
-// default desktop look.
-//
-// There is no radius parameter because a row has no corner: the surface is a
-// stack of full-width rows, and whatever rounds its outline is the plane the
-// caller draws it on.
+// The shaper is required: pass tokens.Typography.Shaper(), or in a golden
+// test its DeterministicShaper. body is the SystemFont role's whole text
+// style and d the density. There is no radius parameter because a row has
+// no corner: the plane the caller draws the rows on rounds the outline.
 func RenderMenu(
 	shaper *text.Shaper,
 	p tokens.PlatformColors,
@@ -263,10 +175,6 @@ func RenderMenu(
 	}
 }
 
-// menuTokens flattens the theme into the snapshot a menu frame needs: the
-// platform's colours, the SystemFont style its rows are set in, the spacing
-// scale, the density, and the theme's cached shaper (the theme owns the
-// typeface).
 func menuTokens(th rx.Observable[theme.Theme], spend func(scrollbar.Style) scrollbar.Style) rx.Observable[resolvedTokens] {
 	return rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
@@ -286,13 +194,8 @@ func menuTokens(th rx.Observable[theme.Theme], spend func(scrollbar.Style) scrol
 	})
 }
 
-// layoutMenuLive stacks the option rows with their Clickable hit areas.
-//
-// A row's pointer target is the row: they stack directly against each other,
-// so anything added to one would be taken off its neighbour, and the full row
-// width is what makes a row easy to land on. What they measure, at 1:1, is
-// 24 dp Comfortable and 20 dp Compact — the ControlHeight floor, which wins
-// over the System font role's line in both densities.
+// A row's pointer target is the row: rows stack directly against each other,
+// so anything added to one would be taken off its neighbour.
 func layoutMenuLive(gtx layout.Context, shaper *text.Shaper, optClicks []widget.Clickable, rows *list.State, tok resolvedTokens, s MenuState, capPx int) layout.Dimensions {
 	return stackRows(gtx, rows, len(s.Options), capPx, tok, func(gtx layout.Context, i int) layout.Dimensions {
 		return optClicks[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -302,38 +205,19 @@ func layoutMenuLive(gtx layout.Context, shaper *text.Shaper, optClicks []widget.
 	})
 }
 
-// drawMenu stacks the option rows for the pure path.
 func drawMenu(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens, s MenuState, capPx int) layout.Dimensions {
-	// A viewport with no frames behind it: a static render of a capped menu
-	// is its resting state, the rows from the top, because a scroll position
-	// is something a menu acquires by being scrolled.
+	// A static render of a capped menu is its resting state: a menu has a
+	// scroll position only after it is scrolled.
 	return stackRows(gtx, nil, len(s.Options), capPx, tok, func(gtx layout.Context, i int) layout.Dimensions {
 		return drawOptionRow(gtx, shaper, tok, i == s.Selected, i == highlightedRow(s), s.Options[i])
 	})
 }
 
-// stackRows draws n option rows down the box it is handed and reports the
-// plane they fill, which is the whole of what a menu is.
-//
-// Uncapped, the rows are stacked directly — the menu is exactly as tall as its
-// options and every one of them exists in the op tree with its own focus tag,
-// which is the keyboard-reach guarantee [Menu]'s doc makes. Capped, they are
-// laid out in a components/list viewport of that height instead, so the plane
-// is the cap and the rows move under it; rows outside the viewport are not
-// laid out, which is what virtualising means and what the cap trades for
-// reaching a catalogue longer than the window.
-//
-// The capped viewport is drawn through [list.LayoutSelectableScrollbar] with
-// the anchor [list.AnchorFor] returns for the bar: the bar is the rows' own
-// colours, spent against the caller's [MenuProps.Scrollbar], so at the
-// setting Always it stands in a lane of its own and the rows stop short of
-// it, and at the other two settings it lies over the rows' trailing edge.
-// scrollbar.Style.Layout draws nothing when the viewport shows the whole of
-// the content, so a capped menu whose rows all fit is exactly as bare as an
-// uncapped one; only a cap that actually cuts the catalogue short earns the
-// bar.
-//
-// rows may be nil, and is where there are no frames to keep a position across.
+// Uncapped, every row is laid out with its own focus tag, which the
+// keyboard reach of [Menu] depends on. scrollbar.Style.Layout draws nothing
+// when the viewport shows the whole content, so a capped menu whose rows
+// all fit is as bare as an uncapped one. rows may be nil where there are
+// no frames to keep a position across.
 func stackRows(gtx layout.Context, rows *list.State, n, capPx int, tok resolvedTokens, row func(gtx layout.Context, i int) layout.Dimensions) layout.Dimensions {
 	if n == 0 {
 		// An empty menu is not an empty plane, it is nothing at all.
@@ -368,9 +252,8 @@ func stackRows(gtx layout.Context, rows *list.State, n, capPx int, tok resolvedT
 		Min: image.Pt(fieldW, 0),
 		Max: image.Pt(fieldW, capPx),
 	}
-	// The list's items are the row indices, because what a row draws is a
-	// function of where it sits in the menu and not of its title alone —
-	// two providers may well offer the same model name.
+	// The list's items are the row indices, because what a row draws depends
+	// on where it sits in the menu, and two options may have the same title.
 	idx := make([]int, n)
 	for i := range idx {
 		idx[i] = i
@@ -380,10 +263,7 @@ func stackRows(gtx layout.Context, rows *list.State, n, capPx int, tok resolvedT
 	})
 }
 
-// menuBar is the scrollbar a capped menu scrolls its rows under: the theme's
-// own bar, built from the plane the rows are drawn on, offered to the caller
-// so an application can spend the platform's "Show scroll bars" setting on it
-// before a frame draws it. A nil spend draws the bar as the theme gives it.
+// A nil spend draws the bar as the theme gives it.
 func menuBar(p tokens.PlatformColors, spend func(scrollbar.Style) scrollbar.Style) scrollbar.Style {
 	bar := scrollbar.FromTokens(p, p.WindowBackground)
 	if spend == nil {
@@ -392,11 +272,8 @@ func menuBar(p tokens.PlatformColors, spend func(scrollbar.Style) scrollbar.Styl
 	return spend(bar)
 }
 
-// rowHeights measures every option row on its own, into a recording nothing
-// adds, so a caller fitting the plane to the available room can end the plane
-// on a row's edge instead of through one row's letters. The rows are measured
-// at the width the menu will draw at, which is what a row's height is a
-// function of once a title is long enough to wrap.
+// The rows are measured into a recording nothing adds, at the width the menu
+// will draw at, because a long title wraps.
 func rowHeights(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens, s MenuState) []int {
 	hs := make([]int, len(s.Options))
 	measure := op.Record(gtx.Ops)
@@ -412,43 +289,27 @@ func rowHeights(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens, s M
 	return hs
 }
 
-// The menu's selection pill, and the mark that stands in it.
-//
-// NOT MEASURED. No stored capture in reference/macos holds an open menu at
-// all, so neither the pill's inset nor its corner nor the box the mark is
-// drawn in is read off this platform. Each is named from the one drawing the
-// reference does hold of a pill inset inside a rail — the sidebar's selected
-// row, measured off voicememos-sidebar-{light,dark}.png as inset 10 and
-// cornered at 8 — and the capture that would settle a menu's own is on the
-// reference's list.
+// NOT MEASURED: no stored capture holds an open menu. The pill's inset and
+// corner are the sidebar's selected row, measured off
+// voicememos-sidebar-{light,dark}.png as inset 10 and corner 8, and the
+// capture that would settle a menu's own is on the reference's list.
 const (
-	// selectionInsetDp is what the pill leaves clear at either end of the
-	// row, the sidebar pill's own inset from its rail.
+	// The pill leaves this much clear at either end of the row.
 	selectionInsetDp = unit.Dp(10)
 
-	// selectionRadiusDp is the pill's corner, the sidebar pill's own.
+	// The pill's corner.
 	selectionRadiusDp = unit.Dp(8)
 
-	// markBoxDp is the square the check is drawn in: the smallest of the
-	// three sizes components/icons is drawn at, which is the one that stands
-	// beside a line of body text rather than alone in a control.
+	// The square the check is drawn in: the smallest components/icons size,
+	// the one that stands beside a line of body text.
 	markBoxDp = unit.Dp(16)
 )
 
-// optionRowColors returns an option row's fill and the foreground that reads
-// on it. A surface decides what can be read on it, so a row's two colours are
-// never picked apart: they are returned as a pair.
-//
-// THE MENU'S OWN PLANE. A row that is neither held nor under the pointer is
-// it: the platform's window background, which is the fill of every floating
-// surface on this platform, under the platform's label flattened onto it.
-//
-// THE HIGHLIGHTED ROW is the pill: the platform's selection over a floating
-// surface, under the foreground it names for text standing on a fill the
-// accent paints. No name in the recorded set is a menu's own selection, so the
-// pill takes the one selection the reference measures inside a chrome region
-// rather than in a content list — SidebarSelection — and the capture that
-// would settle a menu's own is on the reference's list.
+// A surface decides what can be read on it, so a row's two colours are
+// returned as a pair. No name in the recorded set is a menu's own
+// selection, so the pill takes SidebarSelection, the one selection the
+// reference measures inside a chrome region; the capture that would settle
+// a menu's own is on the reference's list.
 func optionRowColors(p tokens.PlatformColors, highlighted bool) (fill, foreground color.NRGBA) {
 	if highlighted {
 		return p.SidebarSelection, p.AlternateSelectedControlText
@@ -456,14 +317,9 @@ func optionRowColors(p tokens.PlatformColors, highlighted bool) (fill, foregroun
 	return p.WindowBackground, vgcolor.Flatten(p.Label, p.WindowBackground)
 }
 
-// highlightedRow reports which row is drawn in the pill: the row under the pointer
-// where there is one, and the row the picker is holding where there is not.
-//
-// The POINTER WINS. The pill says where the choice would land if the press
-// came now, and that is the row under the pointer; what the picker is holding
-// is said by the check instead, which never moves. Marking both would put two
-// pills on one menu, which is the platform drawing two answers to one
-// question.
+// The pointer wins: the pill says where the choice would land if the press
+// came now, and the check says what the picker holds. Two pills on one menu
+// would be two answers to one question.
 func highlightedRow(s MenuState) int {
 	if s.Hovered > 0 {
 		return s.Hovered - 1
@@ -471,33 +327,19 @@ func highlightedRow(s MenuState) int {
 	return s.Selected
 }
 
-// rowColumns reports where the two things a row draws stand, as insets from
-// the plane's own leading edge: the box the check occupies and the column the
-// title starts on.
-//
-// Both are spent from the PILL rather than from the plane, because the pill is
-// what a row is read inside: the check stands at the pill's own leading edge,
-// and the title follows it after the text field's leading inset
-// ([control.TextLeadDp]). They do not move with the state — a row that carries
-// no check leaves the column clear, so the titles of a menu stand in one line
-// whichever row the picker is holding.
+// The results are insets from the plane's leading edge. They are spent from
+// the pill, because a row is read inside it, and they do not move with the
+// state, so the titles of a menu stand in one line whichever row is held.
 func rowColumns(gtx layout.Context) (markLead, markBox, titleLead int) {
 	markLead = gtx.Dp(selectionInsetDp)
 	markBox = gtx.Dp(markBoxDp)
 	return markLead, markBox, markLead + markBox + gtx.Dp(control.TextLeadDp)
 }
 
-// drawOptionRow renders a single option row: the plane it stands on, the pill
-// where the row is highlighted, the check where the row is the one the picker
-// is holding, and the title.
-//
-// current says the row is the one the picker holds and is what the check
-// answers to; highlighted says the row is drawn in the pill. They are two questions
-// — see [highlightedRow] — and a row may answer either, both or neither.
+// current means the row is the one the picker holds and gets the check;
+// highlighted means the row is drawn in the pill. A row may be either, both
+// or neither.
 func drawOptionRow(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens, current, highlighted bool, title string) layout.Dimensions {
-	// An option row draws max(the density's control height, its line box),
-	// the line centred: the vertical padding is what the height leaves
-	// around the line.
 	markLead, markBox, lead := rowColumns(gtx)
 	trail := gtx.Dp(selectionInsetDp) + gtx.Dp(control.TextTrailDp)
 	minH := gtx.Dp(unit.Dp(tok.density.ControlHeight))
@@ -524,8 +366,6 @@ func drawOptionRow(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens, 
 	}
 	rowSize := image.Pt(fieldW, rowH)
 
-	// The plane first, the whole width of the row: the pill is inset inside
-	// it, so what stands at either end of the row is the menu's own fill.
 	paint.FillShape(gtx.Ops, tok.platform.WindowBackground, clip.Rect{Max: rowSize}.Op())
 	if highlighted {
 		paintSelection(gtx, rowSize, bg)
@@ -547,12 +387,6 @@ func drawOptionRow(gtx layout.Context, shaper *text.Shaper, tok resolvedTokens, 
 	return layout.Dimensions{Size: rowSize}
 }
 
-// paintSelection fills the highlighted row's pill at the current offset:
-// [selectionInsetDp] in from either end of the row, cornered at
-// [selectionRadiusDp], the row's full height. It is the drawing
-// patterns/sidebar makes for a selected rail row, at the numbers that pattern
-// measures, because until a capture holds an open menu it is the one pill this
-// platform is recorded drawing.
 func paintSelection(gtx layout.Context, size image.Point, fill color.NRGBA) {
 	inset := gtx.Dp(selectionInsetDp)
 	if 2*inset >= size.X {

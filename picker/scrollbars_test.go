@@ -1,11 +1,5 @@
 package picker_test
 
-// The capped menu's own scroll bar, read at the two settings the platform
-// answers with. The menu builds the bar from the colours it is drawn in and
-// then offers it to the application, which spends the platform's "Show
-// scroll bars" setting on it; what that spending comes to is a bar standing
-// on a resting frame or no bar at all, which is what these pixels are.
-
 import (
 	"image"
 	"testing"
@@ -21,17 +15,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheMenuSpendsTheScrollBarSetting lays a capped menu whose catalogue
-// overflows the cap out on a frame nothing has scrolled and nothing is
-// pointing at, once with the reader's "always" setting spent on its bar and
-// once with the bar as the theme gives it.
-//
-// With "always" the thumb is there: the bar stands for as long as the rows
-// overflow the cap, in a lane of its own, and the rows stop short of the
-// lane — so left of the lane the standing menu draws what the fading menu
-// draws when it is offered only the width the lane leaves. With either of
-// the other two settings it is the platform's overlay bar, which a resting
-// frame holds nothing of.
+// With "always" the bar stands for as long as the rows overflow the cap, in
+// a lane of its own, and the rows stop short of the lane. With either of the
+// other two settings it is the platform's overlay bar, which a resting frame
+// holds nothing of.
 func TestTheMenuSpendsTheScrollBarSetting(t *testing.T) {
 	row := rowHeight(tokens.Comfortable)
 	size := image.Pt(200, row*5)

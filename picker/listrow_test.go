@@ -15,10 +15,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// listRowFrame, listRowH, listRowFirst and listRowScroll are the window, the
-// list rows' height, the first row in view and the pixels the list is
-// scrolled past that row's top: row 10 is at 145..185, and its picker's
-// trigger has its top edge at 145.
+// Row 10 is at 145..185, and its picker's trigger has its top edge at 145.
 var listRowFrame = image.Pt(300, 200)
 
 const (
@@ -28,14 +25,6 @@ const (
 	listRowField  = 10
 )
 
-// TestAPickerInAScrolledListRowOpensItsMenuInsideTheWindow holds the picker
-// to the attachment in a list row. The list places each row only after it
-// measures it, so the field records its open menu and the list places it in
-// the window's available room. The menu that stands over the trigger runs
-// past the window's bottom edge, so the attachment pushes it up until its
-// foot is the window's bottom edge. A press just above that edge picks the
-// last option. The test holds this where the window sets the available room
-// and where a layout above collects the surfaces.
 func TestAPickerInAScrolledListRowOpensItsMenuInsideTheWindow(t *testing.T) {
 	for _, collected := range []bool{false, true} {
 		var picked []int

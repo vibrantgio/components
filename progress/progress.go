@@ -20,28 +20,25 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The indicator's measures. MEASURED in the reference's "What the
-// indeterminate indicator measures", off System Settings checking for
-// updates at 1x, where one pixel is one point.
+// MEASURED in the stored reference's "What the indeterminate indicator
+// measures", off System Settings checking for updates at 1x, where one pixel
+// is one point.
 const (
-	// Size is the indicator's extent, square.
-	Size unit.Dp = 16
-	// Strokes is the number of strokes, one every 45°.
-	Strokes = 8
-	// Step is how long the darkest stroke stays at one place before it
-	// moves one stroke clockwise. DERIVED: two steps in 235 ms and two more
-	// in 224 ms.
+	Size    unit.Dp = 16
+	Strokes         = 8
+	// How long the darkest stroke stays at one place before it moves one
+	// stroke clockwise. DERIVED: two steps in
+	// 235 ms and two more in 224 ms.
 	Step = 115 * time.Millisecond
 )
 
-// Gap is the space between the indicator and the text under it in the
-// region shape. DERIVED in the reference's "What the indeterminate indicator
-// measures": no captured platform window centres the two as one group, so the
-// gap is half the indicator's measured extent, the wheel's radius.
+// DERIVED in the stored reference's "What the indeterminate indicator
+// measures": no captured platform window centres the two as one group, so
+// the gap is half the indicator's measured extent, the wheel's radius.
 const Gap unit.Dp = Size / 2
 
-// The strokes' geometry in the 16 px box at 1x: each stroke runs from 3 px to
-// 8 px off the centre and is 2 px wide. MEASURED with Size.
+// In the 16 px box at 1x, each stroke runs from 3 px to 8 px off the centre
+// and is 2 px wide. MEASURED with Size.
 const (
 	strokeInner = 3.0
 	strokeOuter = 8.0
@@ -59,39 +56,29 @@ const (
 	headAlphaDark  = 140
 )
 
-// Props states one indicator and the text that may stand with it.
 type Props struct {
-	// Platform is the platform's colours: the strokes are the label hue and
-	// QuaternaryLabel, and the text is Label.
+	// The strokes are the label hue and QuaternaryLabel, and the text is Label.
 	Platform tokens.PlatformColors
-	// Fill is the fill the indicator and the text stand on. The strokes and
-	// the text are flattened over it, so the pixels are the platform's
-	// pixels on that fill.
+	// The strokes and the text are flattened over it.
 	Fill color.NRGBA
-	// Text is the application's own phrase naming the task, ending with an
-	// ellipsis. [Indicator] ignores it; [Region] and [Row] draw it. An empty
-	// Text draws the indicator alone.
+	// [Indicator] ignores it. An empty Text draws the indicator alone.
 	Text string
-	// Shaper shapes Text. [Region] and [Row] need it when Text is set.
+	// [Region] and [Row] need it when Text is set.
 	Shaper *text.Shaper
-	// Typography is the type set Text is drawn from: the System font role.
 	// The zero value is tokens.DefaultTypography.
 	Typography tokens.Typography
-	// Phase is the stroke drawn darkest, counted clockwise from the top,
-	// when the frame has no clock or Still is set. It exists so that a test
-	// and a stored image can fix the frame.
+	// The stroke drawn darkest, counted clockwise from the top, when the frame
+	// has no clock or Still is set, so
+	// that a test and a stored image can fix the frame.
 	Phase int
-	// Still stops the wheel at Phase even when the frame has a clock. It
-	// exists for a screen that lays out a live frame and must not change
+	// It exists for a screen that lays out a live frame and must not change
 	// between two captures.
 	Still bool
 }
 
-// TextStyle is the style the text beside the indicator is set in: the Body
-// Large role. MEASURED: the platform sets "Checking for updates…" at 13 pt
-// in the system font's regular weight. The reference's body row, which Body
-// Large takes, has that size and weight. The line box is the text's own, so
-// the group's height centres the glyphs and not a role's leading.
+// MEASURED: the platform sets "Checking for updates…" at 13 pt in the system
+// font's regular weight. The line box is the text's own, so the group's
+// height centres the glyphs and not a role's leading.
 func TextStyle(typ tokens.Typography) tokens.TextStyle {
 	if typ.SystemFont.Size == 0 {
 		typ = tokens.DefaultTypography
@@ -101,8 +88,9 @@ func TextStyle(typ tokens.Typography) tokens.TextStyle {
 	return s
 }
 
-// phase answers the stroke drawn darkest in this frame. With a clock it is
-// the step the clock is at, and the frame at the next step is requested.
+// With a clock, the frame at the next step is requested. A frame with no
+// clock, which is what a headless golden lays out, requests no frame, so a
+// stored image is the same on every run.
 func (p Props) phase(gtx layout.Context) int {
 	if p.Still || gtx.Now.IsZero() {
 		return ((p.Phase % Strokes) + Strokes) % Strokes
@@ -112,8 +100,8 @@ func (p Props) phase(gtx layout.Context) int {
 	return int(n % Strokes)
 }
 
-// StrokeColor is the colour of the stroke k steps behind the darkest, for k
-// from 0 (the darkest) to Strokes-1 (the lightest), flattened over fill.
+// k counts steps behind the darkest: 0 is the darkest and Strokes-1 the
+// lightest.
 func StrokeColor(c tokens.PlatformColors, fill color.NRGBA, k int) color.NRGBA {
 	head := c.Label
 	head.A = headAlphaLight
@@ -129,8 +117,6 @@ func StrokeColor(c tokens.PlatformColors, fill color.NRGBA, k int) color.NRGBA {
 	return vgcolor.Flatten(col, fill)
 }
 
-// Indicator draws the indeterminate indicator at its measured size, at the
-// origin, and reports that size.
 func Indicator(gtx layout.Context, p Props) layout.Dimensions {
 	px := gtx.Dp(Size)
 	s := float32(px) / float32(Size)
@@ -154,19 +140,11 @@ func Indicator(gtx layout.Context, p Props) layout.Dimensions {
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
 
-// drawText draws the phrase in the label colour over the fill across the
-// width gtx gives, aligned as align says, and reports its size. The phrase
-// is told that it stands on the fill.
 func drawText(gtx layout.Context, p Props, align text.Alignment) layout.Dimensions {
 	return typeset.TextAligned(typeset.WithFill(gtx, p.Fill), p.Shaper, p.Text, TextStyle(p.Typography),
 		vgcolor.Flatten(p.Platform.Label, p.Fill), 0, font.Normal, align)
 }
 
-// Region draws the region shape in the frame gtx's maximum gives: the
-// indicator above the text, [Gap] between them, centred across and down in
-// the frame as one group. It is the shape for a region whose content is
-// still arriving, and it stands where that content will stand. The text
-// wraps across the frame when it is wider. It reports the frame.
 func Region(gtx layout.Context, p Props) layout.Dimensions {
 	frame := gtx.Constraints.Max
 	if frame.X <= 0 || frame.Y <= 0 {
@@ -195,12 +173,7 @@ func Region(gtx layout.Context, p Props) layout.Dimensions {
 	return layout.Dimensions{Size: frame}
 }
 
-// Row draws the row shape across the width gtx's maximum gives: the text at
-// the leading end and the indicator at the trailing end, both centred on the
-// row's middle, as System Settings draws "Checking for updates…". The row is
-// as tall as its minimum or as the taller of the two. The text is kept
-// [Gap] short of the indicator and wraps when it is wider. Row draws no fill
-// and no padding: the row it stands in owns both. It reports the row's size.
+// Row draws no fill and no padding: the row it stands in owns both.
 func Row(gtx layout.Context, p Props) layout.Dimensions {
 	width := gtx.Constraints.Max.X
 	size := gtx.Dp(Size)

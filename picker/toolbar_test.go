@@ -16,17 +16,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// onSurface paints the whole frame in the fill of the surface the trigger is
-// standing on and draws w inset inside it, and it has to do both.
-//
-// The host surface, because what the images are for is the separation between
-// the control and the band it stands on: against the headless window's own
-// clear colour a control that stood off its band and one that read as part of
-// it look alike. The inset, because a control drawn at the image
-// origin has the host on two sides and the image edge on the other two, and an
-// image framed that way cannot show whether anything — a ring, a shadow, a
-// stray half-pixel of rim — spills outside the box the control reported. Every
-// stored image here has that surface on all four sides.
+// The frame is painted in the surface's fill, because the separation
+// between the control and its band is what the images are for. The control
+// is inset, so the images show whether a ring, a shadow or a stray
+// half-pixel of rim spills outside the box the control reported.
 const goldenInset = 12
 
 func onSurface(fill color.NRGBA, w layout.Widget) layout.Widget {
@@ -36,14 +29,9 @@ func onSurface(fill color.NRGBA, w layout.Widget) layout.Widget {
 	}
 }
 
-// The two bands a chrome-variant trigger actually rests on. A toolbar band
-// carries no fill of its own on this platform — it is the fill of whatever
-// region lies under it, continued upward (MEASURED,
-// finder-window-untinted-dark.png: #1c1c1c over the sidebar and #1e1e1e over
-// the content) — so a trigger in a band over a rail stands on the
-// chrome material, and one in a band over the document stands on the
-// content's own fill. Both are chrome regions; the second is not the
-// content plane.
+// A toolbar band has no fill of its own on this platform: it continues the
+// fill of the region under it. MEASURED, finder-window-untinted-dark.png:
+// #1c1c1c over the sidebar and #1e1e1e over the content.
 var goldenSurfaces = []struct {
 	name string
 	fill func(tokens.PlatformColors) color.NRGBA
@@ -71,8 +59,6 @@ var goldenSize = image.Pt(220, 60)
 // practice, and its width is what the images were recorded at.
 const toolbarTitle = "OpenAI · gpt-5.5"
 
-// toolbar is RenderToolbar at the default spacing and comfortable density —
-// the resolved tokens every measurement and image below draws with.
 func toolbar(t *testing.T, p tokens.PlatformColors, s picker.ToolbarState) layout.Widget {
 	t.Helper()
 	return picker.RenderToolbar(defaultShaper(t), toolbarTitle, p,
@@ -80,13 +66,6 @@ func toolbar(t *testing.T, p tokens.PlatformColors, s picker.ToolbarState) layou
 		tokens.Comfortable, s)
 }
 
-// TestToolbarGoldenOnEverySurface records or diffs the resting trigger in both
-// schemes on each of the two surfaces. Four images, and between them they are
-// the claim this geometry makes: the control carries a fill of its own that
-// stands off the chrome band. On the content plane in the light appearance the
-// step goes to nothing — the platform's own toolbar control stands there as
-// white on white, told from the band by a shadow this library does not draw —
-// and the light images record that rather than inventing an edge.
 func TestToolbarGoldenOnEverySurface(t *testing.T) {
 	for _, sc := range goldenSchemes {
 		for _, g := range goldenSurfaces {
@@ -99,11 +78,9 @@ func TestToolbarGoldenOnEverySurface(t *testing.T) {
 	}
 }
 
-// TestToolbarStateGolden records the trigger's states on the chrome in both
-// schemes. The focused image is the one worth storing twice over: the ring
-// replaces the rim at the trigger's corner too, so a ring drawn at the pill's
-// Full radius over a rounded-rect fill would show here as a ring that misses
-// its corners.
+// The focused image matters most: the ring replaces the rim at the
+// trigger's corner too, so a ring drawn at the pill's Full radius over a
+// rounded-rect fill shows here as a ring that misses its corners.
 func TestToolbarStateGolden(t *testing.T) {
 	states := []struct {
 		name string
@@ -124,12 +101,6 @@ func TestToolbarStateGolden(t *testing.T) {
 	}
 }
 
-// TestToolbarDrawsAtTheDensityTable holds the geometry the trigger takes off
-// the tokens rather than off numbers of its own: the height is the density's
-// TOOLBAR control height and nothing else, which is what every bordered
-// control in the stored Finder toolbars measures, so a face that reached for
-// the form trigger's control height, for its own padding, or grew to its own
-// line box would draw a different box.
 func TestToolbarDrawsAtTheDensityTable(t *testing.T) {
 	shaper := defaultShaper(t)
 	box := image.Pt(1000, 1000)
@@ -156,13 +127,6 @@ func TestToolbarDrawsAtTheDensityTable(t *testing.T) {
 	}
 }
 
-// TestToolbarMarkIsSteadyAcrossTheWalk is the platform ruling written down
-// where a future change cannot silently undo it: a pop-up trigger's mark says
-// the control holds one of several values and never "this is open", so nothing
-// about the pointer's state may move it. The face offers no open flag to flip
-// — that is the structural half — and this is the drawn half: the box the trigger
-// reports is the same box in all four states, so the mark neither grows nor
-// shifts under the pointer while the fill walks beneath it.
 func TestToolbarMarkIsSteadyAcrossTheWalk(t *testing.T) {
 	box := image.Pt(1000, 1000)
 	size := func(s picker.ToolbarState) image.Point {
@@ -184,11 +148,8 @@ func TestToolbarMarkIsSteadyAcrossTheWalk(t *testing.T) {
 	}
 }
 
-// TestToolbarFillIsThePlatformsOverlay pins the passthrough by name: the
-// trigger draws the platform's measured toolbar control fill at rest, and the
-// platform's own two overlays go over that fill under the pointer and while
-// it is held — each resolved against it, because the platform composites a
-// coverage in encoded sRGB and Gio's rasterizer would not.
+// Each overlay is resolved against the fill, because the platform
+// composites a coverage in encoded sRGB and Gio's rasterizer would not.
 func TestToolbarFillIsThePlatformsOverlay(t *testing.T) {
 	for _, sc := range goldenSchemes {
 		t.Run(sc.name, func(t *testing.T) {
