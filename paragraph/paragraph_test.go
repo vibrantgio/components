@@ -27,17 +27,14 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// The faces are pinned and system fonts are off, so the stored images are the
+// same on every machine. A golden test pins its faces with DeterministicShaper;
+// application code takes the fallback Shaper.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// mixedSpans is the canonical test paragraph: regular, bold, italic, and
-// monospace spans plus one hyperlink (link index 0).
 func mixedSpans() []paragraph.SpanStyle {
 	return []paragraph.SpanStyle{
 		{Content: "The quick "},
@@ -52,12 +49,9 @@ func mixedSpans() []paragraph.SpanStyle {
 	}
 }
 
-// ---- Golden-image tests ----
-
-// pageSpans is the golden's paragraph: the mixed spans with one word marked
-// as a find match and the monospace run set on a chip, so one stored image
-// carries the platform's page, its link, its find highlight and its chip
-// together.
+// One word is marked as a find match and the monospace run is set on a chip,
+// so one stored image carries the platform's page, its link, its find
+// highlight and its chip together.
 func pageSpans(p tokens.PlatformColors) []paragraph.SpanStyle {
 	spans := mixedSpans()
 	spans[1].Fills = []paragraph.Fill{{Start: 0, End: len(spans[1].Content), Color: p.HighlightFill}}
@@ -66,9 +60,6 @@ func pageSpans(p tokens.PlatformColors) []paragraph.SpanStyle {
 	return spans
 }
 
-// TestParagraphGolden records or diffs the mixed-style paragraph (regular,
-// bold, italic, mono, link) wrapped over multiple lines, on the platform's
-// page in both appearances.
 func TestParagraphGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 100)
@@ -92,8 +83,6 @@ func TestParagraphGolden(t *testing.T) {
 	}
 }
 
-// TestLinkStateGolden records or diffs the link interaction treatments: the
-// paragraph's only link hovered (blended colour) and focused (focus ring).
 func TestLinkStateGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 100)
@@ -113,8 +102,6 @@ func TestLinkStateGolden(t *testing.T) {
 	}
 }
 
-// TestHoveredLinkIsVisuallyDistinct confirms the hovered link treatment
-// produces different pixels from the idle paragraph.
 func TestHoveredLinkIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 100)
@@ -131,8 +118,6 @@ func TestHoveredLinkIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestFocusedLinkIsVisuallyDistinct confirms the focused link renders a
-// visible focus ring: different pixels from the idle paragraph.
 func TestFocusedLinkIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 100)
@@ -149,9 +134,6 @@ func TestFocusedLinkIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestStrikethroughIsVisuallyDistinct confirms a strikethrough span renders a
-// visible line through the text: different pixels from the same span without
-// the decoration.
 func TestStrikethroughIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 100)
@@ -169,8 +151,6 @@ func TestStrikethroughIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// TestChipIsVisuallyDistinct confirms a chipped span paints its fill:
-// different pixels from the same span without one.
 func TestChipIsVisuallyDistinct(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 100)
@@ -190,14 +170,12 @@ func TestChipIsVisuallyDistinct(t *testing.T) {
 	}
 }
 
-// captureOnWindow captures w on the light window background, as the text
-// of a paragraph that stands on the window is told.
+// The capture is on the light window background, as the text of a paragraph
+// that stands on the window is told.
 func captureOnWindow(t *testing.T, size image.Point, w layout.Widget) *image.RGBA {
 	t.Helper()
 	return golden.Capture(t, size, golden.OnWindow(tokens.PlatformLight, w))
 }
-
-// ---- Layout tests ----
 
 func measure(shaper *text.Shaper, style paragraph.Style, spans []paragraph.SpanStyle, maxWidth int) layout.Dimensions {
 	var ops op.Ops
@@ -209,9 +187,6 @@ func measure(shaper *text.Shaper, style paragraph.Style, spans []paragraph.SpanS
 	return paragraph.Render(shaper, style, spans, paragraph.Idle())(gtx)
 }
 
-// TestParagraphWraps verifies that narrowing the constraint wraps the spans
-// into more lines: the narrow layout must be taller than the wide one, and
-// both must respect their max width.
 func TestParagraphWraps(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -230,11 +205,10 @@ func TestParagraphWraps(t *testing.T) {
 	}
 }
 
-// chipPad is the padding every chip test here sets, in dp; the test contexts
-// measure at 1 px per dp, so it is also the pixel count expected in a width.
+// In dp; the test contexts measure at 1 px per dp, so it is also the pixel
+// count expected in a width.
 const chipPad = 4
 
-// testChip is the fill the chip tests set their span on.
 func testChip() paragraph.Chip {
 	return paragraph.Chip{
 		Color:   tokens.PlatformLight.Control,
@@ -244,12 +218,6 @@ func testChip() paragraph.Chip {
 	}
 }
 
-// TestChipReservesItsPaddingAndNotTheLine holds a chip to both halves of its
-// contract at once. Its padding is real estate: the line grows by it, so the
-// words on either side clear the fill rather than running under it. Its fill
-// is not: the line stays exactly as tall as the span's own shaped box, so a
-// caller can set a word on a chip without anything hung beside the line —
-// a list marker, a gutter rule — moving.
 func TestChipReservesItsPaddingAndNotTheLine(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -273,13 +241,6 @@ func TestChipReservesItsPaddingAndNotTheLine(t *testing.T) {
 	}
 }
 
-// TestChipSpendsNoPaddingAtAFlushEdge pins the two edges where the reservation
-// would be the defect: the start of a line, where the padding would set the
-// chip's glyphs clear of a margin rather than of a word (and stair-step a list
-// whose items open with a chip), and the gap before closing punctuation, where
-// it would read as a space nobody typed. What the chip does not spend, the
-// line must not count — so each case is measured against the same paragraph
-// set without the chip, and the difference is exactly the padding still spent.
 func TestChipSpendsNoPaddingAtAFlushEdge(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -287,8 +248,8 @@ func TestChipSpendsNoPaddingAtAFlushEdge(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		spans []paragraph.SpanStyle
-		// want is the width the chipped paragraph must exceed the same
-		// paragraph unchipped by: the padding the chip still spends.
+		// The padding the chip still spends: the width the chipped paragraph must
+		// exceed the same paragraph unchipped by.
 		want int
 	}{
 		{
@@ -331,12 +292,8 @@ func TestChipSpendsNoPaddingAtAFlushEdge(t *testing.T) {
 	}
 }
 
-// TestLineInitialChipStartsFlushWithTheMargin is the pixel half of the
-// line-start rule: a width can be spent anywhere, so this checks where the
-// glyphs actually land. A chipped word opening a line must draw its first dark
-// pixel in the same column as the same word unchipped — that column is the
-// list's left edge, and a chip that pushed its glyphs a padding right of it is
-// exactly the stair-step this rule removes.
+// A width can be spent anywhere, so this test checks where the glyphs
+// actually land.
 func TestLineInitialChipStartsFlushWithTheMargin(t *testing.T) {
 	shaper := defaultShaper(t)
 	size := image.Pt(300, 60)
@@ -367,8 +324,7 @@ func TestLineInitialChipStartsFlushWithTheMargin(t *testing.T) {
 	}
 }
 
-// firstDarkColumn returns the leftmost column holding a pixel darker than the
-// given luminance, or -1 when the image has none.
+// It returns -1 when the image has no pixel darker than lum.
 func firstDarkColumn(img *image.RGBA, lum float64) int {
 	b := img.Bounds()
 	for x := b.Min.X; x < b.Max.X; x++ {
@@ -382,17 +338,15 @@ func firstDarkColumn(img *image.RGBA, lum float64) int {
 	return -1
 }
 
-// ---- The line box ----
-
-// lineBoxProse repeats one syllable carrying a capital, an x-height letter and
-// a descender, so every line it wraps to draws the same band: from the cap tops
-// down to the descender's foot. The distance between two such bands is then the
-// pitch itself, with nothing about the words left in it.
+// One syllable with a capital, an x-height letter and a descender, so every
+// line it wraps to draws the same band: from the cap tops down to the
+// descender's foot. The distance between two such bands is then the pitch
+// itself, with nothing about the words left in it.
 const lineBoxProse = "Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg Hxg"
 
-// glyphBands returns the vertical extent of every run of rows carrying glyphs,
-// in order, as half-open [top, bottom) intervals. A drawn pixel is any pixel
-// departing from the corner colour by more than a small luminance threshold.
+// The bands are half-open [top, bottom) intervals. A drawn pixel is any
+// pixel departing from the corner colour by more than a small luminance
+// threshold.
 func glyphBands(img *image.RGBA) [][2]int {
 	b := img.Bounds()
 	lum := func(x, y int) float64 {
@@ -423,20 +377,17 @@ func glyphBands(img *image.RGBA) [][2]int {
 	return out
 }
 
-// leadedStyle is the paragraph style the line box tests probe: Body with a
-// 24 dp line box. Body's own 16 dp line box is under the 17 px line Roboto
-// draws at 13 sp, so Body alone carries no leading for these tests to read.
+// The line box is 24 dp because Body's own 16 dp line box is under the 17 px
+// line Roboto draws at 13 sp, so Body alone carries no leading for these
+// tests to read.
 func leadedStyle() paragraph.Style {
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
 	style.LineHeight = 24
 	return style
 }
 
-// TestWrappedLinesOccupyTheStylesLineHeight is the contract in one
-// measurement, taken off the pixels: the glyphs of one line to the glyphs of the
-// next is the style's line height, and a run of n lines is n boxes tall. Both
-// halves matter — a paragraph whose lines were spaced right but whose block
-// measured wrong would put every following block in the wrong place.
+// Both halves matter: a paragraph whose lines were spaced right but whose
+// block measured wrong would put every following block in the wrong place.
 func TestWrappedLinesOccupyTheStylesLineHeight(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := leadedStyle()
@@ -469,12 +420,9 @@ func TestWrappedLinesOccupyTheStylesLineHeight(t *testing.T) {
 	}
 }
 
-// TestTheLeadingSplitsAboveAndBelowTheGlyphs holds the line box to the styling
-// model the tokens are written in: the space a line has over its own metrics
-// is half-leading, split around the glyphs, rather than piled under them. The
-// halves are read against the same paragraph laid out with no line height at
-// all — the growth at the bottom is what the baseline gains, the growth at the
-// top is the rest — so the measurement needs no knowledge of the face.
+// The halves are read against the same paragraph laid out with no line height
+// at all: the growth at the bottom is what the baseline gains, and the growth
+// at the top is the rest. So the measurement needs no knowledge of the face.
 func TestTheLeadingSplitsAboveAndBelowTheGlyphs(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := leadedStyle()
@@ -496,10 +444,6 @@ func TestTheLeadingSplitsAboveAndBelowTheGlyphs(t *testing.T) {
 	}
 }
 
-// TestAMixedSizeSpanKeepsTheLineBox: the box belongs to the paragraph, not to
-// the tallest thing on the line. A word quoted into a line in a smaller face
-// leaves the line exactly as tall as the prose around it, so nothing hung
-// beside that line moves.
 func TestAMixedSizeSpanKeepsTheLineBox(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := leadedStyle()
@@ -518,11 +462,6 @@ func TestAMixedSizeSpanKeepsTheLineBox(t *testing.T) {
 	}
 }
 
-// TestAZeroLineHeightKeepsTheShapedMetrics is the escape hatch, pinned: a
-// style naming no line height lays out on ascent and descent alone, exactly as
-// a paragraph did before the box existed. So does one naming a box shorter
-// than the metrics, which has no leading to distribute and must not squeeze
-// the lines into an overlap.
 func TestAZeroLineHeightKeepsTheShapedMetrics(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := leadedStyle()
@@ -542,9 +481,6 @@ func TestAZeroLineHeightKeepsTheShapedMetrics(t *testing.T) {
 	}
 }
 
-// TestHardNewlineBreaksLine verifies that a \n inside a span forces a line
-// break: the two-line content must be taller than the same content on one
-// line.
 func TestHardNewlineBreaksLine(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -556,8 +492,6 @@ func TestHardNewlineBreaksLine(t *testing.T) {
 		t.Errorf("newline content height %d not greater than single line %d", twoLines.Size.Y, oneLine.Size.Y)
 	}
 }
-
-// ---- Interaction tests ----
 
 func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Point) layout.Dimensions {
 	ops.Reset()
@@ -572,8 +506,8 @@ func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Poi
 	return dims
 }
 
-// linkFirstSpans puts the link at the paragraph origin so its interactive
-// area is at a known position for synthetic pointer events.
+// The link is at the paragraph origin so its interactive area is at a known
+// position for synthetic pointer events.
 func linkFirstSpans(url string) []paragraph.SpanStyle {
 	return []paragraph.SpanStyle{
 		{Content: "click here", URL: url},
@@ -581,9 +515,6 @@ func linkFirstSpans(url string) []paragraph.SpanStyle {
 	}
 }
 
-// TestLinkClickFiresOnLinkClick drives a pointer press+release over the link
-// segment and expects OnLinkClick to fire with the link's URL and a live
-// layout.Context.
 func TestLinkClickFiresOnLinkClick(t *testing.T) {
 	shaper := defaultShaper(t)
 	const url = "https://example.com/docs"
@@ -623,10 +554,7 @@ func TestLinkClickFiresOnLinkClick(t *testing.T) {
 	}
 }
 
-// TestLinkFocusTraversalAndKeyboardActivation moves focus forward across two
-// links (the router-level traversal Gio's window drives from Tab), asserting
-// the focus order matches document order, and activates each focused link
-// with Enter and Space.
+// MoveFocus is the router-level traversal that Gio's window drives from Tab.
 func TestLinkFocusTraversalAndKeyboardActivation(t *testing.T) {
 	shaper := defaultShaper(t)
 
@@ -663,14 +591,12 @@ func TestLinkFocusTraversalAndKeyboardActivation(t *testing.T) {
 		t.Fatalf("initial FocusedLink = %d, want NoLink", got)
 	}
 
-	// Forward traversal reaches link 0, then link 1, in document order.
 	r.MoveFocus(key.FocusForward)
 	driveFrame(w, ops, r, size)
 	if got := state.FocusedLink(probe()); got != 0 {
 		t.Fatalf("after first MoveFocus, FocusedLink = %d, want 0", got)
 	}
 
-	// Enter activates the focused link.
 	r.Queue(
 		key.Event{Name: key.NameReturn, State: key.Press},
 		key.Event{Name: key.NameReturn, State: key.Release},
@@ -686,7 +612,6 @@ func TestLinkFocusTraversalAndKeyboardActivation(t *testing.T) {
 		t.Fatalf("after second MoveFocus, FocusedLink = %d, want 1", got)
 	}
 
-	// Space also activates.
 	r.Queue(
 		key.Event{Name: key.NameSpace, State: key.Press},
 		key.Event{Name: key.NameSpace, State: key.Release},
@@ -697,13 +622,8 @@ func TestLinkFocusTraversalAndKeyboardActivation(t *testing.T) {
 	}
 }
 
-// ---- Token defaults ----
-
-// TestFromTokensDefaults pins the FromTokens contract against the platform's
-// own field names: body text in Text, links in Link, the focus ring in the
-// library's one ring colour, and the size and line box of the role it was
-// handed. Both appearances, because the two recorded sets answer differently
-// and a paragraph gets whichever it is built from.
+// Both appearances, because the two recorded sets answer differently and a
+// paragraph gets whichever it is built from.
 func TestFromTokensDefaults(t *testing.T) {
 	for _, s := range []struct {
 		name string
@@ -732,18 +652,13 @@ func TestFromTokensDefaults(t *testing.T) {
 	}
 }
 
-// ---- Color emoji ----
-
-// emojiShaper is the pinned collection plus Noto Color Emoji. WithEmoji
-// does not exist yet; this is the equivalent that already does.
 func emojiShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	typ := tokens.DefaultTypography.WithFaces(notocoloremoji.FontFace())
 	return typ.DeterministicShaper()
 }
 
-// resolvedGlyph shapes one rune and reports the font's own glyph ID and the
-// face it came from. Glyph ID 0 is .notdef; face 0 is Roboto.
+// Glyph ID 0 is .notdef; face 0 is Roboto.
 func resolvedGlyph(t *testing.T, shaper *text.Shaper, r rune) (gid uint32, faceIdx int) {
 	t.Helper()
 	shaper.LayoutString(text.Parameters{
@@ -758,9 +673,6 @@ func resolvedGlyph(t *testing.T, shaper *text.Shaper, r rune) (gid uint32, faceI
 	return uint32(g.ID), int(uint64(g.ID) >> 48)
 }
 
-// TestEmojiResolvesOnAppendedFace pins the collection the painter draws
-// from: 😀 is a real glyph on the appended face, "A" stays on Roboto, and
-// the same grin on the default pinned shaper is tofu.
 func TestEmojiResolvesOnAppendedFace(t *testing.T) {
 	emoji := tokens.DefaultTypography.WithFaces(notocoloremoji.FontFace())
 	shaper := emoji.DeterministicShaper()
@@ -796,9 +708,8 @@ func captureEmojiInline(t *testing.T, shaper *text.Shaper, p tokens.PlatformColo
 	})
 }
 
-// TestEmojiInlinePaintsThePNG is the paint contract: the same span with the
-// face is not the tofu capture, and the grin's bounds hold chromatic pixels
-// that are not the body colour — the PNG, not a ColorOp-tinted hole.
+// Chromatic pixels that are not the body colour in the grin's bounds show the
+// PNG, not a ColorOp-tinted hole.
 func TestEmojiInlinePaintsThePNG(t *testing.T) {
 	with := emojiShaper(t)
 	without := defaultShaper(t)
@@ -817,7 +728,6 @@ func TestEmojiInlinePaintsThePNG(t *testing.T) {
 	}
 }
 
-// TestEmojiInlineGolden records the with-face capture in both schemes.
 func TestEmojiInlineGolden(t *testing.T) {
 	shaper := emojiShaper(t)
 	size := image.Pt(200, 48)
@@ -840,8 +750,8 @@ func TestEmojiInlineGolden(t *testing.T) {
 	}
 }
 
-// grinXRange is the horizontal extent of glyphs that did not come from
-// Roboto (face 0) when shaping s. Half-leading moves glyphs in y only.
+// The grin is the glyphs that did not come from Roboto (face 0). Half-leading
+// moves glyphs in y only.
 func grinXRange(t *testing.T, shaper *text.Shaper, pxPerEm int) (x0, x1 int) {
 	t.Helper()
 	shaper.LayoutString(text.Parameters{
@@ -893,10 +803,6 @@ func hasChromaticUnlike(img *image.RGBA, x0, x1 int, body color.NRGBA) bool {
 	return false
 }
 
-// TestTheHandStandsOverTheLinkAndNoFurther reads the shape the frame declares
-// across a line carrying one link: the hand over the link's own run of text,
-// the arrow over the prose either side of it. A link's target is the text it
-// marks, so its shape is that text's and the prose beside it keeps its own.
 func TestTheHandStandsOverTheLinkAndNoFurther(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -920,8 +826,8 @@ func TestTheHandStandsOverTheLinkAndNoFurther(t *testing.T) {
 		driveFrame(w, ops, r, size)
 		return r.Cursor()
 	}
-	// The run the link marks, found by reading across the line rather than by
-	// pinning a shaped width that the faces decide.
+	// The run is found by reading across the line rather than by pinning a
+	// shaped width that the faces decide.
 	var from, to int
 	for x := 0; x < size.X; x++ {
 		if at(x) == pointer.CursorPointer {

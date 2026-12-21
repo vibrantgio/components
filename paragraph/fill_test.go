@@ -15,13 +15,10 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// fillColor is the field the tests below paint behind a run of glyphs: a
-// colour no face and no page in these captures carries, so a pixel drawn in it
-// was painted by the fill and by nothing else.
+// No face and no page in these captures carries this colour, so a pixel drawn
+// in it was painted by the fill and by nothing else.
 var fillColor = color.NRGBA{R: 0x00, G: 0x80, B: 0xff, A: 0xff}
 
-// countFill returns how many pixels of img are drawn in the fill colour, and the box
-// around them.
 func countFill(img *image.RGBA) (int, image.Rectangle) {
 	n := 0
 	var box image.Rectangle
@@ -45,8 +42,6 @@ func countFill(img *image.RGBA) (int, image.Rectangle) {
 	return n, box
 }
 
-// captureFill lays the spans out on the light page and returns the capture
-// together with every rectangle the layout reported a fill at.
 func captureFill(t *testing.T, spans []paragraph.SpanStyle, width int) (*image.RGBA, []image.Rectangle) {
 	t.Helper()
 	shaper := defaultShaper(t)
@@ -62,9 +57,6 @@ func captureFill(t *testing.T, spans []paragraph.SpanStyle, width int) (*image.R
 	return img, got
 }
 
-// TestSpanFillPaintsBehindItsOwnRun is the fill's contract: the field lands
-// where the range says and nowhere else — the words on either side of it keep
-// the page.
 func TestSpanFillPaintsBehindItsOwnRun(t *testing.T) {
 	const content = "The quick brown fox"
 	start, end := len("The "), len("The quick")
@@ -92,9 +84,6 @@ func TestSpanFillPaintsBehindItsOwnRun(t *testing.T) {
 	}
 }
 
-// TestSpanFillLeavesTheShapingAlone is why the fill is a byte range rather
-// than a span of its own: a marked paragraph wraps exactly where the same
-// paragraph unmarked does, so marking a word moves no glyph.
 func TestSpanFillLeavesTheShapingAlone(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -129,9 +118,6 @@ func TestSpanFillLeavesTheShapingAlone(t *testing.T) {
 	}
 }
 
-// TestSpanFillWrapsWithItsRun pins what a fill does when the run it covers
-// runs onto the next line: it is painted on every line the run reaches, one
-// field per line, and each is reported.
 func TestSpanFillWrapsWithItsRun(t *testing.T) {
 	const content = "alpha beta gamma delta epsilon zeta eta theta"
 	spans := []paragraph.SpanStyle{{
@@ -149,8 +135,6 @@ func TestSpanFillWrapsWithItsRun(t *testing.T) {
 	}
 }
 
-// TestSpanFillKeepsTheChipUnderIt is the order the two are drawn in: a fill
-// on a chipped span goes down first, so the chip is still there.
 func TestSpanFillKeepsTheChipUnderIt(t *testing.T) {
 	chip := paragraph.Chip{Color: color.NRGBA{R: 0xff, G: 0x00, B: 0xff, A: 0xff}, Padding: 4, Radius: 4}
 	const content = "code"
@@ -183,10 +167,6 @@ func TestSpanFillKeepsTheChipUnderIt(t *testing.T) {
 	}
 }
 
-// TestColourlessFillPaintsNothingAndIsReported holds the probe half of the
-// fill's contract: a fill with no colour in it moves no pixel and is still
-// reported where it landed, which is how a caller asks where a run of its own
-// text is without marking it.
 func TestColourlessFillPaintsNothingAndIsReported(t *testing.T) {
 	const content = "alpha beta gamma delta"
 	plain, none := captureFill(t, []paragraph.SpanStyle{{Content: content}}, 300)

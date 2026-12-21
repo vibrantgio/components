@@ -17,9 +17,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// hoverSpans is one line carrying two links with prose between them and after
-// them, so the pointer has somewhere to be on a link, on another link, and on
-// no link at all.
+// Two links with prose between them and after them give the pointer
+// somewhere to be on a link, on another link, and on no link at all.
 func hoverSpans() []paragraph.SpanStyle {
 	return []paragraph.SpanStyle{
 		{Content: "first", URL: "https://a.example/one"},
@@ -29,10 +28,8 @@ func hoverSpans() []paragraph.SpanStyle {
 	}
 }
 
-// linkRuns reads back the x range of every link in a one-line paragraph from
-// the shape the frame declares, so a test points where the faces actually put
-// the links rather than at widths it guessed. It drives its own state and
-// router and reports no hover of its own.
+// The x ranges come from the shape the frame declares, so a test points
+// where the faces actually put the links rather than at widths it guessed.
 func linkRuns(shaper *text.Shaper, style paragraph.Style, spans []paragraph.SpanStyle, size image.Point) [][2]int {
 	style.OnLink = nil
 	state := paragraph.NewState()
@@ -59,10 +56,6 @@ func linkRuns(shaper *text.Shaper, style paragraph.Style, spans []paragraph.Span
 	return runs
 }
 
-// TestLinkHoverReportsEveryChangeAndNothingElse drives the pointer onto a
-// link, across it, straight onto a second link and off the end, counting the
-// calls: one per change of the link under the pointer, none on the frames
-// between them.
 func TestLinkHoverReportsEveryChangeAndNothingElse(t *testing.T) {
 	shaper := defaultShaper(t)
 	spans := hoverSpans()
@@ -105,8 +98,6 @@ func TestLinkHoverReportsEveryChangeAndNothingElse(t *testing.T) {
 		t.Fatalf("entering the first link reported %v, want %v", got, want)
 	}
 
-	// Moving within the same link, and frames with no pointer event at all,
-	// are not changes.
 	move(runs[0][1])
 	idle()
 	idle()
@@ -114,13 +105,11 @@ func TestLinkHoverReportsEveryChangeAndNothingElse(t *testing.T) {
 		t.Fatalf("staying on one link reported %v, want one call", got)
 	}
 
-	// Straight from one link onto the other: one call, carrying the new URL.
 	move(mid(runs[1]))
 	if want := []string{"https://a.example/one", "https://b.example/two"}; !equalStrings(got, want) {
 		t.Fatalf("crossing to the second link reported %v, want %v", got, want)
 	}
 
-	// Off the end of the links onto the prose: the empty string, once.
 	move(runs[1][1] + 2)
 	idle()
 	want := []string{"https://a.example/one", "https://b.example/two", ""}
@@ -129,8 +118,6 @@ func TestLinkHoverReportsEveryChangeAndNothingElse(t *testing.T) {
 	}
 }
 
-// TestLinkHoverIsNilSafe drives a pointer across a link with no hover
-// callback set, which is every caller written before there was one.
 func TestLinkHoverIsNilSafe(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := paragraph.FromTokens(tokens.PlatformLight, tokens.DefaultTypography.Body, tokens.PlatformLight.WindowBackground)
@@ -162,10 +149,6 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-// TestHoveredLinkBoxIsTheLinkUnderThePointer drives the pointer onto each
-// link in turn and reads the box back: the first link's box holds the x range
-// the frame declared for it, the second link's holds its own, and neither is
-// reported while the pointer is on the prose.
 func TestHoveredLinkBoxIsTheLinkUnderThePointer(t *testing.T) {
 	shaper := defaultShaper(t)
 	spans := hoverSpans()
@@ -214,8 +197,6 @@ func TestHoveredLinkBoxIsTheLinkUnderThePointer(t *testing.T) {
 		}
 	}
 
-	// The two links are different places, and leaving them both reports no
-	// box at all.
 	move((runs[0][0] + runs[0][1]) / 2)
 	first, _ := state.HoveredLinkBox()
 	move((runs[1][0] + runs[1][1]) / 2)
@@ -229,10 +210,6 @@ func TestHoveredLinkBoxIsTheLinkUnderThePointer(t *testing.T) {
 	}
 }
 
-// TestHoveredLinkBoxIsTheRunUnderThePointer wraps one link across two lines
-// and points at each of them in turn: the box is the run pointed at and not
-// the block around both, so an annotation placed against it stands beside the
-// line the reader is pointing at.
 func TestHoveredLinkBoxIsTheRunUnderThePointer(t *testing.T) {
 	shaper := defaultShaper(t)
 	spans := []paragraph.SpanStyle{
@@ -280,9 +257,6 @@ func TestHoveredLinkBoxIsTheRunUnderThePointer(t *testing.T) {
 	}
 }
 
-// TestFocusedLinkBoxSpansEveryLineOfAWrappedLink gives the keyboard to a link
-// wrapped across two lines and reads its box: the block around both runs,
-// since nothing picks a run when no pointer points at one.
 func TestFocusedLinkBoxSpansEveryLineOfAWrappedLink(t *testing.T) {
 	shaper := defaultShaper(t)
 	spans := []paragraph.SpanStyle{
@@ -324,9 +298,6 @@ func TestFocusedLinkBoxSpansEveryLineOfAWrappedLink(t *testing.T) {
 	}
 }
 
-// TestTheKeyboardReportsTheLinkItReaches tabs onto each link in turn and off
-// the end of them, counting the reports: the address of the link the keyboard
-// lands on, and the empty string when it leaves the last one.
 func TestTheKeyboardReportsTheLinkItReaches(t *testing.T) {
 	shaper := defaultShaper(t)
 	spans := hoverSpans()
@@ -362,7 +333,6 @@ func TestTheKeyboardReportsTheLinkItReaches(t *testing.T) {
 	if want := []string{"https://a.example/one"}; !equalStrings(got, want) {
 		t.Fatalf("the keyboard reaching the first link reported %v, want %v", got, want)
 	}
-	// Frames in which the focus does not move are not changes.
 	driveFrame(w, ops, r, size)
 	driveFrame(w, ops, r, size)
 	if len(got) != 1 {
@@ -375,8 +345,6 @@ func TestTheKeyboardReportsTheLinkItReaches(t *testing.T) {
 		t.Fatalf("the keyboard reaching the second link reported %v, want %v", got, want)
 	}
 
-	// Off the last link onto the focusable beyond the paragraph: the
-	// keyboard leaves the links and the address goes with it.
 	r.MoveFocus(key.FocusForward)
 	driveFrame(w, ops, r, size)
 	want := []string{"https://a.example/one", "https://b.example/two", ""}
@@ -385,10 +353,6 @@ func TestTheKeyboardReportsTheLinkItReaches(t *testing.T) {
 	}
 }
 
-// TestThePointerWinsOverTheKeyboard rests the pointer on one link and moves
-// the keyboard focus between the two: the address stays the pointer's for as
-// long as it is on a link, and the focused link's address is said only once
-// the pointer leaves the prose.
 func TestThePointerWinsOverTheKeyboard(t *testing.T) {
 	shaper := defaultShaper(t)
 	spans := hoverSpans()
@@ -415,7 +379,6 @@ func TestThePointerWinsOverTheKeyboard(t *testing.T) {
 	driveFrame(w, ops, r, size)
 	driveFrame(w, ops, r, size)
 
-	// The pointer on the first link, then the keyboard onto the second.
 	move((runs[0][0] + runs[0][1]) / 2)
 	r.MoveFocus(key.FocusForward)
 	driveFrame(w, ops, r, size)
@@ -428,7 +391,6 @@ func TestThePointerWinsOverTheKeyboard(t *testing.T) {
 		t.Errorf("the box %v (reported %v) is not the first link's run [%d,%d]", box, ok, runs[0][0], runs[0][1])
 	}
 
-	// The pointer leaves the prose and the focused link gets the address.
 	move(runs[1][1] + 2)
 	want := []string{"https://a.example/one", "https://b.example/two"}
 	if !equalStrings(got, want) {

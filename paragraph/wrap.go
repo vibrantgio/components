@@ -1,21 +1,5 @@
 package paragraph
 
-// Paragraph wrapping over Gio's text.Shaper. The algorithm follows the
-// gioui.org/x/styledtext reference (reference material only, not a
-// dependency): each span is shaped one line at
-// a time with MaxLines=1 and a zero-width-space truncator against the width
-// remaining on the current line, so the number of runes that fit can be read
-// back; a span that does not fit entirely is split at that rune count and its
-// remainder continues on the next line. Unlike the reference, committed lines
-// are baseline-aligned: every segment on a line shares one baseline instead
-// of being top-aligned, so mixed-size spans read as one line of text.
-//
-// Committed lines also occupy the paragraph's line box rather than their own
-// shaped extent. The box is [Style].LineHeight; the surplus over the line's
-// tallest ascent and descent is split half above and half below them, which is
-// what makes the pitch between two lines the box and not the metrics, and what
-// leaves the box alone when a smaller span joins a line.
-
 import (
 	"image"
 	"image/color"
@@ -34,9 +18,8 @@ import (
 
 	"github.com/vibrantgio/components/internal/focus"
 
-	// fixed is part of Gio's text API surface (text.Parameters.PxPerEm and
-	// text.Glyph metrics are fixed.Int26_6); it is already required by
-	// gioui.org itself and introduces no new third-party dependency.
+	// gioui.org itself already requires fixed, so it introduces no new
+	// third-party dependency.
 	"golang.org/x/image/math/fixed"
 
 	"github.com/vibrantgio/components/pointershape"
@@ -44,13 +27,10 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// resolvedSpan is a SpanStyle with the paragraph Style's defaults applied and
-// its link group resolved.
 type resolvedSpan struct {
-	// index is the span's position in the slice the caller laid out, kept
-	// so a fill can be reported back against the span the caller wrote it
-	// on; spans with no content are dropped and the positions do not close
-	// up.
+	// The position in the slice the caller laid out, kept so a fill can be
+	// reported back against the span the caller wrote it on. Spans with no
+	// content are dropped and the positions do not close up.
 	index   int
 	font    font.Font
 	size    int // shaped px (gtx.Sp applied)
@@ -63,24 +43,19 @@ type resolvedSpan struct {
 	fills   []spanFill
 }
 
-// spanFill is a [Fill] in runes: the range is counted in runes rather than
-// bytes because that is what the shaper reports per glyph, and it is measured
-// from the start of what is left of the span, so a span split across lines
-// carries its fills onto the next line by subtracting what the first line
-// consumed.
-//
-// A colourless fill is kept: it paints nothing and is reported, which is what
-// makes a fill usable as a probe for where a run of text landed.
+// Counted in runes because that is what the shaper reports per glyph, and
+// measured from the start of what is left of the span, so a span split across
+// lines carries its fills onto the next line by subtracting what the first
+// line consumed.
 type spanFill struct {
-	// index is the fill's position in the span's own Fills.
+	// The fill's position in the span's own Fills.
 	index int
 	from  int // first rune covered
 	to    int // one past the last rune covered
 	color color.NRGBA
 }
 
-// fillExtent is where one spanFill landed within a shaped fragment: the
-// horizontal run its glyphs occupy, measured from the fragment's first glyph.
+// The x run is measured from the fragment's first glyph.
 type fillExtent struct {
 	index int
 	color color.NRGBA
@@ -88,9 +63,8 @@ type fillExtent struct {
 	x1    int
 }
 
-// resolvedChip is a [Chip] in pixels. A zero-alpha colour draws none, and
-// then there is no padding to reserve either. A zero-alpha border draws no
-// hairline; the fill is drawn either way.
+// A zero-alpha colour draws none, and then there is no padding to reserve
+// either. A zero-alpha border draws no hairline; the fill is drawn either way.
 type resolvedChip struct {
 	color  color.NRGBA
 	border color.NRGBA
@@ -98,11 +72,10 @@ type resolvedChip struct {
 	radius int
 }
 
-// segment is one laid-out fragment of a span: at most one line's worth of
-// text (or, for a single word wider than the wrap width, one indivisible
-// multi-line block).
+// At most one line's worth of text, or, for a single word wider than the
+// wrap width, one indivisible multi-line block.
 type segment struct {
-	span   int // the caller's span index; see resolvedSpan.index
+	span   int // the caller's span index
 	fills  []fillExtent
 	call   op.CallOp
 	x      int // offset within the line
@@ -113,18 +86,15 @@ type segment struct {
 	link   int
 	strike bool
 	chip   resolvedChip
-	// padL is the leading chip padding this fragment spends: the chip's
-	// padding, or zero where the fragment holds that edge flush (see
-	// spendPadding) and zero without a chip. The fill covers the whole width,
-	// so the glyphs begin at padL; what the fragment spends on its right is
-	// already in width.
+	// The leading chip padding this fragment spends: the chip's padding, or
+	// zero where the fragment holds that edge flush (see spendPadding) and zero
+	// without a chip. The fill covers the whole width, so the glyphs begin at
+	// padL; what the fragment spends on its right is already in width.
 	padL int
 }
 
-// resolve applies the paragraph defaults to every span, groups consecutive
-// spans sharing a URL into links, and bakes the hover treatment for the
-// hovered link into the resolved colour (glyph colour is recorded at shaping
-// time). It returns the resolved spans and the number of links.
+// The hover treatment for the hovered link is baked into the resolved colour
+// because glyph colour is recorded at shaping time.
 func resolve(gtx layout.Context, style Style, spans []SpanStyle, rs RenderState) ([]resolvedSpan, int) {
 	out := make([]resolvedSpan, 0, len(spans))
 	nLinks := 0
@@ -161,8 +131,6 @@ func resolve(gtx layout.Context, style Style, spans []SpanStyle, rs RenderState)
 		if size == 0 {
 			size = style.Size
 		}
-		// The span's text stands on its chip where it has one, and on the
-		// fill gtx carries where it has none.
 		textGtx := gtx
 		chip := resolvedChip{}
 		if s.Chip.Color.A > 0 {
@@ -190,8 +158,6 @@ func resolve(gtx layout.Context, style Style, spans []SpanStyle, rs RenderState)
 	return out, nLinks
 }
 
-// resolveFills converts a span's byte ranges into the rune ranges the shaper
-// counts in, dropping the ones that fill nothing.
 func resolveFills(s SpanStyle) []spanFill {
 	var out []spanFill
 	for i, f := range s.Fills {
@@ -210,8 +176,6 @@ func resolveFills(s SpanStyle) []spanFill {
 	return out
 }
 
-// shiftFills moves fills onto the remainder of a span split after n runes,
-// dropping the ones the first fragment consumed whole.
 func shiftFills(fills []spanFill, n int) []spanFill {
 	var out []spanFill
 	for _, f := range fills {
@@ -225,14 +189,10 @@ func shiftFills(fills []spanFill, n int) []spanFill {
 	return out
 }
 
-// hoverBlend is the hover treatment for link text: the platform's hover
-// overlay flattened onto the link's own colour in the space the platform
-// composites in, keeping that colour's own coverage. An overlay of alpha
-// zero leaves the link where it was.
-//
-// The composite is taken here rather than painted as a second pass because
-// what moves is the colour of a run of glyphs, not a fill behind them: two
-// paints of the same glyphs would double their antialiased edges.
+// An overlay of alpha zero leaves the link where it was. The composite is
+// taken here rather than painted as a second pass because what moves is the
+// colour of a run of glyphs: two paints of the same glyphs would double their
+// antialiased edges.
 func hoverBlend(base, overlay color.NRGBA) color.NRGBA {
 	if overlay.A == 0 {
 		return base
@@ -242,10 +202,9 @@ func hoverBlend(base, overlay color.NRGBA) color.NRGBA {
 	return out
 }
 
-// draw lays out the wrapped paragraph and paints it. rs selects the hover and
-// focus treatments. When state is non-nil (the live path), each link segment
-// additionally registers its pointer/click area, the pointer cursor, its
-// focus tag, and link semantics.
+// When state is non-nil, the live path, each link segment also registers its
+// pointer and click area, the pointer cursor, its focus tag, and link
+// semantics.
 func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyle, rs RenderState, state *State) layout.Dimensions {
 	resolved, nLinks := resolve(gtx, style, spans, rs)
 	if state != nil {
@@ -256,8 +215,6 @@ func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyl
 	}
 
 	maxWidth := gtx.Constraints.Max.X
-	// The paragraph's line box, in pixels. Zero — the style names no line
-	// height — leaves every line its own shaped metrics.
 	lineBox := 0
 	if style.LineHeight > 0 {
 		lineBox = gtx.Sp(style.LineHeight)
@@ -283,13 +240,6 @@ func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyl
 				maxDescent = d
 			}
 		}
-		// Half-leading: whatever the line box has over the tallest ascent and
-		// descent on the line is split evenly around them, half above the
-		// ascent and half below the descent, so the glyphs sit in the middle
-		// of their box on every line including the first and the last. The half
-		// above is rounded down. A box no taller than the metrics leaves both
-		// halves zero, which is the metrics-only layout a paragraph with no
-		// line height keeps.
 		above, below := 0, 0
 		if lead := lineBox - (maxAscent + maxDescent); lead > 0 {
 			above = lead / 2
@@ -313,17 +263,14 @@ func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyl
 			}
 		}
 		for _, s := range segs {
-			// Baseline-align: shift each segment down so all baselines on
-			// the line coincide at lineTop+maxAscent.
+			// Every segment on a line shares one baseline, so mixed-size spans read as
+			// one line of text.
 			off := image.Pt(s.x, lineTop+maxAscent-s.ascent)
 
 			st := op.Offset(off).Push(gtx.Ops)
 			if s.chip.color.A > 0 {
 				drawChip(gtx, s)
 			}
-			// The glyphs sit inside the padding the fragment spends; where it
-			// spends none — no chip, or an edge held flush — the offset is
-			// zero and the two coincide.
 			gt := op.Offset(image.Pt(s.padL, 0)).Push(gtx.Ops)
 			s.call.Add(gtx.Ops)
 			gt.Pop()
@@ -351,26 +298,18 @@ func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyl
 		lineWidth = 0
 	}
 
-	// work is the mutable queue of spans still to lay out; a split span's
-	// remainder replaces its entry and is re-processed on the next line.
 	work := make([]resolvedSpan, len(resolved))
 	copy(work, resolved)
 
 	for i := 0; i < len(work); {
 		span := work[i]
 		remaining := maxWidth - lineWidth
-		// A chip's padding is reserved rather than drawn over the words
-		// beside it, so the glyphs wrap within what is left of the line after
-		// the padding this fragment spends is taken out of it. What it spends
-		// is what it paints: an edge held flush costs the line nothing.
 		padL, padR := spendPadding(work, i, lineWidth == 0)
 		res := layoutSpan(gtx, shaper, max(remaining-padL-padR, 0), span)
 		width := res.width + padL + padR
 
-		// The span's first segment does not fit and the line already holds
-		// content: commit the line and retry on a fresh one. (On an empty
-		// line the over-wide content is kept anyway — it will not fit on the
-		// next line either.)
+		// On an empty line the over-wide content is kept anyway: it will not fit
+		// on the next line either.
 		if lineWidth > 0 && width > remaining {
 			commitLine()
 			continue
@@ -393,7 +332,6 @@ func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyl
 		lineWidth += width
 
 		if res.multiLine {
-			// Continue the split span on the next line.
 			work[i].content = span.content[byteLen(span.content, res.runes):]
 			work[i].fills = shiftFills(span.fills, res.runes)
 			commitLine()
@@ -410,25 +348,11 @@ func draw(gtx layout.Context, shaper *text.Shaper, style Style, spans []SpanStyl
 	return layout.Dimensions{Size: overall, Baseline: overall.Y - baseline}
 }
 
-// spendPadding decides how much of a chip's padding the fragment of work[i]
-// about to be placed actually spends, left and right. lineStart reports that
-// the fragment begins a line.
-//
-// The padding is reserved space — the wrapping counts it so the words beside
-// the fill clear it — and at two edges that reservation is itself the defect:
-//
-//   - A fragment that begins a line has no word to its left to clear, only the
-//     margin. Spending the leading padding there sets the fragment's glyphs a
-//     padding right of every unchipped line's first glyph, and a list whose
-//     items open with a chip stair-steps down its own left edge. So a
-//     line-initial fragment holds its left flush: fill and glyphs both start at
-//     the margin.
-//   - Closing punctuation belongs to the word before it and is set tight
-//     against it. A padding between the two reads as a space nobody typed
-//     (`MessageOp`; renders as "MessageOp ;"), so a chip whose next span opens
-//     with such a mark holds its right flush and the mark hugs the fill.
-//
-// Both are decided here, at wrap time, rather than at paint time, because the
+// lineStart reports that the fragment begins a line. The padding is reserved
+// space, and at two edges that reservation is itself the defect. At a line
+// start there is no word to clear, and the padding would stair-step a list
+// whose items open with a chip. Before closing punctuation the padding reads
+// as a space nobody typed. Both are decided at wrap time because the
 // reservation and the paint must stay the same number: what a fragment does
 // not spend, the line does not count.
 func spendPadding(work []resolvedSpan, i int, lineStart bool) (padL, padR int) {
@@ -451,15 +375,10 @@ func spendPadding(work []resolvedSpan, i int, lineStart bool) (padL, padR int) {
 	return padL, padR
 }
 
-// closesTight reports whether r is closing punctuation: a mark that carries no
-// space of its own and is set against the word it follows.
-//
-// The set is deliberately small — the ASCII sentence and clause marks, the
-// ASCII closing brackets, the straight quotes, and the closers that typography
-// substitutes for them (’ ” » › …). Openers are absent by design: '(' before a
-// chip belongs to the chip's word, and the chip's leading padding is what keeps
-// it off the fill. So is the dash, which reads as a separator between words and
-// wants the space.
+// The set is deliberately small. Openers are absent by design: '(' before a
+// chip belongs to the chip's word, and the chip's leading padding is what
+// keeps it off the fill. The dash is absent too: it reads as a separator
+// between words and wants the space.
 func closesTight(r rune) bool {
 	switch r {
 	case '.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"',
@@ -469,20 +388,13 @@ func closesTight(r rune) bool {
 	return false
 }
 
-// chipEdge is how wide a chip's hairline is drawn when [Chip].Border asks for
-// one: one dp, the width every other line in this library is drawn at.
+// One dp, the width every other line in this library is drawn at.
 const chipEdge = unit.Dp(1)
 
-// drawChip paints the rounded fill a chipped span sits on: the segment's whole
-// box, padding included, at the span's own shaped height. Called with the
-// segment's origin as the current transform, before the glyphs.
-//
-// A border with any alpha in it edges the chip the way a fence is edged: the
-// border colour fills the whole rounded box and the chip colour fills a box
-// one hairline smaller, concentric with it, so the rim is drawn without a
-// stroke and without a seam. A stroke would be centred on the path and spill
-// half its width outside the box the line's wrapping reserved, which is a
-// pixel of rim under the word beside it.
+// Called with the segment's origin as the current transform, before the
+// glyphs. The rim is two concentric fills rather than a stroke: a stroke is
+// centred on the path and would spill half its width outside the box the
+// line's wrapping reserved, which is a pixel of rim under the word beside it.
 func drawChip(gtx layout.Context, s segment) {
 	box := image.Rectangle{Max: image.Pt(s.width, s.height)}
 	chip := clip.UniformRRect(box, s.chip.radius)
@@ -494,9 +406,7 @@ func drawChip(gtx layout.Context, s segment) {
 	paint.FillShape(gtx.Ops, s.chip.color, chip.Op(gtx.Ops))
 }
 
-// drawUnderline paints the link underline for one segment, in the segment's
-// text colour, one dp below the baseline. Called with the segment's origin as
-// the current transform.
+// Called with the segment's origin as the current transform.
 func drawUnderline(gtx layout.Context, s segment) {
 	th := max(gtx.Dp(1), 1)
 	y := s.ascent + max(gtx.Dp(1), 1)
@@ -506,10 +416,8 @@ func drawUnderline(gtx layout.Context, s segment) {
 	}.Op())
 }
 
-// drawStrikethrough paints a horizontal line through one segment's glyphs, in
-// the segment's text colour, at a quarter of the ascent above the baseline
-// (approximately the middle of the x-height). Called with the segment's origin
-// as the current transform.
+// A quarter of the ascent above the baseline is about the middle of the
+// x-height. Called with the segment's origin as the current transform.
 func drawStrikethrough(gtx layout.Context, s segment) {
 	th := max(gtx.Dp(1), 1)
 	y := s.ascent * 3 / 4
@@ -519,40 +427,28 @@ func drawStrikethrough(gtx layout.Context, s segment) {
 	}.Op())
 }
 
-// drawFocusRing paints the keyboard-focus ring around a focused link segment:
-// the library's one band, on the segment's own box padded clear of the glyphs.
-//
-// A link has neither fill nor edge to lay the band on, so the box it is laid
-// on is the glyphs' own, padded by what the ring spends past a box — which
-// puts the whole band clear of the words and leaves the idiom one idiom. The
-// ring and the link are both the platform's blue, so a band laid straight onto
-// the glyphs would read as a box around a word in one colour; the clear page
-// between them is what separates the ring from the thing it circles.
+// The ring and the link are both the platform's blue, so a band laid
+// straight onto the glyphs would read as a box around a word in one colour.
+// The box is padded clear of the glyphs: the clear page between them is what
+// separates the ring from the thing it circles.
 func drawFocusRing(gtx layout.Context, style Style, off image.Point, s segment) {
 	pad := gtx.Dp(focus.Outside)
 	r := image.Rectangle{
 		Min: off.Sub(image.Pt(pad, pad)),
 		Max: off.Add(image.Pt(s.width+pad, s.height+pad)),
 	}
-	// Corners turn at the ring's own width. Every other ring in the library
-	// takes the corner of the control it marks, and a paragraph has none to
-	// take — but a square-cornered box around a word does not read as one of
-	// the same family; it reads as a selection or a debug outline. Rounding by
-	// the band's width is the one radius the ring can name out of itself.
+	// A paragraph has no control corner for the ring to take, and a
+	// square-cornered box around a word reads as a selection or a debug outline.
+	// Rounding by the band's width is the one radius the ring can name out of
+	// itself.
 	focus.Ring(gtx, r, gtx.Dp(focus.Width), style.FocusColor, style.FocusColor)
 }
 
-// registerLinkArea registers one link segment's interactive area: the hover
-// pointer cursor, the click gesture, the focus/event tag (making the link
-// Tab-focusable), and screen-reader semantics. A link wrapped across lines
-// registers one area per segment, all sharing the same tag.
-//
-// It is also where the link's own box is accumulated, since the area and the
-// box are the same rectangle: what the pointer is tested against is what a
-// caller is told the link stands at. The segment's own rectangle is kept
-// beside it with a hover of its own, so the link can say which of its runs
-// the pointer is on and not only that it is on one. See
-// [State.HoveredLinkBox] and [State.FocusedLinkBox].
+// An inline link is text-sized: its pointer target is the run of text it
+// marks, which is what the platform gives a link in prose. A link wrapped
+// across lines registers one area per segment, all sharing the same tag. The
+// area and the link's box are the same rectangle: what the pointer is tested
+// against is what a caller is told the link stands at.
 func registerLinkArea(gtx layout.Context, l *linkState, off image.Point, s segment) {
 	area := image.Rectangle{Min: off, Max: off.Add(image.Pt(s.width, s.height))}
 	l.box = l.box.Union(area)
@@ -571,27 +467,21 @@ func registerLinkArea(gtx layout.Context, l *linkState, off image.Point, s segme
 	st.Pop()
 }
 
-// spanResult is the outcome of shaping one span against the width remaining
-// on the current line.
 type spanResult struct {
 	fills  []fillExtent
 	call   op.CallOp
 	width  int
 	height int
 	ascent int
-	// runes is the count of the span's leading runes consumed by this
-	// segment.
+	// The count of the span's leading runes consumed by this segment.
 	runes int
-	// multiLine reports that the span did not fit and continues after runes.
-	multiLine bool
-	// endedWithNewline reports the segment ended at a hard newline.
+	// The span did not fit and continues after runes.
+	multiLine        bool
 	endedWithNewline bool
 }
 
-// layoutSpan shapes as much of span as fits within maxWidth on one line. If
-// nothing fits (a word wider than the line), the span is reshaped without
-// the single-line limit so the over-long word wraps mid-word into one
-// indivisible multi-line segment.
+// A word wider than the line is reshaped without the single-line limit, so
+// it wraps mid-word into one indivisible multi-line segment.
 func layoutSpan(gtx layout.Context, shaper *text.Shaper, maxWidth int, span resolvedSpan) spanResult {
 	call, it := shapeSpan(gtx, shaper, maxWidth, span, true)
 	runes := it.runes
@@ -607,7 +497,6 @@ func layoutSpan(gtx layout.Context, shaper *text.Shaper, maxWidth int, span reso
 			runes++
 			multiLine = runes < total
 		} else if runes == 0 {
-			// Word wider than the line: shape without the line limit.
 			call, it = shapeSpan(gtx, shaper, maxWidth, span, false)
 			runes = it.runes
 			multiLine = runes < total
@@ -626,12 +515,9 @@ func layoutSpan(gtx layout.Context, shaper *text.Shaper, maxWidth int, span reso
 	}
 }
 
-// shapeSpan shapes span.content against maxWidth and records its glyph paint
-// (colour + outlines, then bitmap glyphs) into a macro whose origin is the
-// segment's top-left.
-// With truncate set the shaper is limited to a single line ended by a
-// zero-width-space truncator, so the iterator's rune count reveals the line
-// break position.
+// The macro's origin is the segment's top-left. With truncate set the shaper
+// is limited to a single line ended by a zero-width-space truncator, so the
+// iterator's rune count reveals the line break position.
 func shapeSpan(gtx layout.Context, shaper *text.Shaper, maxWidth int, span resolvedSpan, truncate bool) (op.CallOp, glyphIter) {
 	maxLines := 0
 	if truncate {
@@ -661,7 +547,6 @@ func shapeSpan(gtx layout.Context, shaper *text.Shaper, maxWidth int, span resol
 	return macro.Stop(), it
 }
 
-// byteLen returns the byte length of the first n runes of s.
 func byteLen(s string, n int) int {
 	i := 0
 	for r := 0; r < n && i < len(s); r++ {
@@ -671,40 +556,32 @@ func byteLen(s string, n int) int {
 	return i
 }
 
-// glyphIter accumulates the glyphs of one shaped span, tracking logical
-// bounds, baseline, and rune count, and painting buffered glyph runs. It is
-// specialised to single-line measurement: with the shaper limited to one
-// line, the runes counted are exactly those that fit.
+// With the shaper limited to one line, the runes counted are exactly those
+// that fit.
 type glyphIter struct {
-	// maxLines caps the counted lines (always 1 here); linesSeen tracks
-	// glyphs flagged FlagLineBreak.
+	// maxLines is always 1 here; linesSeen counts glyphs flagged FlagLineBreak.
 	maxLines  int
 	linesSeen int
-	// runes counts the runes represented by processed (non-truncator)
-	// glyphs.
+	// Truncator glyphs are not counted.
 	runes int
-	// fills are the runs of this span to be filled, in runes; ext collects
-	// where each of them landed, in the order they were first reached.
-	fills []spanFill
-	ext   []fillExtent
-	// hasNewline reports a hard paragraph break inside the processed run.
+	// In runes; ext collects where each fill landed, in the order they were
+	// first reached.
+	fills      []spanFill
+	ext        []fillExtent
 	hasNewline bool
-	// bounds is the logical bounding box of the processed glyphs; baseline
-	// is the first line's baseline (== ascent, since shaping starts at
-	// y = ascent).
+	// baseline is the first line's baseline, equal to the ascent, because
+	// shaping starts at y = ascent.
 	bounds   image.Rectangle
 	baseline int
-	// started tracks bounds/baseline initialisation; painted tracks firstX
-	// capture; firstX is subtracted from glyph x so the macro starts at 0.
+	// firstX is subtracted from glyph x so the macro starts at 0.
 	started bool
 	painted bool
 	firstX  fixed.Int26_6
 	lineOff image.Point
 }
 
-// process folds one glyph into the iterator's metrics. It reports whether
-// iteration should continue: false at the truncator run or once the line
-// limit is reached at a paragraph break.
+// It returns false at the truncator run, or once the line limit is reached
+// at a paragraph break, to stop the iteration.
 func (it *glyphIter) process(g text.Glyph) bool {
 	lb := image.Rectangle{
 		Min: image.Pt(g.X.Floor(), int(g.Y)-g.Ascent.Ceil()),
@@ -743,8 +620,7 @@ func (it *glyphIter) process(g text.Glyph) bool {
 	return true
 }
 
-// extend folds one processed glyph, covering runes [from, to), into the
-// extents of whatever fills it falls inside. The x range is measured from the
+// The glyph covers runes [from, to). The x range is measured from the
 // fragment's first glyph, which is where the fragment's own box begins.
 func (it *glyphIter) extend(from, to int, g text.Glyph) {
 	x0 := (g.X - it.firstX).Floor()
@@ -769,7 +645,6 @@ func (it *glyphIter) extend(from, to int, g text.Glyph) {
 	}
 }
 
-// extents returns the fills this fragment reached, empty ones dropped.
 func (it *glyphIter) extents() []fillExtent {
 	var out []fillExtent
 	for _, e := range it.ext {
@@ -780,12 +655,10 @@ func (it *glyphIter) extents() []fillExtent {
 	return out
 }
 
-// paint buffers processed glyphs and flushes them as outline paths at each
-// line break, when the buffer fills, or when processing stops. Bitmap
-// glyphs (CBDT/PNG color emoji) are painted after the outline fill, the way
-// widget.Label does, so the PNG is not clipped to an empty path or tinted
-// by the span colour. The line slice's backing array is reused across calls
-// to keep glyph buffering off the heap.
+// Bitmap glyphs (CBDT/PNG color emoji) are painted after the outline fill,
+// the way widget.Label does, so the PNG is not clipped to an empty path or
+// tinted by the span colour. The line slice's backing array is reused across
+// calls to keep glyph buffering off the heap.
 func (it *glyphIter) paint(gtx layout.Context, shaper *text.Shaper, g text.Glyph, line []text.Glyph) ([]text.Glyph, bool) {
 	before := it.runes
 	keep := it.process(g)

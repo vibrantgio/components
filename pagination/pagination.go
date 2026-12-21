@@ -1,24 +1,3 @@
-// Package pagination provides the pagination control: moving between
-// numbered pages of content. It draws a horizontal row of numbered page
-// buttons flanked by prev/next chevrons. One cell carries a fill — the page
-// the reader is on, in the platform's accent with the text that reads on an
-// accent fill — and every other page is a digit standing on whatever the row
-// stands on, so the row says "this one" in one place and nowhere else.
-//
-// Page cells are drawn natively rather than through components/button:
-// inside a density-sized ControlHeight square, components/button's
-// Comfortable padding would truncate the page digit to a sliver. Drawing the
-// cell here — radius.Md corners, centred digit — keeps the visuals aligned
-// with components/button while letting every metric follow the density;
-// future components/button styling changes must be mirrored here by hand.
-//
-// Pagination is a callable Go function consuming a components theme
-// observable, returning a stream of layout.Widget. Source is intentionally
-// short and free of opaque configuration — copy it into your own app and
-// modify as needed.
-//
-// No virtualisation, no ellipsis collapse — every page in [1, PageCount]
-// renders.
 package pagination
 
 import (
@@ -48,44 +27,29 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Props configures a Pagination instance. Page is 1-indexed; values outside
-// [1, PageCount] still render but disable both chevrons and no page is
-// highlighted as current. PageCount < 1 renders to zero-sized Dimensions.
+// Page counts from 1, and a Page outside [1, PageCount] marks no page as
+// current. A PageCount below 1 renders to zero-sized Dimensions.
 type Props struct {
 	Page      int
 	PageCount int
 	OnSelect  func(gtx layout.Context, page int)
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave
-	// it nil in normal use: the pagination then shapes its page digits with
-	// the theme's shaper (Typography.Shaper()), which is built once for the
-	// process and shared by every component reading that typography — the
-	// cache lives behind the Typography value, so it survives the copy this
-	// component's map function makes of it. Set it only when this instance
-	// must shape with a different shaper than the theme provides.
-	//
-	// A shaper is not safe to use from two goroutines; Gio lays every
-	// layout.Widget out on the one goroutine that runs the event loop,
-	// which is what makes sharing it correct. See theme/tokens.Typography.Shaper.
+	// Nil shapes the digits with the theme's shaper. Set it only when this
+	// instance must shape with a different shaper than the theme provides.
+	// A shaper is not safe to use from two goroutines; see
+	// theme/tokens.Typography.Shaper.
 	Shaper *text.Shaper
 
-	// Surface is the opaque fill the row stands on. Only the current page
-	// carries a fill of its own, so every other digit and both chevrons are
-	// drawn straight on this, and the platform's label and disabled control
-	// text carry a coverage rather than a colour. The zero value — no
-	// colour — is the window's own plane.
+	// The row stands on this opaque fill. Only the current page carries a fill
+	// of its own, so every other digit and both chevrons are drawn straight on
+	// this, and the platform's label and disabled control text carry a coverage
+	// rather than a colour. The zero value is the window's own plane.
 	Surface color.NRGBA
 }
 
-// Pagination returns an rx.Observable[layout.Widget] that emits a new one
-// whenever any consumed theme token changes. Click handlers fire
-// for the chevrons (when not at the corresponding edge) and for each
-// numbered page button; in all cases OnSelect receives the resulting page
-// number (1-indexed).
+// OnSelect receives the selected page number, counted from 1. A chevron at
+// its edge does not fire.
 func Pagination(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widget] {
-	// Flatten the nested theme observables into a concrete snapshot. The
-	// typography emission supplies both the SystemFont text style and the
-	// theme's cached shaper: the theme owns the typeface.
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
 			rx.CombineLatest5(t.Platform, t.Spacing, t.Radius, t.Typography, t.Density),
@@ -136,16 +100,10 @@ func Pagination(th rx.Observable[theme.Theme], props Props) rx.Observable[layout
 	})
 }
 
-// Render produces a layout.Widget for a pagination row with pre-resolved
-// tokens. Intended for golden-image testing and static demonstrations;
-// production code should use Pagination, which reads both of the
-// parameters below off the theme.
-//
-// title is the SystemFont role's whole text style — typeface, weight,
-// size and line height all reach the shaper — and d is the density the
-// row draws at (every cell is a Density.ControlHeight square, and the
-// chevron symbol scales with it). Pass
-// tokens.DefaultTypography.SystemFont and tokens.Comfortable for the
+// For golden-image tests and static demonstrations; production code should
+// use Pagination, which reads title and d off the theme. title is the
+// SystemFont role's whole text style, and d is the density the row draws at.
+// Pass tokens.DefaultTypography.SystemFont and tokens.Comfortable for the
 // default desktop look.
 func Render(
 	shaper *text.Shaper,
@@ -171,11 +129,8 @@ type resolvedTokens struct {
 	shaper   *text.Shaper     // the theme's shaper; nil in the Render path
 }
 
-// Cell metrics: every pagination control is a Density.ControlHeight square
-// (24 dp Comfortable, 20 dp Compact); the digit centres in the square like
-// an icon-button symbol. The chevron symbol takes icon.Size(d), the density's
-// symbol size (20/19 dp), matching components icon buttons. Cells are adjacent controls separated by S2 gaps, so their hit
-// area stays the cell bounds.
+// Cells are adjacent controls separated by S2 gaps, so their hit area stays
+// the cell bounds.
 
 func drawPagination(
 	gtx layout.Context,
@@ -213,11 +168,7 @@ func clickFor(clicks []widget.Clickable, i int) *widget.Clickable {
 	return &clicks[i]
 }
 
-// pageCellColors answers what one page cell is drawn in. The page the reader
-// is on is the accent fill with the text that reads on an accent fill; a page
-// the control can take the reader to is a link; any other page number is a
-// label. A zero fill is no fill at all: only the current page carries one, so
-// the rest of the row stands on standsOn, which is what each foreground that
+// A zero fill is no fill at all. standsOn is what each foreground that
 // carries a coverage is flattened onto.
 func pageCellColors(current, navigable bool, p tokens.PlatformColors, standsOn color.NRGBA) (fill, fg color.NRGBA) {
 	switch {
@@ -230,9 +181,8 @@ func pageCellColors(current, navigable bool, p tokens.PlatformColors, standsOn c
 	}
 }
 
-// pageCellWidget returns a clickable ControlHeight-square cell rendering
-// page n natively. navigable says a click on this cell goes to page n, which
-// is what makes the digit a link rather than a label.
+// navigable says a click on this cell goes to page n, which is what makes
+// the digit a link rather than a label.
 func pageCellWidget(shaper *text.Shaper, n int, current, navigable bool, click *widget.Clickable, tok resolvedTokens, standsOn color.NRGBA) layout.Widget {
 	bg, fg := pageCellColors(current, navigable, tok.platform, standsOn)
 	title := strconv.Itoa(n)
@@ -256,11 +206,10 @@ func pageCellWidget(shaper *text.Shaper, n int, current, navigable bool, click *
 	}
 }
 
-// drawPageCell paints one page-number cell: a side×side rounded square
-// (radius.Md, components/button's corner) filled with bg where there is one,
-// the digit shaped in the SystemFont role and centred. The digit is never
-// truncated — the square is the control, the digit its symbol, mirroring the
-// icon-button rule rather than the text-button padding rule.
+// Page cells are drawn here rather than through components/button: its
+// Comfortable padding would truncate the digit to a sliver inside a
+// density-sized ControlHeight square. A components/button styling change must
+// be mirrored here by hand; radius.Md is components/button's corner.
 func drawPageCell(gtx layout.Context, shaper *text.Shaper, title string, bg, fg, standsOn color.NRGBA, tok resolvedTokens, side int) layout.Dimensions {
 	if bg.A != 0 {
 		rad := gtx.Dp(unit.Dp(tok.radius.Md))
@@ -268,8 +217,6 @@ func drawPageCell(gtx layout.Context, shaper *text.Shaper, title string, bg, fg,
 		paint.FillShape(gtx.Ops, bg, rrect.Op(gtx.Ops))
 	}
 
-	// The digit stands on the cell's fill, or on the surface where the cell
-	// has none.
 	titleGtx := typeset.WithFill(gtx, surface.Or(bg, standsOn))
 	titleGtx.Constraints.Min = image.Point{}
 	titleGtx.Constraints.Max = image.Pt(side, side)
@@ -293,13 +240,8 @@ func drawPageCell(gtx layout.Context, shaper *text.Shaper, title string, bg, fg,
 	return layout.Dimensions{Size: image.Pt(side, side)}
 }
 
-// chevronCellWidget renders a ControlHeight-square chevron cell whose
-// symbol takes the icon rule, icon.Size(d). pointsRight selects
-// the "next" direction; otherwise the chevron points "prev". A step arrow is
-// a drawn symbol rather than words, so it takes the label's strength; at the
-// edge it cannot step, and takes the platform's disabled control text and
-// registers no click — matching the disabled-control convention used by
-// components/button.
+// A step arrow is a drawn symbol rather than text, so it takes the label's
+// strength.
 func chevronCellWidget(pointsRight bool, click *widget.Clickable, enabled bool, tok resolvedTokens, standsOn color.NRGBA) layout.Widget {
 	fg := vgcolor.Flatten(tok.platform.Label, standsOn)
 	if !enabled {
@@ -325,9 +267,8 @@ func chevronCellWidget(pointsRight bool, click *widget.Clickable, enabled bool, 
 	}
 }
 
-// drawChevron paints a filled triangle centred at (cx, cy) fitting within
-// an sz × sz square. pointsRight selects the apex direction along +X (next)
-// or -X (prev).
+// The triangle is centred at (cx, cy) and fits within an sz × sz square;
+// pointsRight points the apex along +X.
 func drawChevron(gtx layout.Context, cx, cy, sz int, col color.NRGBA, pointsRight bool) {
 	half := float32(sz) / 2
 	quarter := float32(sz) / 4
