@@ -2,9 +2,6 @@ package attachment
 
 import "image"
 
-// Side is the side of its anchor a floating surface is placed on. The
-// developer states the preferred side; [TakeSide] arbitrates it against the
-// available room.
 type Side int
 
 const (
@@ -14,7 +11,6 @@ const (
 	Right
 )
 
-// Opposite is the side across the anchor from s.
 func (s Side) Opposite() Side {
 	switch s {
 	case Top:
@@ -28,12 +24,8 @@ func (s Side) Opposite() Side {
 	}
 }
 
-// Vertical reports whether s is above or below the anchor: the surface is
-// then placed along the vertical axis and shifted along the horizontal one.
 func (s Side) Vertical() bool { return s == Top || s == Bottom }
 
-// Beside is the rectangle of size placed on side of anchor, gap away from it
-// and centred on it along the other axis.
 func Beside(anchor image.Rectangle, size image.Point, side Side, gap int) image.Rectangle {
 	midX := (anchor.Min.X + anchor.Max.X) / 2
 	midY := (anchor.Min.Y + anchor.Max.Y) / 2
@@ -51,10 +43,8 @@ func Beside(anchor image.Rectangle, size image.Point, side Side, gap int) image.
 	return image.Rectangle{Min: at, Max: at.Add(size)}
 }
 
-// SideRoom is how long a surface placed on side of anchor, gap away, may be
-// along the axis it is placed on before it crosses the edge of room: the
-// pixels between the anchor's edge, less the gap, and the room's edge on that
-// side. It is zero where the anchor stands at or past that edge.
+// anchor is in the coordinates room is in. The result is zero where the
+// anchor stands at or past the room's edge on that side.
 func SideRoom(anchor image.Rectangle, side Side, gap int, room image.Rectangle) int {
 	var n int
 	switch side {
@@ -70,12 +60,9 @@ func SideRoom(anchor image.Rectangle, side Side, gap int, room image.Rectangle) 
 	return max(n, 0)
 }
 
-// TakeSide is the side a surface of size takes beside anchor inside room.
-// Placement is preference plus fit: the preferred side is kept while the
-// room holds the surface whole there. Where it does not and the opposite side
-// does, the surface takes the opposite side. Where neither holds it whole, it
-// takes the side with more room, the preferred one when the two are equal,
-// and the caller has it scroll inside itself in the length that side has.
+// anchor is in the coordinates room is in. Where neither side holds the
+// surface whole, the caller has the surface scroll inside itself in the
+// length the side it took has.
 func TakeSide(anchor image.Rectangle, size image.Point, preferred Side, gap int, room image.Rectangle) Side {
 	length := size.Y
 	if !preferred.Vertical() {
@@ -92,10 +79,8 @@ func TakeSide(anchor image.Rectangle, size image.Point, preferred Side, gap int,
 	return preferred
 }
 
-// Inward is the start of a span of length beginning at lo, moved the least
-// distance that brings it inside [roomLo, roomHi]. A span already inside is
-// not moved, and one longer than the room is left where it is, since moving
-// it against one edge only moves what is cut off to the other.
+// A span longer than the room is left where it is, since moving it
+// against one edge only moves what is cut off to the other.
 func Inward(lo, length, roomLo, roomHi int) int {
 	if length > roomHi-roomLo {
 		return lo
@@ -106,10 +91,7 @@ func Inward(lo, length, roomLo, roomHi int) int {
 	return max(lo, roomLo)
 }
 
-// ShiftInward moves r along the axis side does not place it on, by the least
-// distance that brings it inside room less inset at each of that axis's two
-// edges, as [Inward] does. The axis side places it on is left alone: that is
-// [TakeSide]'s.
+// The axis side places r on is left alone: that is [TakeSide]'s.
 func ShiftInward(r image.Rectangle, side Side, room image.Rectangle, inset int) image.Rectangle {
 	if side.Vertical() {
 		x := Inward(r.Min.X, r.Dx(), room.Min.X+inset, room.Max.X-inset)

@@ -21,14 +21,10 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// check is the deterministic sign the badge goldens draw: a tick built from
-// two clip.Stroke lines in a sizePx×sizePx box. Being vector rather than font
-// or SVG rasterisation, it keeps the stored images stable on every machine.
-//
-// Its stroke spans most of the box and is centred on it, both deliberately:
-// the badge reserves the box, so a sign that under-fills it reads as a gap in
-// the line, and one whose stroke is not centred on the box sits off the
-// baseline the text keeps.
+// Being vector rather than font or SVG rasterisation, it keeps the stored
+// images stable on every machine. Its stroke spans most of the box and is
+// centred on it: a sign that under-fills the box reads as a gap in the
+// line, and one off centre sits off the baseline the text keeps.
 func check(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	stroke := float32(gtx.Dp(unit.Dp(1.5)))
@@ -43,24 +39,21 @@ func check(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: stroke}.Op())
 }
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. See components/AGENTS.md.
+// System fonts are off, so the stored images are the same on every
+// machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// goldenInset is the air around the specimen inside its stored image. A badge
-// drawn at the image origin has the image edge on two sides, and an image
-// framed that way cannot show whether the inline box the badge reported is the
-// shape it drew.
+// A badge drawn at the image origin has the image edge on two sides, and
+// an image framed that way cannot show whether the inline box the badge
+// reported is the shape it drew.
 const goldenInset = 12
 
-// onPage paints the whole frame in the platform's content fill and draws w
-// inset inside it. The page is not decoration: a badge captured over the
-// headless window's own clear colour cannot be told from one that painted
-// nothing, and the pixel gates below sample the page as well as the badge.
+// A badge captured over the headless window's own clear colour cannot be
+// told from one that painted nothing, and the pixel gates below sample the
+// page as well as the badge.
 func onPage(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, p.ControlBackground, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -68,10 +61,9 @@ func onPage(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	}
 }
 
-// row lays layout.Widgets out on one line with the S4 stop between them. A badge pads
-// its own content but nothing outside itself, so what separates two of them
-// belongs to whatever sets them, and a stored image of a row has to say which
-// stop it used.
+// A badge pads its own content but nothing outside itself, so what
+// separates two of them belongs to whatever sets them, and a stored image
+// of a row has to say which stop it used.
 func row(ws ...layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, 0, 2*len(ws))
@@ -87,8 +79,6 @@ func row(ws ...layout.Widget) layout.Widget {
 	}
 }
 
-// goldenSchemes is the pair every specimen is recorded in: the platform's
-// two recorded appearances.
 var goldenSchemes = []struct {
 	name string
 	p    tokens.PlatformColors
@@ -97,8 +87,8 @@ var goldenSchemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// goldenStatuses is the whole vocabulary, each carrying its own name as its
-// text so the row reads without a caption under it.
+// Each status has its own name as its text, so the row reads without a
+// caption under it.
 var goldenStatuses = []struct {
 	txt    string
 	status badge.Status
@@ -110,20 +100,18 @@ var goldenStatuses = []struct {
 	{"Info", badge.Info},
 }
 
-// goldenSize is an image comfortably larger than a row of badges, so the
-// stored image carries the page around the text as well as the text.
+// Larger than a row of badges, so the stored image holds the page around
+// the text as well as the text.
 var goldenSize = image.Pt(420, 44)
 
-// badgeStyle is the type role a Comfortable badge is set in, asked of the component
-// rather than named, so a test cannot claim a size the badge does not draw.
+// Asked of the component rather than named, so a test cannot claim a size
+// the badge does not draw.
 func badgeStyle() tokens.TextStyle {
 	return badge.Style(tokens.DefaultTypography, tokens.Comfortable)
 }
 
-// TestBadgeGolden records the five side by side in both appearances: the
-// platform's four status colours and its grey, each filled under white.
-// Two images, where there were six — a badge is drawn in the platform's system
-// colour whatever it stands on, so there is no surface to vary.
+// A badge is drawn in the platform's system colour whatever it stands on,
+// so there is no surface to vary.
 func TestBadgeGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, sc := range goldenSchemes {
@@ -140,9 +128,6 @@ func TestBadgeGolden(t *testing.T) {
 	}
 }
 
-// TestUtterancesGolden records the three things a badge can say, at one
-// status, so the images show what a single structure means: a word, a count and
-// a sign at the same weight, in the same colour, on the same line.
 func TestUtterancesGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, sc := range goldenSchemes {
@@ -163,10 +148,6 @@ func TestUtterancesGolden(t *testing.T) {
 	}
 }
 
-// TestDismissGolden records the close mark through the states the pointer puts
-// it in. The mark's region takes the platform's hover overlay and then its
-// press overlay, so the three tiles show it coming forward — darkening in the
-// light appearance and lightening in the dark one.
 func TestDismissGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	states := []struct {
@@ -190,8 +171,8 @@ func TestDismissGolden(t *testing.T) {
 	}
 }
 
-// TestCompactGolden records the badge at Compact beside nothing else. The badge
-// ignores density, so the image shows the type of the Comfortable badge.
+// The badge ignores density, so the image shows the type of the
+// Comfortable badge.
 func TestCompactGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badge.Style(tokens.DefaultTypography, tokens.Compact)
@@ -204,8 +185,7 @@ func TestCompactGolden(t *testing.T) {
 		onPage(tokens.PlatformLight, row(ws...)))
 }
 
-// measure lays a layout.Widget out at one pixel per dp in a generous box and reports
-// what it drew, which is the only honest way to ask a component its height.
+// Laying a component out is the only honest way to ask it its height.
 func measure(t *testing.T, w layout.Widget) image.Point {
 	t.Helper()
 	var ops op.Ops
@@ -217,10 +197,10 @@ func measure(t *testing.T, w layout.Widget) image.Point {
 	return w(gtx).Size
 }
 
-// drawnLine is the height the text draws at in style: the role's line box, or
-// the face's own ascent plus descent where that is taller. Roboto at 11 sp
-// draws a 14 px line, over the Small system font role's 13 dp line box. An
-// empty text draws no line, so the answer is the line box.
+// The role's line box, or the face's own ascent plus descent where that
+// is taller: Roboto at 11 sp draws a 14 px line, over the Small system
+// font role's 13 dp line box. An empty text draws no line, so the answer
+// is the line box.
 func drawnLine(t *testing.T, shaper *text.Shaper, style tokens.TextStyle, txt string) int {
 	t.Helper()
 	box := int(style.LineHeight)
@@ -233,9 +213,6 @@ func drawnLine(t *testing.T, shaper *text.Shaper, style tokens.TextStyle, txt st
 	return max(box, line)
 }
 
-// TestHeightIsTheLineBoxAndNothingElse is the ruling in one assertion: a badge
-// is as tall as its type's line box, at every density, whatever it says. There
-// is no padding term, no floor and no control height anywhere in the number.
 func TestHeightIsTheLineBoxAndNothingElse(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, d := range []struct {
@@ -269,10 +246,6 @@ func TestHeightIsTheLineBoxAndNothingElse(t *testing.T) {
 	}
 }
 
-// TestABadgeIsLighterThanAnyControl is the other half of the same ruling,
-// measured against the family it is off: whatever it says and at whichever
-// density, a badge draws well under the control height of the densest mode
-// this system has.
 func TestABadgeIsLighterThanAnyControl(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, d := range []tokens.Density{tokens.Comfortable, tokens.Compact} {
@@ -286,9 +259,6 @@ func TestABadgeIsLighterThanAnyControl(t *testing.T) {
 	}
 }
 
-// TestStyleIsTheSmallSystemFontAtEveryDensity pins the package doc: the badge
-// ignores density, so Style returns the Small system font role at Comfortable
-// and at Compact.
 func TestStyleIsTheSmallSystemFontAtEveryDensity(t *testing.T) {
 	typo := tokens.DefaultTypography
 	if got := badge.Style(typo, tokens.Comfortable); got != typo.SmallSystemFont {
@@ -299,8 +269,6 @@ func TestStyleIsTheSmallSystemFontAtEveryDensity(t *testing.T) {
 	}
 }
 
-// TestBadgeIsSizedToItsContent: a badge is a run of text and a run of text does
-// not stretch. A badge that filled its box would be a banner.
 func TestBadgeIsSizedToItsContent(t *testing.T) {
 	shaper := defaultShaper(t)
 	render := func(txt string) layout.Widget {
@@ -318,9 +286,6 @@ func TestBadgeIsSizedToItsContent(t *testing.T) {
 	}
 }
 
-// TestTheSignCostsTheLineBoxAndOneStop pins the geometry the package doc
-// states for the sign: it is the text's own line box, and it leads the text
-// across the spacing scale's S1 stop.
 func TestTheSignCostsTheLineBoxAndOneStop(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badgeStyle()
@@ -341,10 +306,8 @@ func TestTheSignCostsTheLineBoxAndOneStop(t *testing.T) {
 	}
 }
 
-// TestTheCloseMarkCostsHalfTheLineBoxAndOneStop pins the other end: the mark
-// is half the line box, one S1 stop after the text, and it does not make the
-// badge taller. What it costs the badge in width is the drawn mark only — the
-// 24 dp target under it is slop and belongs to no layout.
+// The 24 dp target under the close mark is slop and belongs to no layout,
+// so the mark costs the badge its drawn width only.
 func TestTheCloseMarkCostsHalfTheLineBoxAndOneStop(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badgeStyle()
@@ -368,9 +331,6 @@ func TestTheCloseMarkCostsHalfTheLineBoxAndOneStop(t *testing.T) {
 	}
 }
 
-// TestThePointerIsVisibleOnTheCloseMark is the acknowledgement in pixels: the
-// three tiles TestDismissGolden stores must differ from each other, or the one
-// thing on a badge that answers a pointer answers it invisibly.
 func TestThePointerIsVisibleOnTheCloseMark(t *testing.T) {
 	shaper := defaultShaper(t)
 	for _, sc := range goldenSchemes {
@@ -394,9 +354,6 @@ func TestThePointerIsVisibleOnTheCloseMark(t *testing.T) {
 	}
 }
 
-// TestTheBodyTakesNoPointerState is the ruling's other side: a badge is read,
-// not used, so nothing about its text moves when the pointer is on the mark.
-// Only the mark's own pixels may change.
 func TestTheBodyTakesNoPointerState(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badgeStyle()
@@ -420,8 +377,6 @@ func TestTheBodyTakesNoPointerState(t *testing.T) {
 	}
 }
 
-// dimensions is [measure] when the whole answer is wanted rather than the size
-// — the baseline included, which is the point of the tests below.
 func dimensions(t *testing.T, w layout.Widget) layout.Dimensions {
 	t.Helper()
 	var ops op.Ops
@@ -433,14 +388,6 @@ func dimensions(t *testing.T, w layout.Widget) layout.Dimensions {
 	return w(gtx)
 }
 
-// TestTheBadgeReportsItsTextsBaseline is the fix for a row that could not be
-// set on one line: layout.Baseline aligns on Dimensions.Baseline, a badge that
-// reports zero there is aligned by its box instead, and a badge whose box is
-// the line box while the text beside it is set in a larger role lands a few
-// pixels off the line it belongs on.
-//
-// A symbol badge reports none on purpose. A sign has no baseline to offer, and
-// zero is what Gio reads as "align me by my box".
 func TestTheBadgeReportsItsTextsBaseline(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badgeStyle()
@@ -453,10 +400,8 @@ func TestTheBadgeReportsItsTextsBaseline(t *testing.T) {
 		t.Errorf("a badge with a txt %d dp tall reports baseline %d, which is at or above its own top edge",
 			hasText.Size.Y, hasText.Baseline)
 	}
-	// The baseline is measured up from the bottom, and the text fills the
-	// badge's whole height, so the two are the same number by construction —
-	// which is the claim: the badge passes on what the shaper told it rather
-	// than inventing a line of its own.
+	// The text fills the badge's whole height, so the two are the same number
+	// by construction: the badge passes on what the shaper told it.
 	if got, want := hasText.Baseline, typesetBaseline(t, shaper, style, "Popular"); got != want {
 		t.Errorf("the badge reports baseline %d and its own typesetting reports %d", got, want)
 	}
@@ -467,8 +412,6 @@ func TestTheBadgeReportsItsTextsBaseline(t *testing.T) {
 	}
 }
 
-// typesetBaseline is what the text alone reports, laid out the way the badge
-// lays it out.
 func typesetBaseline(t *testing.T, shaper *text.Shaper, style tokens.TextStyle, txt string) int {
 	t.Helper()
 	var ops op.Ops
@@ -481,12 +424,10 @@ func typesetBaseline(t *testing.T, shaper *text.Shaper, style tokens.TextStyle, 
 		unit.Sp(style.Size), txt, op.CallOp{}).Baseline
 }
 
-// onCard paints the frame in the platform's box fill and draws w inset in it.
-// It is the page the measuring tests use, and it is not the content's: in the
-// light appearance the content's fill and the foreground a filled badge knocks
-// out are the same white, so a measurement taken over the content cannot tell
-// the sign from the page around it. The box fill is neither, in both
-// appearances.
+// Not the content's fill: in the light appearance the content's fill and
+// the foreground a filled badge knocks out are the same white, so a
+// measurement over the content cannot tell the sign from the page. The
+// box fill is neither, in both appearances.
 func onCard(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, p.CardFill, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -494,14 +435,11 @@ func onCard(p tokens.PlatformColors, w layout.Widget) layout.Widget {
 	}
 }
 
-// sameColour reports whether two colours are the same within one step of the
-// rounding Gio's paint pipeline does on the way to the framebuffer and back:
-// a fill handed in as sRGB is converted to linear light and back, and an
-// opaque channel comes out of that round trip up to two 255ths from where it
-// went in. Measured on the platform's own system colours — systemBlue's
-// #0088ff paints as #0288ff — so a sampler that demanded equality would be
-// pinning the round trip rather than the colour. The centre pixel of a 13 px
-// disc lands one 255th further off.
+// Within one step of Gio's paint rounding: a fill handed in as sRGB is
+// converted to linear light and back, and an opaque channel comes out of
+// that round trip up to two 255ths from where it went in. Measured on the
+// platform's own system colours: systemBlue's #0088ff paints as #0288ff.
+// The centre pixel of a 13 px disc lands one 255th further off.
 func sameColour(a, b color.NRGBA) bool {
 	const tol = 3
 	d := func(x, y uint8) bool {
@@ -513,21 +451,15 @@ func sameColour(a, b color.NRGBA) bool {
 	return d(a.R, b.R) && d(a.G, b.G) && d(a.B, b.B) && d(a.A, b.A)
 }
 
-// badgePixel samples one pixel of a badge captured over the page, addressed
-// from the badge's own top-left corner rather than the image's.
+// Addressed from the badge's own top-left corner rather than the image's.
 func badgePixel(t *testing.T, img *image.RGBA, dx, dy int) color.NRGBA {
 	t.Helper()
 	c := img.RGBAAt(goldenInset+dx, goldenInset+dy)
 	return color.NRGBA{R: c.R, G: c.G, B: c.B, A: c.A}
 }
 
-// TestAWordedBadgeIsDrawnInItsFill is the structure in pixels: the fill is there,
-// it is the platform's system colour for the status, it is inset from the
-// text by the padding stop, it stops at the badge's own reported edge, and
-// its corner is cut.
-//
-// Sampled rather than diffed because what is being asserted is which colour
-// landed where, and a pixel count cannot say that.
+// Sampled rather than diffed because what is being asserted is which
+// colour landed where, and a pixel count cannot say that.
 func TestAWordedBadgeIsDrawnInItsFill(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badgeStyle()
@@ -558,8 +490,8 @@ func TestAWordedBadgeIsDrawnInItsFill(t *testing.T) {
 				t.Errorf("%s %s: the pixel after the badge's right edge is %v, want the page %v — the fill overruns the box the badge reported",
 					sc.name, st.txt, got, page)
 			}
-			// The corner is cut, which is the silhouette half of telling a
-			// badge from a chip: a square fill here would be the other one.
+			// The corner is cut, which is the silhouette half of telling a badge
+			// from a chip: a square fill here would be the chip.
 			if got := badgePixel(t, img, 0, 0); sameColour(got, fill) {
 				t.Errorf("%s %s: the badge's top-left pixel is the fill — the fill is not rounded",
 					sc.name, st.txt)
@@ -568,10 +500,6 @@ func TestAWordedBadgeIsDrawnInItsFill(t *testing.T) {
 	}
 }
 
-// TestASymbolBadgeStandsBare is the exception the ruling carved out: the
-// invariant is that hue is never the badge's only channel, and a sign already
-// carries its meaning in its shape, so a symbol badge is drawn in no fill and no
-// padding. Its whole box is the page it stands on, plus the sign.
 func TestASymbolBadgeStandsBare(t *testing.T) {
 	shaper := defaultShaper(t)
 	style := badgeStyle()

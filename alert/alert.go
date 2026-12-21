@@ -1,37 +1,3 @@
-// Package alert provides the alert: the status signal for a situation — a
-// rounded box with a leading status icon, a Title, and an arbitrary Body
-// layout.Widget, standing in the page flow until the situation resolves. It
-// holds words about the situation, never a control: an action on the
-// situation stands beside the alert. The statuses are Info, Success, Warning
-// and Error; an alert given no status is Info.
-//
-// Alert is a callable Go function consuming a components theme observable,
-// returning a stream of layout.Widget. Source is intentionally short and
-// free of opaque configuration — copy it into your own app and modify as
-// needed.
-//
-// All four statuses draw the same right-pointing chevron symbol, differing
-// only in colour; the per-status icon set arrives with components/icon.
-//
-// Colour: every one of the platform's own names. The box stands on the
-// content's fill — controlBackgroundColor — inside a separatorColor
-// hairline, its title in labelColor, and the status is carried by the
-// symbol alone, in the platform's system colour for it: systemGreen,
-// systemOrange, systemRed, systemBlue. There is no tinted box and no
-// knocked-out foreground: an in-flow box on this platform is the fill it
-// stands on with a hairline around it, and the colour that says which
-// status this is belongs to the mark, not to the field behind the words.
-//
-// Info is systemBlue and not the accent: an informational box that wore the
-// accent would say whatever colour the user had chosen in System Settings,
-// and under a red accent it would say "error" more loudly than an alert
-// indicating Error does.
-//
-// The banner takes the width it is given and the height its content
-// needs, clamped into the height its slot allows: an alert standing in a
-// page flow is as deep as the words in it, and an alert given an exact box
-// still fills that box. A title is one line; a Body of arbitrary depth
-// carries the rest.
 package alert
 
 import (
@@ -56,8 +22,7 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Status is the status the alert indicates. The zero value is Info: an
-// alert given no status is Info.
+// The zero value is Info.
 type Status int
 
 const (
@@ -67,39 +32,27 @@ const (
 	Error
 )
 
-// Props configures an Alert. Title may be empty (the title row is omitted);
-// Body may be nil (only the icon and title render).
+// An empty Title omits the title row; a nil Body draws only the icon and the title.
 type Props struct {
 	Status Status
 	Title  string
 	Body   layout.Widget
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave
-	// it nil in normal use: the alert then shapes its title with the theme's
-	// shaper (Typography.Shaper()), which is built once for the process and
-	// shared by every component reading that typography — the cache lives
-	// behind the Typography value, so it survives the copy this component's
-	// map function makes of it. Set it only when this instance must shape
-	// with a different shaper than the theme provides.
+	// Nil shapes the title with the theme's shaper. Set it only when this
+	// instance must shape with a different shaper than the theme provides.
 	//
 	// A shaper is not safe to use from two goroutines; Gio lays every
 	// layout.Widget out on the one goroutine that runs the event loop,
-	// which is what makes sharing it correct. See theme/tokens.Typography.Shaper.
+	// which is what makes sharing it correct.
 	Shaper *text.Shaper
 
-	// Surface is the opaque fill the box stands on. Its hairline is painted
-	// as a shape the box's own fill is inset inside, so the platform's
-	// separator — a coverage rather than a colour — lands on this. The zero
-	// value — no colour — is the window's own plane.
+	// The hairline is painted as a shape the box's own fill is inset inside,
+	// so the platform's separator, a coverage rather than a colour, lands on
+	// this fill. The zero value is the window background.
 	Surface color.NRGBA
 }
 
-// Alert returns an rx.Observable[layout.Widget] that emits a new one
-// whenever any consumed theme token changes.
 func Alert(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widget] {
-	// Flatten the nested theme observables into a concrete snapshot. The
-	// typography emission supplies both the Headline text style and the
-	// theme's cached shaper: the theme owns the typeface.
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
 			rx.CombineLatest4(t.Platform, t.Spacing, t.Radius, t.Typography),
@@ -117,8 +70,6 @@ func Alert(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 	})
 	return rx.Defer(func() rx.Observable[layout.Widget] {
 		return rx.Map(resolved, func(tok resolvedTokens) layout.Widget {
-			// Props.Shaper is an explicit override; the theme's shaper is
-			// the default.
 			shaper := props.Shaper
 			if shaper == nil {
 				shaper = tok.shaper
@@ -130,15 +81,9 @@ func Alert(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 	})
 }
 
-// Render produces a layout.Widget for an alert with pre-resolved tokens.
-// Intended for golden-image testing and static demonstrations; production
-// code should use Alert, which reads the shaper and the same text style
-// off the theme.
-//
-// title is the Headline role's whole text style — typeface, weight,
-// size and line height all reach the shaper, exactly as they do on the
-// live path. Pass tokens.DefaultTypography.Headline for the default
-// desktop look. There is no density parameter: an alert is a surface
+// Golden-image tests and static demonstrations call it; production code
+// calls Alert. Pass tokens.DefaultTypography.Headline as title for the
+// default desktop look. There is no density parameter: an alert is a surface
 // sized by its content, not a control.
 func Render(
 	shaper *text.Shaper,
@@ -157,8 +102,8 @@ type resolvedTokens struct {
 	platform tokens.PlatformColors
 	spacing  tokens.SpacingScale
 	radius   tokens.RadiusScale
-	title    tokens.TextStyle // the Headline role: typeface, weight, size, line height
-	shaper   *text.Shaper     // the theme's shaper; nil in the Render path
+	title    tokens.TextStyle
+	shaper   *text.Shaper // nil in the Render path
 }
 
 const iconDp = 20
@@ -174,8 +119,8 @@ func drawAlert(gtx layout.Context, shaper *text.Shaper, props Props, colors toke
 	edge := vgcolor.Flatten(colors.Separator, surface.Or(props.Surface, colors.WindowBackground))
 
 	// The content is measured before the box is filled, so the fill can
-	// be laid under the depth the words actually took. Recording it keeps
-	// the paint order the reader sees: fill first, words over it.
+	// take the depth the text took. Recording it keeps the paint order:
+	// fill first, text over it.
 	rec := op.Record(gtx.Ops)
 	inner := layout.UniformInset(unit.Dp(sp.S4)).Layout(typeset.WithFill(gtx, bg), func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
@@ -187,16 +132,13 @@ func drawAlert(gtx layout.Context, shaper *text.Shaper, props Props, colors toke
 	content := rec.Stop()
 
 	size := image.Pt(gtx.Constraints.Max.X, min(max(inner.Size.Y, gtx.Constraints.Min.Y), gtx.Constraints.Max.Y))
-	// The hairline is what separates the box from the page: the box stands on
-	// the same fill the content does, which is the platform's answer for
-	// something set in the flow rather than floating over it.
+	// An in-flow box on this platform is the fill it stands on with a
+	// hairline around it, and the colour that says which status this is
+	// belongs to the symbol, not to the field behind the text.
 	//
-	// Drawn as two fills rather than as a stroke, which is the idiom
-	// components/input draws a field's edge by. A stroke is centred on its
-	// path, so a one-dp line laid on the box's own edge spends half its
-	// coverage outside the box: the separator, black at a tenth, reached a
-	// white page as two rows of half coverage where one whole row was owed,
-	// and the box read as having no edge at all. Filling the box in the
+	// Two fills rather than a stroke: a stroke is centred on its path, so a
+	// one-dp line on the box's own edge reached a white page as two rows of
+	// half coverage, and the box showed no edge. Filling the box in the
 	// separator and the inset box in the fill lands the hairline on whole
 	// pixels at the coverage the platform recorded.
 	edgePx := max(gtx.Dp(1), 1)
@@ -213,9 +155,8 @@ func drawAlert(gtx layout.Context, shaper *text.Shaper, props Props, colors toke
 	return layout.Dimensions{Size: size}
 }
 
-// iconWidget renders the status icon — a right-pointing filled chevron —
-// into a fixed sizeDp square. All four statuses share this chevron shape
-// and differentiate by colour only.
+// All four statuses share this chevron shape and differ by colour only;
+// the per-status icon set arrives with components/icon.
 func iconWidget(sizeDp float32, col color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		sz := gtx.Dp(unit.Dp(sizeDp))
@@ -246,7 +187,7 @@ func contentColumn(shaper *text.Shaper, props Props, colors tokens.PlatformColor
 func titleWidget(shaper *text.Shaper, title string, fg color.NRGBA, style tokens.TextStyle) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		// SemiBold is the fallback so the title keeps its emphasis against
-		// the body when style carries only a size.
+		// the body when style gives only a size.
 		return typeset.TextWeight(gtx, shaper, title, style, fg, 1, font.SemiBold)
 	}
 }
@@ -266,14 +207,13 @@ func drawChevron(gtx layout.Context, cx, cy, sz int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Outline{Path: p.End()}.Op())
 }
 
-// Mark is the colour of the alert's leading symbol: the platform's system
-// colour for the status, which is the only place on an alert the status is
-// carried. All four are system colours — Info included — so all four flip
-// with the appearance and none of them follows the accent.
+// Info is systemBlue and not the accent: an informational box in the
+// accent would show whatever colour the user chose in System Settings,
+// and under a red accent it would say "error" more loudly than an Error
+// alert does.
 //
-// It is exported because what is set beside an alert — a test measuring the
-// pairing, a host drawing its own mark to match — needs the answer the alert
-// drew with, and re-deriving it at the call site is how two answers appear.
+// It is exported so that what is set beside an alert uses the colour the
+// alert drew with: re-deriving it at the call site is how two answers appear.
 func Mark(p tokens.PlatformColors, s Status) color.NRGBA {
 	switch s {
 	case Error:

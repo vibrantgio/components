@@ -9,16 +9,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The badge's colours, pinned by the platform's own names rather than
-// measured. Nothing here is derived: a status is a system colour, the
-// foreground on it is the one the platform pairs with a filled control, and
-// Neutral is the platform's grey. So what a test can hold is which name
-// landed where, and that the five stay five.
+// Nothing here is derived, so what a test can hold is which platform
+// name landed where, and that the five stay five.
 
-// TestEveryStatusIsThePlatformsColourForIt is the table the package doc
-// states, read off both recorded appearances. A badge that reached for the
-// wrong system colour — systemYellow for Warning, say, where the platform
-// paints systemOrange — passes every geometry test in this package.
+// A badge that took the wrong system colour, systemYellow for Warning
+// where the platform paints systemOrange, passes every geometry test in
+// this package.
 func TestEveryStatusIsThePlatformsColourForIt(t *testing.T) {
 	for _, sc := range goldenSchemes {
 		for _, tc := range []struct {
@@ -39,9 +35,6 @@ func TestEveryStatusIsThePlatformsColourForIt(t *testing.T) {
 	}
 }
 
-// TestAFilledBadgeReadsInTheForegroundThePlatformPairsWithAFill: the content
-// of a badge with text or a count is alternateSelectedControlTextColor and does
-// not vary with the status, because the platform's own badge does not.
 func TestAFilledBadgeReadsInTheForegroundThePlatformPairsWithAFill(t *testing.T) {
 	for _, sc := range goldenSchemes {
 		want := sc.p.AlternateSelectedControlText
@@ -51,11 +44,6 @@ func TestAFilledBadgeReadsInTheForegroundThePlatformPairsWithAFill(t *testing.T)
 	}
 }
 
-// TestABareSignIsTheSystemColourItself is the symbol utterance's half of the
-// same table: standing bare there is no fill to knock white out of, so the
-// sign is the system colour. Neutral has none, so it takes the platform's
-// secondary label — the strength the platform gives a word that is not the
-// subject.
 func TestABareSignIsTheSystemColourItself(t *testing.T) {
 	for _, sc := range goldenSchemes {
 		for _, st := range goldenStatuses {
@@ -70,10 +58,8 @@ func TestABareSignIsTheSystemColourItself(t *testing.T) {
 	}
 }
 
-// TestTheFiveStayFive is what makes a set of badges a set: no two of the five
-// resolve to one colour in either appearance, filled or bare. Hue is the one
-// channel that separates them once the shape is the same, so a collision here
-// is two statuses a reader cannot tell apart.
+// Hue is the one channel that separates the five once the shape is the
+// same, so a collision here is two statuses a reader cannot tell apart.
 func TestTheFiveStayFive(t *testing.T) {
 	for _, sc := range goldenSchemes {
 		for _, get := range []struct {

@@ -19,9 +19,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// live subscribes to a badge observable and returns the layout.Widget it emitted. A
-// static theme emits once synchronously, so the subscription is finished by
-// the time Wait returns.
+// A static theme emits once synchronously, so the subscription is
+// finished by the time Wait returns.
 func live(t *testing.T, props badge.Props) layout.Widget {
 	t.Helper()
 	if props.Shaper == nil {
@@ -45,10 +44,8 @@ func live(t *testing.T, props badge.Props) layout.Widget {
 	return w
 }
 
-// driver lays a layout.Widget out against a router, one frame per call, and
-// hands back the dimensions it reported. Clicked has to run inside the frame
-// that processes the events, which is why every assertion below drives a frame
-// rather than querying it.
+// Clicked has to run inside the frame that processes the events, which is
+// why every assertion below drives a frame rather than querying it.
 func driver(w layout.Widget, r *gioinput.Router, size image.Point) func() layout.Dimensions {
 	ops := new(op.Ops)
 	return func() layout.Dimensions {
@@ -65,7 +62,6 @@ func driver(w layout.Widget, r *gioinput.Router, size image.Point) func() layout
 	}
 }
 
-// press queues a click at one point.
 func press(r *gioinput.Router, x, y int) {
 	pos := f32.Pt(float32(x), float32(y))
 	r.Queue(
@@ -74,11 +70,8 @@ func press(r *gioinput.Router, x, y int) {
 	)
 }
 
-// TestTheBadgeReportsItsTextAndTheMarkHitsTheFloor is the pointer-target
-// contract: the component measures the text it drew, while what the pointer may
-// land on around the close mark is the 24 dp AA floor centred on it. The click
-// below is outside the drawn badge on the y axis and inside the mark's slop,
-// the only place the two can be told apart.
+// The click below is outside the drawn badge on the y axis and inside the
+// mark's slop, the only place the two can be told apart.
 func TestTheBadgeReportsItsTextAndTheMarkHitsTheFloor(t *testing.T) {
 	var dismissed int
 	w := live(t, badge.Props{
@@ -99,9 +92,9 @@ func TestTheBadgeReportsItsTextAndTheMarkHitsTheFloor(t *testing.T) {
 		t.Fatalf("badge measured %d px wide at a 300 px constraint: a badge is sized to its content", dims.Size.X)
 	}
 
-	// The mark's drawn square ends at the badge's trailing edge, and its
-	// target overhangs by (24 − 8)/2 = 8 px on every side, so a press two
-	// pixels below the badge's own box lands in the slop and nowhere else.
+	// The mark's drawn square ends at the badge's trailing edge and its
+	// target overhangs it on every side, so a press two pixels below the
+	// badge's own box lands in the slop and nowhere else.
 	press(r, dims.Size.X-lineBox/4, dims.Size.Y+2)
 	drive()
 	if dismissed != 1 {
@@ -109,9 +102,6 @@ func TestTheBadgeReportsItsTextAndTheMarkHitsTheFloor(t *testing.T) {
 	}
 }
 
-// TestAClickAwayFromTheMarkIsNotADismissal is the same contract read the other
-// way: the badge's own text takes no pointer input, so a press on the text
-// reaches nothing. A badge whose whole box was clickable would be a control.
 func TestAClickAwayFromTheMarkIsNotADismissal(t *testing.T) {
 	var dismissed int
 	w := live(t, badge.Props{
@@ -131,9 +121,6 @@ func TestAClickAwayFromTheMarkIsNotADismissal(t *testing.T) {
 	}
 }
 
-// TestABadgeWithoutDismissTakesNoInput: a badge with a nil OnDismiss draws no
-// mark and registers no pointer area, so nothing anywhere in its box — or in
-// the air a target would have overhung — answers a press.
 func TestABadgeWithoutDismissTakesNoInput(t *testing.T) {
 	plain := live(t, badge.Props{Text: "Popular", Status: badge.Info})
 	var dismissed int
@@ -162,10 +149,6 @@ func TestABadgeWithoutDismissTakesNoInput(t *testing.T) {
 	}
 }
 
-// TestOneDoubleClickIsOneDismissal drains the clickable to empty and reports
-// once. Two clicks in one frame on a mark whose text the caller is about to
-// take away must not fire twice, and the second must not be left queued to
-// fire on the frame after that.
 func TestOneDoubleClickIsOneDismissal(t *testing.T) {
 	var dismissed int
 	w := live(t, badge.Props{
@@ -190,9 +173,6 @@ func TestOneDoubleClickIsOneDismissal(t *testing.T) {
 	}
 }
 
-// TestTheLiveBadgeDrawsWhatRenderDraws is the seam between the two paths: the
-// live path and the pure one report the same box for the same badge, so a
-// caller measuring one has measured the other.
 func TestTheLiveBadgeDrawsWhatRenderDraws(t *testing.T) {
 	shaper := defaultShaper(t)
 	pure := measure(t, badge.Render(shaper, "Popular", nil, badge.Success,
@@ -205,10 +185,6 @@ func TestTheLiveBadgeDrawsWhatRenderDraws(t *testing.T) {
 	}
 }
 
-// TestEachBadgeNamesItself is the screen-reader contract, and the reason the
-// badge scopes its own area: a semantic label attaches to the innermost area
-// around it, so two badges laid out side by side must come back as two named
-// nodes rather than one label overwriting the other on whatever encloses them.
 func TestEachBadgeNamesItself(t *testing.T) {
 	first := live(t, badge.Props{Text: "Popular", Status: badge.Info})
 	second := live(t, badge.Props{Text: "Deprecated", Status: badge.Warning,

@@ -9,9 +9,6 @@ import (
 	"github.com/vibrantgio/components/attachment"
 )
 
-// TestAvailableRoomUnsetIsUnbounded reads the value a caller reads where no
-// window set the room: a rectangle wide enough to place any annotation as no
-// available room does; and the room a window set, moved into a child.
 func TestAvailableRoomUnsetIsUnbounded(t *testing.T) {
 	gtx := layout.Context{}
 	r := attachment.AvailableRoom(gtx)

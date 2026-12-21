@@ -8,8 +8,6 @@ import (
 	"gioui.org/op"
 )
 
-// recordRoom adds a callback to the Surfaces set on gtx that appends the
-// area it is called with, and name, to got.
 func recordRoom(gtx layout.Context, name string, got *[]string, rooms *[]image.Rectangle) {
 	s := surfacesFrom(gtx)
 	s.draws = append(s.draws, func(_ layout.Context, room image.Rectangle) {
@@ -18,9 +16,6 @@ func recordRoom(gtx layout.Context, name string, got *[]string, rooms *[]image.R
 	})
 }
 
-// TestAvailableRoomAtMovesTheSurfaces sets a Surfaces, moves it to a child at an
-// offset with AvailableRoomAt, records a callback in the child, and places the
-// outer Surfaces: the callback is called with the area moved by the offset.
 func TestAvailableRoomAtMovesTheSurfaces(t *testing.T) {
 	gtx := layout.Context{Ops: new(op.Ops)}
 	gtx, outer := WithSurfaces(gtx)
@@ -37,9 +32,6 @@ func TestAvailableRoomAtMovesTheSurfaces(t *testing.T) {
 	}
 }
 
-// TestPlaceSurfacesUnderASetSurfacesAddsToIt places a Surfaces with a context
-// that has another Surfaces set: nothing is called, the callbacks are added
-// to the other in order, and they are called with the area it is placed in.
 func TestPlaceSurfacesUnderASetSurfacesAddsToIt(t *testing.T) {
 	gtx := layout.Context{Ops: new(op.Ops)}
 	gtx, outer := WithSurfaces(gtx)

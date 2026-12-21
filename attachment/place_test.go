@@ -7,7 +7,6 @@ import (
 	"github.com/vibrantgio/components/attachment"
 )
 
-// TestTakeSide places a 40×30 surface beside an anchor in a 200×200 room.
 func TestTakeSide(t *testing.T) {
 	room := image.Rect(0, 0, 200, 200)
 	size := image.Pt(40, 30)
@@ -29,8 +28,6 @@ func TestTakeSide(t *testing.T) {
 		}
 	}
 
-	// A surface taller than both sides takes the side with more room, and
-	// the preferred one when the two are equal.
 	tall := image.Pt(40, 150)
 	if got := attachment.TakeSide(image.Rect(80, 60, 120, 80), tall, attachment.Top, 4, room); got != attachment.Bottom {
 		t.Errorf("taller than both sides, more room below: took %v, want Bottom", got)
@@ -43,8 +40,6 @@ func TestTakeSide(t *testing.T) {
 	}
 }
 
-// TestShiftInward moves a surface across the axis it is not placed on, and
-// leaves one longer than the room where it is.
 func TestShiftInward(t *testing.T) {
 	room := image.Rect(0, 0, 200, 200)
 	r := attachment.Beside(image.Rect(0, 100, 20, 120), image.Pt(60, 30), attachment.Bottom, 4)

@@ -27,28 +27,17 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Status is the status a badge indicates, or [Neutral] for none. The five
-// differ in hue and in nothing else: same type, same box, same structure.
-// There is no emphasis axis — see the package doc.
 type Status uint8
 
 const (
-	// Neutral is the plain category word, and the zero value: a badge
-	// given no status is Neutral, naming a kind rather than reporting a
-	// status. It is the one value the platform has no status colour for,
-	// so it is drawn in the platform's grey instead.
+	// The zero value: a badge given no status is Neutral.
 	Neutral Status = iota
-	// Success, Warning, Error and Info are the four statuses, each in the
-	// platform's system colour for it.
 	Success
 	Warning
 	Error
 	Info
 )
 
-// systemColor is the platform's colour for the status: systemGreen,
-// systemOrange, systemRed and systemBlue for the four, systemGray for
-// [Neutral], which the platform gives no status colour of its own.
 func (status Status) systemColor(p tokens.PlatformColors) color.NRGBA {
 	switch status {
 	case Success:
@@ -63,53 +52,33 @@ func (status Status) systemColor(p tokens.PlatformColors) color.NRGBA {
 	return p.SystemGray
 }
 
-// CloseHitDp is the side of the pointer target the close mark claims, in
-// dp, centred on the mark and free to overhang the badge.
-//
-// It is larger than the mark is drawn, because a mark a few dp across is not
-// something a pointer can be asked to land on, and small enough not to reach
-// into whatever is set beside a badge.
+// In dp, centred on the close mark and free to overhang the badge. It is
+// larger than the mark is drawn, because a mark a few dp across is not
+// something a pointer can be asked to land on, and small enough not to
+// reach into whatever is set beside a badge.
 const CloseHitDp = 24
 
-// closeStrokeDp is the width of each of the close mark's two strokes, in dp.
-// It is scaled rather than rounded to whole pixels: an axis-aligned line lands
-// on whole pixels and reads at exactly its weight, while an x is two diagonals
-// and is anti-aliased at any width. Measured on an 11 sp medium-weight
+// Scaled rather than rounded to whole pixels: an x is two diagonals and
+// is anti-aliased at any width. Measured on an 11 sp medium-weight
 // specimen at 1x, 1.25 dp lands the Medium face's stems between a whole
 // pixel's over- and under-weight.
 const closeStrokeDp = 1.25
 
-// Symbol is the painter a badge draws its sign with: it fills a sizePx×sizePx
-// box at the current origin in colour col. It is the same signature
-// components/chip's mark, components/button's icon-only face and
-// components/icon's registry all use, so a named symbol, a clip.Path drawn by
-// hand and a verdict mark built for one screen are interchangeable here.
-//
-// A nil Symbol draws no sign; the badge is then its text alone.
+// A Symbol fills a sizePx×sizePx box at the current origin in colour col.
+// It is the signature components/chip's mark, components/button's
+// icon-only face and components/icon's registry all use, so their
+// painters are interchangeable here. A nil Symbol draws no sign.
 type Symbol func(gtx layout.Context, sizePx int, col color.NRGBA)
 
-// Style returns the type role a badge is set in: SmallSystemFont at every
-// density. The badge ignores density and is sized to its text, so a density
-// switch does not change its type.
-//
-// The parameter d is accepted so a caller reserving room for a badge asks the
-// same question the badge answers.
+// The badge ignores density. The parameter is accepted so a caller
+// reserving room for a badge asks the same question the badge answers.
 func Style(t tokens.Typography, _ tokens.Density) tokens.TextStyle {
 	return t.SmallSystemFont
 }
 
-// BareForeground is the colour a BARE symbol badge draws its sign in: the
-// platform's system colour for the status itself, and [tokens.PlatformColors.SecondaryLabel]
-// for [Neutral], which the platform gives no status colour.
-//
-// A bare badge is the symbol utterance — see [Fill] for why only that one
-// stands without a fill. A badge with text or a count reads in [Foreground]
-// against the fill it is drawn in instead.
-//
-// The platform's system colours are read on every fill a window carries,
-// which is what a system colour is for, so nothing here is derived against
-// standsOn: it is the surface the sign is drawn on, and the only colour that
-// needs it is Neutral's secondary label, which carries a coverage.
+// The platform's system colours are read on every fill a window has, so
+// nothing here is derived against standsOn, the surface the sign is drawn
+// on. Only Neutral's secondary label needs it: that colour is a coverage.
 func BareForeground(p tokens.PlatformColors, status Status, standsOn color.NRGBA) color.NRGBA {
 	if status == Neutral {
 		return vgcolor.Flatten(p.SecondaryLabel, standsOn)
@@ -117,96 +86,44 @@ func BareForeground(p tokens.PlatformColors, status Status, standsOn color.NRGBA
 	return status.systemColor(p)
 }
 
-// Fill is the fill a badge with text or a count is drawn in: the platform's system
-// colour for the status, at full strength, which is how the platform draws
-// a count badge. A [Neutral] badge is drawn in systemGray, the platform's answer
-// where no status is carried.
-//
 // Filled rather than tinted, because that is what the platform draws: a
 // count badge on this platform is a solid capsule of the status colour with
 // its digits knocked out in white, and a tint of it is not a colour the
 // platform has a name for.
-//
-// The fill is the badge's second channel, and the reason it exists is that
-// hue cannot be the only one. A reader who does not separate the four
-// status hues — and a red/green pair is the commonest deficiency there is —
-// has, on a bare badge, nothing else to read. A field of the status colour
-// puts the difference in a second place, in a region big enough to be seen
-// without being looked at.
-//
-// The SYMBOL utterance stands bare, and it is the one exception: the
-// invariant is that hue is never the badge's only channel, not that every
-// badge is drawn in a fill, and a symbol carries its meaning in its shape. A check
-// and a cross differ for a reader who sees neither hue.
-//
-// A symbol badge may still be given this fill as a disc ([RenderState.Disc]),
-// which is a request and not a second structure: the same fill and the same
-// [Foreground], put behind the sign as a circle rather than behind a word as
-// a rounded box. The bare sign stays the default, because standing bare is
-// what lets a verdict sit inside a line of controls without reading as one
-// more field.
-//
-// Which is an obligation on the caller and not a property the package can
-// hold. [Props.Symbol] is a painter this package cannot inspect, so two symbol
-// badges drawn with ONE sign under two statuses are two hues and nothing else —
-// the exact channel collapse the fill exists to prevent, reintroduced above
-// the component. A set of symbol badges owes distinct shapes; a set that
-// cannot have them owes text instead.
 func Fill(p tokens.PlatformColors, status Status) color.NRGBA {
 	return status.systemColor(p)
 }
 
-// Foreground is the colour a badge with text or a count reads its content in: the
-// foreground the platform pairs with a fill its accent or a system colour
-// paints, alternateSelectedControlTextColor — white in both appearances.
-//
-// It does not vary with the status. The platform's count badge is white on
-// every one of its system colours, in both appearances, and a second answer
-// would make the five badges differ in two channels where the platform
-// differs in one.
+// It does not vary with the status. The platform's count badge is white
+// on every one of its system colours, in both appearances, and a second
+// answer would make the five badges differ in two channels where the
+// platform differs in one.
 func Foreground(p tokens.PlatformColors) color.NRGBA {
 	return p.AlternateSelectedControlText
 }
 
-// RenderState holds the explicit visual state a static badge render draws in.
-// The zero value is a badge with nothing under the pointer and a sign
-// standing bare, so RenderState{} is the default badge.
-//
-// Intended for golden-image testing and static rendering; production code
-// obtains the two pointer flags from the Gio event system.
+// RenderState{} is the default badge: nothing under the pointer and a
+// sign standing bare. Golden-image tests and static renders set it;
+// production code obtains the two pointer flags from the Gio event system.
 type RenderState struct {
-	// DismissHovered and DismissPressed lay the platform's hover and press
-	// overlay over the close mark's region — over the fill's trailing cap on
-	// a badge that is drawn in a fill, over whatever the badge stands on when it
-	// stands bare. They describe the mark alone: a badge's body takes no
-	// pointer state, because there is nothing on it to operate.
+	// They describe the close mark alone: a badge's body takes no pointer
+	// state, because there is nothing on it to operate.
 	DismissHovered bool
 	DismissPressed bool
 
-	// Disc asks a symbol badge to stand on the status's fill instead of bare:
-	// a circle the symbol's line box across, the sign centred in it in
-	// [Foreground] rather than [BareForeground] and drawn in the square
-	// inscribed in that circle. It is a request and not a structure of its
-	// own — a badge with text is already drawn in its fill and ignores this,
-	// and a badge with neither text nor symbol has nothing to put a disc
-	// behind.
-	//
-	// The bare sign is the default, so the zero value leaves every badge
-	// drawn today untouched.
+	// A badge with text is already drawn in its fill and ignores this, and a
+	// badge with neither text nor symbol has nothing to put a disc behind.
+	// The bare sign is the default, because standing bare is what lets a
+	// verdict sit inside a line of controls without reading as one more field.
 	Disc bool
 
-	// Surface is the opaque fill the badge stands on. A bare badge is drawn in no
-	// fill of its own, so its sign, its close mark and the mark's hover and
-	// press overlays all land on this, and the platform's secondary label and
-	// its overlays carry a coverage rather than a colour. The zero value — no
-	// colour — is the window's own plane.
+	// A bare badge is drawn in no fill of its own, so its sign, its close mark
+	// and the mark's hover and press overlays all land on this, and the
+	// platform's secondary label and its overlays are a coverage rather than a
+	// colour. The zero value is the window background.
 	Surface color.NRGBA
 }
 
-// overlay is what the close mark's region lays over beneath — the fill on a
-// badge that is drawn in one, the surface it stands on when it stands bare: the
-// platform's press overlay while the mark is held, its hover overlay under
-// the pointer, and nothing at rest.
 func (s RenderState) overlay(p tokens.PlatformColors, beneath color.NRGBA) color.NRGBA {
 	switch {
 	case s.DismissPressed:
@@ -217,82 +134,60 @@ func (s RenderState) overlay(p tokens.PlatformColors, beneath color.NRGBA) color
 	return color.NRGBA{}
 }
 
-// Props configures a [Badge] instance: what it says, which status it
-// indicates, what it stands on, and whether it can be dismissed.
 type Props struct {
-	// Text is what the badge says — a word, or the digits of a count. An
-	// empty Text with a non-nil Symbol is the symbol utterance.
+	// An empty Text with a non-nil Symbol is the symbol utterance.
 	Text string
 
-	// Symbol is the sign the badge draws, in the text's own line box, leading
-	// the text across the spacing scale's S1 stop. A nil Symbol draws none.
+	// A nil Symbol draws none. The sign leads the text, which keeps the badge
+	// from reading as a chip, whose mark trails its text.
+	//
+	// A set of symbol badges owes distinct shapes, and a set that cannot have
+	// them owes text instead: this package cannot inspect the painter, so one
+	// sign under two statuses differs in hue alone.
 	Symbol Symbol
 
-	// Disc asks a symbol badge — a non-nil Symbol with an empty Text — to
-	// stand on the status's fill: a circle the symbol's line box across, the
-	// sign centred in it and drawn smaller to fit. Copied straight into
-	// [RenderState.Disc]. A badge with text ignores it.
+	// A badge with text ignores it. The caller passes the same Symbol either
+	// way; the sign is drawn smaller to fit the disc.
 	Disc bool
 
-	// Surface is the opaque fill the badge stands on, copied straight into
-	// RenderState on every frame. Set it where the badge does not stand on
-	// the window's own plane. See RenderState.Surface.
+	// Set it where the badge does not stand on the window background.
 	Surface color.NRGBA
 
-	// Status is the status the badge indicates. The zero value is [Neutral]:
-	// a badge given no status is Neutral.
+	// The zero value is [Neutral].
 	Status Status
 
-	// Description is the screen-reader label. Falls back to Text when empty,
-	// which is what a symbol badge needs — a sign with no text has nothing
-	// for a reader to say unless the caller says it.
+	// Empty falls back to Text. A sign with no text has nothing for a screen
+	// reader to say unless the caller says it here.
 	Description string
 
-	// OnDismiss makes the badge dismissible. When it is non-nil the badge
-	// draws its close mark and calls this on a click; when it is nil the
-	// badge draws no mark and registers no pointer area.
-	//
-	// It reports that the reader asked for this text to go away, and nothing
-	// more. Dismissing a badge removes the text, never behaviour: the badge
-	// does not hide itself on the next frame, and whatever it was about is
-	// untouched.
+	// Nil draws no close mark and registers no pointer area. The badge does
+	// not hide itself on the next frame, and whatever it was about is
+	// untouched: the caller removes the badge.
 	OnDismiss func(gtx layout.Context)
 
-	// DismissMessage, if non-nil, is emitted as mvu.MessageOp into gtx.Ops on
-	// dismissal — the MVU path, where OnDismiss is the FRP one. Both fire
-	// when both are set, and they fire from the one place the click is
-	// noticed.
+	// Non-nil is emitted as mvu.MessageOp into gtx.Ops on dismissal. Both
+	// fire when OnDismiss is set too.
 	DismissMessage any
 
-	// Shaper is an explicit per-instance override of the text shaper. Leave
-	// it nil in normal use: the badge then shapes with the theme's shaper
-	// (tokens.Typography.Shaper()), built once for the process and shared by
-	// every component reading that typography. Set it only when this badge
-	// must shape with a different one — a golden test pinning its faces.
+	// Nil shapes with the theme's shaper. Set it only when this badge must
+	// shape with a different one, as a golden test pinning its faces does.
 	Shaper *text.Shaper
 }
 
-// resolvedTokens is the concrete per-emission snapshot the layout.Widget
-// closure draws from: the whole theme flattened to the values one frame needs.
 type resolvedTokens struct {
 	platform tokens.PlatformColors
 	spacing  tokens.SpacingScale
 	radius   tokens.RadiusScale
-	style    tokens.TextStyle // the density's badge role, per [Style]
+	style    tokens.TextStyle
 	shaper   *text.Shaper
 }
 
-// discSign is the square a sign is handed inside a disc px across: the square
-// inscribed in the circle, rounded down to the diameter's own parity so the
-// sign centres on whole pixels rather than half of one.
-//
-// Inscribed rather than fitted to a particular sign, and that is the whole
-// reason for it. A [Symbol] is a painter this package cannot inspect, and the
-// contract it is written to is that a sign spans most of the box it is handed
-// — so a sign handed the disc's full square lands on the rim, and one drawn
-// corner to corner spills past it. The inscribed square is the largest box
-// whose every point is inside the circle, so it is the only size that holds
-// for a painter the badge has not seen.
+// Inscribed rather than fitted to a particular sign: a [Symbol] is a
+// painter this package cannot inspect, and a sign spans most of the box it
+// is handed. The inscribed square is the largest box whose every point is
+// inside the circle, so it is the only size that holds for any painter.
+// It is rounded down to the diameter's parity so the sign centres on
+// whole pixels.
 func discSign(px int) int {
 	in := int(float32(px) / math.Sqrt2)
 	if (px-in)%2 != 0 {
@@ -301,52 +196,25 @@ func discSign(px int) int {
 	return in
 }
 
-// fillPad is the space the fill holds on each side between its edge and the
-// content: the spacing scale's S2 stop, twice the S1 stop the badge already
-// sets its own parts across.
+// S2 is twice the S1 stop between a sign and its word. If the fill's edge
+// sat an S1 away too, the word would be as near the box as it is to the
+// sign, and the two would stop reading as one thing inside a box.
 //
-// The ratio is the whole reason for the choice. A sign and the word it stands
-// for are one utterance and sit an S1 apart; if the fill's edge sat that
-// close too, the word would be as near the box as it is to the sign, and the
-// two would stop reading as one thing inside a box. Doubling the inner gap is
-// the smallest stop that groups them.
-//
-// There is no vertical padding, and none is missing: the type role's line box
-// carries its own leading — 16 dp of box around a 12 sp face — so a fill drawn
-// at the line box already stands about 3 dp clear of the text's cap and
-// descender. Padding on top of that would take the badge off its own line.
+// There is no vertical padding: the type role's line box has its own
+// leading, so a fill drawn at the line box already stands clear of the
+// text's cap and descender.
 func fillPad(sp tokens.SpacingScale) float32 { return sp.S2 }
 
-// fillRadius is the fill's corner: the radius scale's Base stop.
-//
-// Deliberately not Full. The pill is components/chip's shape, and a badge is
-// the thing a chip must not be confused with — same rough size, same inline
-// placement, opposite originator. A quarter of the badge's height reads as rounded
-// without reading as a capsule, which leaves the silhouette doing the same
-// work the fill does: telling a reader which of the two families this is.
+// Not Full: the pill is components/chip's shape, and a badge must not be
+// confused with a chip, which has the same rough size and inline placement.
+// The platform draws its own count badge as a full capsule, but nothing
+// beside a Dock icon's badge could be mistaken for it.
 func fillRadius(rad tokens.RadiusScale) float32 { return rad.Base }
 
-// Badge returns an rx.Observable[layout.Widget] emitting a new widget whenever
-// the theme changes. It is the live face of [Render]: the same inline
-// utterance, drawn from the theme rather than from tokens handed in, with the
-// two things the pure path cannot carry — the close mark's pointer target and
-// the dismissal dispatch.
-//
-// There is no keyboard path and no focus ring. A badge is read; the close mark
-// is an affordance on a piece of text rather than a control in the tab order,
-// and a badge that took focus would be one more stop between the reader and
-// the controls that do something.
-//
-// A badge with no OnDismiss holds no interaction state at all. A dismissible
-// one holds exactly one clickable, which the deferred scope keeps across every
-// emission: a click lands on the frame after the one that drew the mark, so a
-// clickable rebuilt per emission would drop whichever click a theme change
-// happened to straddle.
+// There is no keyboard path and no focus ring. A badge is read, and a
+// badge that took focus would be one more stop between the reader and the
+// controls that do something.
 func Badge(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widget] {
-	// Flatten the nested theme observables into one concrete snapshot. The
-	// typography emission carries both the role [Style] picks at the emitted
-	// density and the theme's cached shaper (ADR-003: the theme owns the
-	// typeface).
 	resolved := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[resolvedTokens] {
 		return rx.Map(
 			rx.CombineLatest5(t.Platform, t.Typography, t.Spacing, t.Radius, t.Density),
@@ -364,8 +232,9 @@ func Badge(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 	})
 
 	return rx.Defer(func() rx.Observable[layout.Widget] {
-		// Allocated once per subscription, so the close mark's hover and
-		// press survive every theme emission.
+		// Allocated once per subscription: a click lands on the frame after the
+		// one that drew the mark, so a clickable rebuilt per emission would drop
+		// a click that a theme change straddled.
 		var dismiss widget.Clickable
 
 		return rx.Map(resolved, func(tok resolvedTokens) layout.Widget {
@@ -384,10 +253,9 @@ func Badge(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 					return draw(gtx, shaper, props.Text, props.Symbol, props.Status,
 						tok, s, desc, false, nil)
 				}
-				// Drained to empty and reported once: a double click on a
-				// close mark is one dismissal, not two, and the second click
-				// left queued would fire on the next frame against a text
-				// the caller has already taken away.
+				// Drained to empty and reported once: a double click on a close mark is
+				// one dismissal, and a second click left queued would fire on the next
+				// frame against a text the caller has already removed.
 				dismissed := false
 				for dismiss.Clicked(gtx) {
 					dismissed = true
@@ -409,24 +277,11 @@ func Badge(th rx.Observable[theme.Theme], props Props) rx.Observable[layout.Widg
 	})
 }
 
-// Render produces a layout.Widget drawing the badge in an explicit visual
-// state, without event processing: the symbol and the text on one line, at the
-// line box of the style handed in and no taller.
-//
-// symbol may be nil, in which case the badge is its text alone; text may be
-// empty, in which case it is its symbol alone. That choice is also the choice
-// of structure: a badge with text is drawn in its status's [Fill] and reads in
-// [Foreground], and a symbol-only badge stands bare and reads in
-// [BareForeground] — unless s.Disc asks the symbol badge to
-// stand on a disc, which puts it back on [Fill] and [Foreground]. style is the
-// whole text style the badge is set in — pass [Style] of the density in play,
-// which is tokens.DefaultTypography.SmallSystemFont at every density.
-//
-// The badge is sized to its content and clamped to the constraints it is
-// handed, and reports the baseline of its text so a row can set it on the
-// same line as the text beside it. Registering the close mark's pointer target
-// is the live path's job — see [Badge] — or [RenderDismissible]'s, for a
-// caller that owns the clickable.
+// A nil symbol draws the text alone; an empty text draws the symbol alone.
+// Pass [Style] of the density in play as style. shaper is not optional:
+// pass the theme's tokens.Typography.Shaper(), or in a golden test its
+// DeterministicShaper. [Badge] or [RenderDismissible] registers the close
+// mark's pointer target.
 func Render(
 	shaper *text.Shaper,
 	txt string,
@@ -444,15 +299,10 @@ func Render(
 	}
 }
 
-// RenderDismissible is [Render] for a badge that carries its close mark: the
-// same utterance, widened by the mark, with the mark's pointer area registered
-// against dismiss.
-//
-// It is the static half of [Props.OnDismiss], for golden-image testing and
-// demonstrations, and it takes the clickable rather than a callback because on
-// this path there is no frame loop to drain one: the caller owns the
-// clickable, lays it out, and reads Clicked itself. A nil dismiss draws the
-// mark and answers no pointer, which is what a still image wants.
+// Golden-image tests and demonstrations call it. It takes the clickable
+// rather than a callback because this path has no frame loop to drain
+// one: the caller reads Clicked itself. A nil dismiss draws the mark and
+// answers no pointer. shaper is not optional, as for [Render].
 func RenderDismissible(
 	shaper *text.Shaper,
 	txt string,
@@ -471,9 +321,6 @@ func RenderDismissible(
 	}
 }
 
-// draw paints one badge: the line box tall, sized to the symbol, the text and
-// the close mark it actually carries, over the fill the utterance calls for
-// and in the foreground the platform pairs with that fill.
 func draw(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -486,14 +333,9 @@ func draw(
 	dismissible bool,
 	dismiss *widget.Clickable,
 ) layout.Dimensions {
-	// The utterance picks the structure: anything with text in it is drawn in the
-	// fill, a sign on its own stands bare unless the caller asked for the
-	// disc. See [Fill].
-	//
-	// Text ignores [RenderState.Disc] rather than being refused it: the
-	// fill the text is already drawn in IS the fill the disc would add, so
-	// honouring both would mean a badge inside a badge, and there is exactly
-	// one structure branch here.
+	// Text ignores [RenderState.Disc]: the fill the text is already drawn in
+	// is the fill the disc would add, so honouring both would draw a badge
+	// inside a badge.
 	hasText := txt != ""
 	disc := !hasText && symbol != nil && s.Disc
 	standsOn := surface.Or(s.Surface, tok.platform.WindowBackground)
@@ -504,14 +346,13 @@ func draw(
 		fg = BareForeground(tok.platform, status, standsOn)
 	}
 
-	// The line box is the whole height: no vertical padding, no floor, no
-	// control height. A badge is an annotation on a line and is as tall as
-	// that line, filled or not.
+	// The line box is the whole height: a badge is an annotation on a line
+	// and is as tall as that line, filled or not.
 	lineBox := gtx.Dp(unit.Dp(tok.style.LineHeight))
 	gap := gtx.Dp(unit.Dp(tok.spacing.S1))
-	// A disc takes no padding: its circle is inscribed in the symbol's own
-	// square, so a disc badge's box is the same line-box square a bare sign
-	// reports and a row that reserved room for one holds the other unmoved.
+	// A disc takes no padding, so a disc badge's box is the same line-box
+	// square a bare sign reports, and a row that reserved room for one holds
+	// the other unmoved.
 	pad := 0
 	if hasText {
 		pad = gtx.Dp(unit.Dp(fillPad(tok.spacing)))
@@ -525,9 +366,6 @@ func draw(
 	}
 	mark := 0
 	if dismissible {
-		// Half the line box. Every type role's line height is a multiple of
-		// four, so the mark is an even number of dp and centres in the box
-		// without a half-pixel offset.
 		mark = gtx.Dp(unit.Dp(tok.style.LineHeight / 2))
 	}
 
@@ -574,9 +412,6 @@ func draw(
 		so := op.Offset(image.Pt(x, (h-sign)/2)).Push(gtx.Ops)
 		inner := sign
 		if disc {
-			// The circle inscribed in the symbol's square, so the diameter is
-			// the line box; the sign is then drawn in the square inscribed in
-			// THAT circle, centred on it.
 			paint.FillShape(gtx.Ops, fill, clip.Ellipse{Max: image.Pt(sign, sign)}.Op(gtx.Ops))
 			inner = discSign(sign)
 		}
@@ -593,31 +428,20 @@ func draw(
 		x += labelDims.Size.X
 	}
 
-	// The text's baseline, re-reported against the badge's own bottom edge.
-	// layout.Dimensions.Baseline is measured up from the bottom, so what the
-	// badge owes is what typeset reported plus whatever the badge left under
-	// the text — which is nothing at all while the line box is the height,
-	// and is the rounding of an odd remainder when a caller's constraints
-	// squeeze it. A badge that reported no baseline is why a row aligned on
-	// layout.Baseline had nothing to align on and fell back to the box.
-	//
-	// A symbol-only badge reports none: a sign has no baseline to offer, and
-	// zero is what Gio reads as "align me by my box".
+	// layout.Dimensions.Baseline is measured up from the bottom edge. A
+	// symbol-only badge reports zero, which Gio reads as "align me by my box".
 	baseline := 0
 	if txt != "" {
 		below := h - labelDims.Size.Y
 		baseline = labelDims.Baseline + below - below/2
 	}
 
-	// The badge's own semantic node, scoped to the box it drew. A semantic op
-	// attaches to the innermost clip area around it, so a badge that emitted
-	// its text without an area of its own would write that text onto
-	// whatever area encloses it — and a page of badges would leave one
-	// surviving name between them.
+	// A semantic op attaches to the innermost clip area around it, so a badge
+	// without an area of its own would write its text onto whatever area
+	// encloses it, and a page of badges would leave one name.
 	//
-	// The close mark stays outside this area on purpose: a pointer area is
-	// clipped by the areas above it, and the mark's target is deliberately
-	// larger than the badge.
+	// The close mark stays outside this area: a pointer area is clipped by
+	// the areas above it, and the mark's target is larger than the badge.
 	sem := clip.Rect{Max: size}.Push(gtx.Ops)
 	semantic.LabelOp(txt).Add(gtx.Ops)
 	semantic.DescriptionOp(desc).Add(gtx.Ops)
@@ -630,21 +454,17 @@ func draw(
 	origin := image.Pt(x+markGap, (h-mark)/2)
 	markFg := fg
 	if !hasText {
-		// A bare sign's mark is not on the sign's own colour: it is an
-		// affordance on a piece of text, so it takes the platform's
-		// secondary label like every other small mark beside a word,
-		// flattened onto the surface the badge stands on.
+		// A bare sign's close mark is not in the sign's colour: it is an
+		// affordance on a piece of text, so it takes the platform's secondary
+		// label like every other small mark beside a word.
 		markFg = vgcolor.Flatten(tok.platform.SecondaryLabel, standsOn)
 	}
 
-	// The close mark's REGION is what answers the pointer, not the 8 dp x
-	// inside it: a field is what makes a 24 dp target findable at all. On a
-	// badge that is drawn in a fill the region is that fill's trailing cap — from
-	// the middle of the gap that separates the mark from the text out to
-	// the fill's own edge and corner; on a bare badge it is the mark's own
-	// square. The platform's hover and press overlays carry a coverage, so
-	// each is flattened onto what it actually lands on: the status fill on a
-	// badge with a text, the surface a bare one stands on.
+	// The close mark's region answers the pointer, not the x inside it: a
+	// field is what makes a 24 dp target findable at all. The hover and press
+	// overlays are a coverage, so each is flattened onto what it lands on.
+	// The mark keeps its colour under the pointer, because an overlay
+	// composites and the mark still reads through it.
 	overlayOn := standsOn
 	if hasText {
 		overlayOn = fill
@@ -669,13 +489,11 @@ func draw(
 	return layout.Dimensions{Size: size, Baseline: baseline}
 }
 
-// drawClose strokes the x in the mark-sized square at origin.
 func drawClose(gtx layout.Context, origin image.Point, mark int, c color.NRGBA) {
 	stroke := closeStrokeDp * gtx.Metric.PxPerDp
 	if stroke < 1 {
 		// A zero or unset metric would erase the mark; a sub-pixel width
-		// would leave it a smear. Neither is better than the thinnest stroke
-		// that draws.
+		// would leave it a smear.
 		stroke = 1
 	}
 	// Inset by the stroke's half-width so the arms end inside the square
@@ -693,14 +511,10 @@ func drawClose(gtx layout.Context, origin image.Point, mark int, c color.NRGBA) 
 	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: stroke}.Op())
 }
 
-// registerCloseTarget puts the clickable's pointer area over the mark, grown
-// to [CloseHitDp] on each axis and centred on it — the drawn mark is 8 dp and
-// the target it answers to is 24.
-//
 // The badge's own reported size is unaffected: a caller laying badges out
-// spaces the text it can see, not the slop behind them, so where the slop of
-// two targets overlaps the one laid out later wins it, exactly as Gio delivers
-// to the topmost area.
+// spaces the text it can see, not the slop behind them. Where the slop of
+// two targets overlaps, the one laid out later wins it, as Gio delivers to
+// the topmost area.
 func registerCloseTarget(gtx layout.Context, desc string, origin image.Point, mark int, dismiss *widget.Clickable) {
 	if dismiss == nil {
 		return
@@ -712,9 +526,8 @@ func registerCloseTarget(gtx layout.Context, desc string, origin image.Point, ma
 	off := op.Offset(image.Pt(origin.X-(target-mark)/2, origin.Y-(target-mark)/2)).Push(gtx.Ops)
 	dismiss.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		semantic.ClassOp(semantic.Button).Add(gtx.Ops)
-		// The badge's own text names the target: what the mark removes is
-		// this text, and a reader reaching the mark should be told which
-		// text rather than a word this package invented for it.
+		// What the mark removes is this text, so a reader reaching the mark is
+		// told which text rather than a word this package invented for it.
 		semantic.LabelOp(desc).Add(gtx.Ops)
 		semantic.EnabledOp(true).Add(gtx.Ops)
 		pointershape.OverSize(gtx.Ops, image.Pt(target, target), pointer.CursorPointer)

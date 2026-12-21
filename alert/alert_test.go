@@ -23,25 +23,20 @@ const (
 
 var (
 	frameSize = image.Pt(frameW, frameH)
-	// Sharp corner radius. Anti-aliased rounded corners vary slightly
-	// between GPU contexts, breaking determinism.
+	// Anti-aliased rounded corners vary slightly between GPU contexts,
+	// which breaks determinism.
 	sharpRadius = tokens.RadiusScale{}
 )
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// System fonts are off, so the stored images are the same on every
+// machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// statusTitle is the Title each status carries. Alert draws its title in
-// the Headline role and omits the title row entirely when Title is empty.
-// Latin text in Roboto rasterises identically on every machine via
-// DeterministicShaper; keep this ASCII only so no symbol reaches a stored
-// image.
+// Latin text in Roboto rasterises the same on every machine; keep the
+// titles ASCII only so no symbol reaches a stored image.
 func statusTitle(status alert.Status) string {
 	switch status {
 	case alert.Success:
@@ -55,10 +50,8 @@ func statusTitle(status alert.Status) string {
 	}
 }
 
-// fillRect is a sharp-edged solid layout.Widget used as a Body stand-in: Body
-// is an arbitrary caller-supplied one, so a flat block keeps it a structural
-// marker and leaves the alert's own typography — the title — to carry the
-// text.
+// A flat block stands in for the caller's Body, so the title alone
+// carries the text.
 func fillRect(c color.NRGBA, heightDp float32) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(unit.Dp(heightDp))
@@ -68,7 +61,6 @@ func fillRect(c color.NRGBA, heightDp float32) layout.Widget {
 	}
 }
 
-// scene renders w into a frame-sized constraint over a flat background.
 func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bgColor, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -76,9 +68,8 @@ func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	}
 }
 
-// TestAlertGolden records or diffs every status × {light, dark} pair; the
-// full 4×2 matrix is recorded so cross-status regressions surface
-// immediately.
+// The full 4×2 matrix is recorded so that a regression in one status
+// shows at once.
 func TestAlertGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	body := fillRect(color.NRGBA{R: 200, G: 200, B: 200, A: 255}, 32)
@@ -115,9 +106,7 @@ func TestAlertGolden(t *testing.T) {
 	}
 }
 
-// TestAlertStatusesDiffer confirms each status produces visibly distinct
-// pixels in the same appearance. The status is carried by the symbol alone
-// now, so this is also the gate on that: four alerts whose only coloured
+// The status is in the symbol alone: four alerts whose only coloured
 // part is a 20 dp chevron still have to be four.
 func TestAlertStatusesDiffer(t *testing.T) {
 	shaper := defaultShaper(t)
@@ -152,8 +141,6 @@ func TestAlertStatusesDiffer(t *testing.T) {
 	}
 }
 
-// TestAlertLightDarkDiffer confirms swapping the appearance changes the
-// rendered output.
 func TestAlertLightDarkDiffer(t *testing.T) {
 	shaper := defaultShaper(t)
 	body := fillRect(color.NRGBA{R: 200, G: 200, B: 200, A: 255}, 32)
@@ -173,11 +160,8 @@ func TestAlertLightDarkDiffer(t *testing.T) {
 	}
 }
 
-// TestAlertTakesItsContentsDepth is the banner's sizing contract, and the
-// reason an alert can stand in a page flow at all: given room to be any
-// depth it is as deep as the words in it, and given an exact box it fills
-// that box. A banner that always reported its slot's full height could only
-// be used at a depth the caller had guessed in advance.
+// A banner that always reported its slot's full height could only be
+// used at a depth the caller had guessed in advance.
 func TestAlertTakesItsContentsDepth(t *testing.T) {
 	shaper := defaultShaper(t)
 	props := func(bodyH float32) alert.Props {

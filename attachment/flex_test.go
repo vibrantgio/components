@@ -15,9 +15,6 @@ import (
 	"github.com/vibrantgio/components/golden"
 )
 
-// flexChild is one child of the rows TestFlexOffsetsFollowFlex compares: a
-// rectangle of its own size and baseline, at least as long as the flex's
-// minimum along the main axis, drawn in its own colour.
 type flexChild struct {
 	size     image.Point
 	baseline int
@@ -32,11 +29,8 @@ func (fc flexChild) layout(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{Size: sz, Baseline: fc.baseline}
 }
 
-// TestFlexOffsetsFollowFlex lays rows out with layout.Flex for every
-// spacing and alignment, on both axes, with and without a gap and with and
-// without a flexed child, each child drawn in its own colour, and reads
-// each child's offset off the capture: flexOffsets returns the same offsets
-// from the sizes the children reported.
+// layout.Flex reports no offsets, so each child is drawn in its own
+// colour and its offset is read off the capture.
 func TestFlexOffsetsFollowFlex(t *testing.T) {
 	spacings := []layout.Spacing{layout.SpaceEnd, layout.SpaceStart, layout.SpaceSides,
 		layout.SpaceAround, layout.SpaceBetween, layout.SpaceEvenly}
@@ -123,7 +117,6 @@ func TestFlexOffsetsFollowFlex(t *testing.T) {
 	}
 }
 
-// topLeftOf returns the top-left corner of the pixels of colour c inside r.
 func topLeftOf(img *image.RGBA, r image.Rectangle, c color.NRGBA) (image.Point, bool) {
 	want := color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A}
 	corner := r.Max

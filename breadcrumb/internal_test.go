@@ -9,10 +9,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestEveryPlaceTakesTheLabel asserts the path bar's rule: every place in
-// the row is set in the platform's label, the one before the last as much as
-// the last, and the link never reaches a title. The goldens show it as
-// pixels; this pure-Go test guards the rule itself, in both recorded sets.
 func TestEveryPlaceTakesTheLabel(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -32,10 +28,6 @@ func TestEveryPlaceTakesTheLabel(t *testing.T) {
 	}
 }
 
-// TestSegmentIdentityFallsBackToTitle pins the rule a caller can trip over
-// silently: a Segment with no Key is addressed by its Title, which is stable
-// enough while titles are the path and not stable at all once two places
-// share one.
 func TestSegmentIdentityFallsBackToTitle(t *testing.T) {
 	for _, tc := range []struct {
 		seg  Segment
@@ -52,11 +44,6 @@ func TestSegmentIdentityFallsBackToTitle(t *testing.T) {
 	}
 }
 
-// TestTrailStateKeepsAndRetiresIdentities is the bookkeeping behind a trail
-// that changes shape: an identity that is still in the trail keeps the
-// clickable it had, one that has left is dropped rather than accumulated, and
-// one that comes back starts over. A retired identity drew no input area on
-// the frame that retired it, so there is nothing left to address it with.
 func TestTrailStateKeepsAndRetiresIdentities(t *testing.T) {
 	noop := func(layout.Context) {}
 	deep := []Segment{
@@ -94,10 +81,6 @@ func TestTrailStateKeepsAndRetiresIdentities(t *testing.T) {
 	}
 }
 
-// TestTrailStateSharesOneAffordancePerIdentity holds the degenerate trail —
-// the same place twice — to its documented rule: one identity is one
-// affordance, the first of them owns the callback, and a click there fires
-// once rather than twice.
 func TestTrailStateSharesOneAffordancePerIdentity(t *testing.T) {
 	var first, second int
 	segs := []Segment{

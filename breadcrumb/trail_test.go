@@ -22,9 +22,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The trail every test here starts from: a real path, in document order, so
-// the trailing segment is the current location. Keys are the paths the
-// segments navigate to; titles are what the row draws.
 const (
 	homeKey   = "/"
 	designKey = "/design"
@@ -32,16 +29,11 @@ const (
 	assetsKey = "/assets"
 )
 
-// newTrail builds the pre-resolved trail under test with the deterministic
-// shaper and the platform's light set.
 func newTrail(t *testing.T) breadcrumb.TrailLayout {
 	t.Helper()
 	return breadcrumb.NewTrail(defaultShaper(t), breadcrumb.TrailProps{}, tokens.PlatformLight, tokens.Spacing, tokens.DefaultTypography.SystemFont)
 }
 
-// segments builds a trail from key/title pairs, giving every segment but the
-// last an OnClick that records its key — the conventional trail, where the
-// current location is inert.
 func segments(fired map[string]int, pairs ...[2]string) []breadcrumb.Segment {
 	segs := make([]breadcrumb.Segment, len(pairs))
 	for i, p := range pairs {
@@ -54,8 +46,6 @@ func segments(fired map[string]int, pairs ...[2]string) []breadcrumb.Segment {
 	return segs
 }
 
-// driveTrail lays the segments out against ops + router for one frame, the
-// way a window would, and returns the row's Dimensions.
 func driveTrail(w breadcrumb.TrailLayout, ops *op.Ops, r *gioinput.Router, size image.Point, segs []breadcrumb.Segment) layout.Dimensions {
 	ops.Reset()
 	gtx := layout.Context{
@@ -69,8 +59,8 @@ func driveTrail(w breadcrumb.TrailLayout, ops *op.Ops, r *gioinput.Router, size 
 	return dims
 }
 
-// clickAt queues a press and a release at x on the row's mid-height, which is
-// what a pointer click is to a widget.Clickable.
+// A press and a release are what a pointer click is to a
+// widget.Clickable.
 func clickAt(r *gioinput.Router, x int) {
 	hit := f32.Pt(float32(x), float32(frameH)/2)
 	r.Queue(
@@ -79,10 +69,8 @@ func clickAt(r *gioinput.Router, x int) {
 	)
 }
 
-// rowWidth measures the natural width of a trail of titles through the static
-// Render path, which draws the same row without keeping any state. Loose
-// constraints are what make the answer the row's own width rather than the
-// frame's.
+// Loose constraints are what make the answer the row's own width rather
+// than the frame's.
 func rowWidth(t *testing.T, shaper *text.Shaper, titles ...string) int {
 	t.Helper()
 	items := make([]breadcrumb.Item, len(titles))
@@ -99,10 +87,9 @@ func rowWidth(t *testing.T, shaper *text.Shaper, titles ...string) int {
 	return w(gtx).Size.X
 }
 
-// centreOf returns the x of the middle of segment i in a row of these titles,
-// derived from measured widths rather than from restated spacing constants:
-// the separator's width is whatever two adjacent titles cost beyond the two
-// titles alone.
+// Derived from measured widths rather than from restated spacing
+// constants: the separator's width is whatever two adjacent titles cost
+// beyond the two titles alone.
 func centreOf(t *testing.T, shaper *text.Shaper, i int, titles ...string) int {
 	t.Helper()
 	sep := rowWidth(t, shaper, titles[0], titles[0]) - 2*rowWidth(t, shaper, titles[0])
@@ -113,10 +100,6 @@ func centreOf(t *testing.T, shaper *text.Shaper, i int, titles ...string) int {
 	return x + rowWidth(t, shaper, titles[i])/2
 }
 
-// TestTrailClickRoutesToItsSegment is the base case: a trail that does not
-// change between the frame that draws it and the frame that reports the
-// click. Each segment answers for itself, and the current location — which
-// carries no OnClick — answers for nobody.
 func TestTrailClickRoutesToItsSegment(t *testing.T) {
 	shaper := defaultShaper(t)
 	titles := []string{"Home", "Design", "Tokens"}
@@ -158,11 +141,6 @@ func TestTrailClickRoutesToItsSegment(t *testing.T) {
 	}
 }
 
-// TestTrailClickRoutesAfterReshuffle is the case the Key exists for. The
-// click is made on the second segment of one trail and reported on a frame
-// that draws a different trail, in which some other place stands where the
-// clicked one stood. Routing by position would navigate to that other place;
-// routing by key navigates where the user clicked.
 func TestTrailClickRoutesAfterReshuffle(t *testing.T) {
 	shaper := defaultShaper(t)
 	before := []string{"Home", "Design", "Tokens"}
@@ -173,8 +151,6 @@ func TestTrailClickRoutesAfterReshuffle(t *testing.T) {
 		[2]string{designKey, before[1]},
 		[2]string{tokensKey, before[2]},
 	)
-	// The same three places, reshuffled: Assets now holds the position
-	// Design held, and Design has moved to the end.
 	second := segments(fired,
 		[2]string{homeKey, "Home"},
 		[2]string{assetsKey, "Assets"},
@@ -200,10 +176,6 @@ func TestTrailClickRoutesAfterReshuffle(t *testing.T) {
 	}
 }
 
-// TestTrailClickSurvivesSegmentLeavingTrail covers the other half of a trail
-// that changed: the clicked segment is not in the new trail at all. It was on
-// screen when it was pressed, so its click is reported rather than dropped —
-// and it is reported once, not again on the frames after.
 func TestTrailClickSurvivesSegmentLeavingTrail(t *testing.T) {
 	shaper := defaultShaper(t)
 	before := []string{"Home", "Design", "Tokens"}
@@ -214,7 +186,6 @@ func TestTrailClickSurvivesSegmentLeavingTrail(t *testing.T) {
 		[2]string{designKey, before[1]},
 		[2]string{tokensKey, before[2]},
 	)
-	// A sibling branch: Design is gone from the trail entirely.
 	second := segments(fired,
 		[2]string{homeKey, "Home"},
 		[2]string{assetsKey, "Assets"},
@@ -241,9 +212,6 @@ func TestTrailClickSurvivesSegmentLeavingTrail(t *testing.T) {
 	}
 }
 
-// inserted is the reshuffled trail the two tests below both wait on: the same
-// places, with Assets inserted where Design stood, so Design is still a
-// clickable ancestor but one position further along.
 func inserted(fired map[string]int) []breadcrumb.Segment {
 	return segments(fired,
 		[2]string{homeKey, "Home"},
@@ -253,12 +221,6 @@ func inserted(fired map[string]int) []breadcrumb.Segment {
 	)
 }
 
-// TestTrailKeyboardFocusFollowsTheSegment is the sharper half of the same
-// question, and the one positional state cannot answer. The keyboard is
-// tabbed onto Design, the trail is reshuffled under that focus, and Enter is
-// pressed. Focus belongs to a place, not to a slot, so Enter goes where the
-// focus was left — to Design, wherever Design now stands — and not to
-// whichever place has since moved into Design's old position.
 func TestTrailKeyboardFocusFollowsTheSegment(t *testing.T) {
 	fired := map[string]int{}
 	first := segments(fired,
@@ -273,15 +235,15 @@ func TestTrailKeyboardFocusFollowsTheSegment(t *testing.T) {
 	ops := new(op.Ops)
 	driveTrail(w, ops, r, frameSize, first)
 
-	// Tab to the second focus stop. Only clickable segments take one, so the
-	// stops are Home then Design; the current location has none.
+	// Only clickable segments take a focus stop, so the stops are Home then
+	// Design; the current location has none.
 	r.MoveFocus(key.FocusForward)
 	driveTrail(w, ops, r, frameSize, first)
 	r.MoveFocus(key.FocusForward)
 	driveTrail(w, ops, r, frameSize, first)
 
-	// The trail is reshuffled under the focus, then Enter is pressed.
-	// widget.Clickable requires a matched Press and Release to register a click.
+	// widget.Clickable requires a matched Press and Release to register a
+	// click.
 	driveTrail(w, ops, r, frameSize, second)
 	r.Queue(
 		key.Event{Name: key.NameReturn, State: key.Press},
@@ -297,11 +259,6 @@ func TestTrailKeyboardFocusFollowsTheSegment(t *testing.T) {
 	}
 }
 
-// TestTrailHeldPressDoesNotNavigateSomewhereElse is the pointer's version of
-// the same rule. A press is held on Design while the trail reshuffles under
-// it, and the release lands where Assets now is. Design was not released on
-// and Assets was not pressed on, so nothing navigates — rather than Assets
-// inheriting a press meant for Design.
 func TestTrailHeldPressDoesNotNavigateSomewhereElse(t *testing.T) {
 	shaper := defaultShaper(t)
 	before := []string{"Home", "Design", "Tokens"}
@@ -331,9 +288,6 @@ func TestTrailHeldPressDoesNotNavigateSomewhereElse(t *testing.T) {
 	}
 }
 
-// TestTrailGrowsAndShrinks walks a trail down into a tree and back up,
-// clicking a segment at each depth, to show that state minted and retired
-// between frames stays addressable while it is on screen.
 func TestTrailGrowsAndShrinks(t *testing.T) {
 	shaper := defaultShaper(t)
 	fired := map[string]int{}
@@ -369,9 +323,6 @@ func TestTrailGrowsAndShrinks(t *testing.T) {
 	}
 }
 
-// TestTrailLiveRoutesAcrossTokenChange drives the theme-fed path and changes
-// a token between the click and the frame that reports it. Every emission
-// shares the one interaction state, so the click still lands.
 func TestTrailLiveRoutesAcrossTokenChange(t *testing.T) {
 	shaper := defaultShaper(t)
 	titles := []string{"Home", "Design", "Tokens"}
@@ -382,9 +333,6 @@ func TestTrailLiveRoutesAcrossTokenChange(t *testing.T) {
 		[2]string{tokensKey, titles[2]},
 	)
 
-	// A theme whose colours go light then dark: the stream emits one layout
-	// per token change, and the trail is drawn through the first and reported
-	// through the second.
 	th := theme.Default()
 	th.Platform = rx.From(tokens.PlatformLight, tokens.PlatformDark)
 
@@ -413,10 +361,6 @@ func TestTrailLiveRoutesAcrossTokenChange(t *testing.T) {
 	}
 }
 
-// TestTrailDrawsTheSameRowAsRender pins the visual half of the addition: the
-// frame-time trail draws the row the static path draws, chevrons, spacing,
-// colours and all. Nothing about the goldens moves because nothing about the
-// drawing changed.
 func TestTrailDrawsTheSameRowAsRender(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 240, G: 240, B: 240, A: 255}
@@ -440,8 +384,6 @@ func TestTrailDrawsTheSameRowAsRender(t *testing.T) {
 	}
 }
 
-// TestTrailEmptyRendersZero holds the empty trail to the same rule as an
-// empty Items.
 func TestTrailEmptyRendersZero(t *testing.T) {
 	w := newTrail(t)
 	r := new(gioinput.Router)

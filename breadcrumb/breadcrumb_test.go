@@ -23,16 +23,13 @@ const (
 
 var frameSize = image.Pt(frameW, frameH)
 
-// defaultShaper returns the shaper every golden here draws with: the default
-// typography's faces pinned, system fonts off, so the stored images are the
-// same on every machine. A golden test pins its faces with
-// DeterministicShaper; application code takes the fallback Shaper.
+// System fonts are off, so the stored images are the same on every
+// machine.
 func defaultShaper(t *testing.T) *text.Shaper {
 	t.Helper()
 	return tokens.DefaultTypography.DeterministicShaper()
 }
 
-// scene renders w into a frame-sized constraint over a flat background.
 func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bgColor, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -40,18 +37,14 @@ func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	}
 }
 
-// trail is the three-segment fixture: a real path, in document order, so the
-// last segment is where you are and the two before it are the places back
-// up. Titles are ASCII only, so Latin text in Roboto rasterises identically
+// Titles are ASCII only, so Latin text in Roboto rasterises identically
 // on every machine.
 func trail() []breadcrumb.Item {
 	return []breadcrumb.Item{{Title: "Home"}, {Title: "Design"}, {Title: "Tokens"}}
 }
 
-// TestBreadcrumbGolden records or diffs the three Measurable goldens. They
-// are what shows the path bar's look: every place in the label colour,
-// parted by the set's chevron in the secondary label colour. The single-segment golden is the
-// structural assertion ("no chevrons when n == 1").
+// The single-segment golden is the structural assertion: no chevrons
+// when n == 1.
 func TestBreadcrumbGolden(t *testing.T) {
 	shaper := defaultShaper(t)
 	lightBG := color.NRGBA{R: 240, G: 240, B: 240, A: 255}
@@ -79,9 +72,7 @@ func TestBreadcrumbGolden(t *testing.T) {
 	}
 }
 
-// TestBreadcrumbThreeVsSingle confirms a three-segment breadcrumb renders
-// differently from a single-segment breadcrumb. Catches regressions where
-// the chevron separators silently no-op.
+// Catches regressions where the chevron separators silently no-op.
 func TestBreadcrumbThreeVsSingle(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 240, G: 240, B: 240, A: 255}
@@ -99,9 +90,6 @@ func TestBreadcrumbThreeVsSingle(t *testing.T) {
 	}
 }
 
-// TestBreadcrumbLightDarkDiffer confirms swapping the colour token set
-// changes the rendered output: the label and the secondary label are both
-// a different colour between the two.
 func TestBreadcrumbLightDarkDiffer(t *testing.T) {
 	shaper := defaultShaper(t)
 	bg := color.NRGBA{R: 128, G: 128, B: 128, A: 255}
@@ -119,20 +107,13 @@ func TestBreadcrumbLightDarkDiffer(t *testing.T) {
 	}
 }
 
-// TestChevronSizeIsTheCallersOrTheDefault pins the separator's square and
-// the room beside it: a caller that states a square gets it, a caller that
-// states nothing gets the default, and the gap each side closes up by what
-// the square itself leaves clear, so the figure keeps its eight either way.
-//
-// The row's width is the measure. What a separator costs the row is the
-// square plus its two gaps — c + 2*(8 - c/3), the chevron covering a third
-// of its square across — so the arithmetic is stated per square rather than
+// A separator costs the row c + 2*(8 - c/3), the chevron covering a third
+// of its square across, so the arithmetic is stated per square rather than
 // derived from a width taken at another one. At 24 dp and up the square
 // leaves the whole clearance by itself and the gaps are nothing.
 //
-// Both shapes are checked. They draw the same row, and a knob that reached
-// only one of them would be a knob that works depending on which
-// constructor you took.
+// Both shapes are checked: they draw the same row, and a size that reached
+// only one of them would work depending on which constructor you took.
 func TestChevronSizeIsTheCallersOrTheDefault(t *testing.T) {
 	shaper := defaultShaper(t)
 	items := trail()
@@ -155,9 +136,6 @@ func TestChevronSizeIsTheCallersOrTheDefault(t *testing.T) {
 		return w(gtx, segs).Size.X
 	}
 
-	// What one separator costs the row at 1x, square by square: the square
-	// itself plus the two gaps, each 8 less the c/3 the square leaves clear
-	// of the figure, rounded to the device as the row lays it out.
 	blocks := map[unit.Dp]int{
 		breadcrumb.DefaultChevron: 20 + 2*1, // 8 - 6.67 = 1.33 a side
 		8:                         8 + 2*5,  // 8 - 2.67 = 5.33 a side
@@ -180,7 +158,6 @@ func TestChevronSizeIsTheCallersOrTheDefault(t *testing.T) {
 				t.Errorf("a negative size drew %dpx wide, the default %dpx: it is no size at all, "+
 					"not an invisible separator", negative, deflt)
 			}
-			// Two separators in a three-segment trail.
 			for square, block := range blocks {
 				want := deflt + 2*(block-blocks[breadcrumb.DefaultChevron])
 				if got := tc.width(square); got != want {

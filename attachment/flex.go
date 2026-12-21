@@ -7,35 +7,22 @@ import (
 	"gioui.org/op"
 )
 
-// PlacedChild is one child of a row laid out by [PlacingFlex]: its
-// layout.Widget and, for a child that takes a share of the space left over,
-// its weight.
 type PlacedChild struct {
 	widget layout.Widget
 	flexed bool
 	weight float32
 }
 
-// PlacedRigid is a child laid out at its own size, as layout.Rigid is.
 func PlacedRigid(w layout.Widget) PlacedChild { return PlacedChild{widget: w} }
 
-// PlacedFlexed is a child that takes weight's share of the space left over,
-// as layout.Flexed is.
 func PlacedFlexed(weight float32, w layout.Widget) PlacedChild {
 	return PlacedChild{widget: w, flexed: true, weight: weight}
 }
 
-// PlacingFlex lays children out with f, as f.Layout does, and then places
-// every floating surface laid out in them inside the available room.
-//
-// A flex decides a child's offset only after it has measured every child, so
-// no child is given the available room: each is laid out with a [Surfaces]
-// set by [WithSurfaces], which removes the room. Once the flex has drawn the
-// row, the offset of each child is worked out from the sizes it reported, by
-// the rules f.Layout placed it by, and the child's surfaces are placed with
-// [PlaceSurfacesAt] inside a transform pushed at that offset. The surfaces
-// are drawn after the whole row, and each through op.Defer, so they paint
-// above it.
+// A flex decides a child's offset only after it has measured every
+// child, so each child is laid out with a [Surfaces] set by
+// [WithSurfaces] and without the available room. The surfaces are drawn
+// after the whole row, each through op.Defer, so they paint above it.
 func PlacingFlex(gtx layout.Context, f layout.Flex, children ...PlacedChild) layout.Dimensions {
 	dims := make([]layout.Dimensions, len(children))
 	surfaces := make([]*Surfaces, len(children))
@@ -61,11 +48,7 @@ func PlacingFlex(gtx layout.Context, f layout.Flex, children ...PlacedChild) lay
 	return d
 }
 
-// flexOffsets returns the offset f.Layout places each child at, given the
-// constraints the flex was laid out in and the size each child reported. It
-// follows layout.Flex's own placement: the children one after the other along
-// the main axis, with the gap and the spacing f states, each aligned across
-// it by f.Alignment.
+// It follows layout.Flex's own placement; a test compares the two.
 func flexOffsets(f layout.Flex, cs layout.Constraints, dims []layout.Dimensions) []image.Point {
 	n := len(dims)
 	mainMin := f.Axis.Convert(cs.Min).X
