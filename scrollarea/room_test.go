@@ -17,10 +17,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// scrolledTipWindow lays a scroll area across a 300 by 200 window that sets
-// its available room, holding a 1000 px wide row with an anchored tooltip
-// asked for below the 40 px cell at x 600, and scrolls the area 500 px so the
-// cell is in view at x 100. The tooltip is shown or not.
+// The area scrolls 500 px, so the 40 px cell at x 600 is in view at x 100.
 func scrolledTipWindow(t *testing.T, shown bool) *image.RGBA {
 	frame := image.Pt(300, 200)
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -48,10 +45,6 @@ func scrolledTipWindow(t *testing.T, shown bool) *image.RGBA {
 	return golden.Capture(t, frame, window)
 }
 
-// TestAScrolledTooltipIsPlacedAtItsCellInTheWindowsRoom holds the scroll area
-// to the attachment: a tooltip in scrolled content is placed below its cell
-// where the scroll put it, inside the window's room, and not against edges
-// left unmoved by the scroll.
 func TestAScrolledTooltipIsPlacedAtItsCellInTheWindowsRoom(t *testing.T) {
 	shown, hidden := scrolledTipWindow(t, true), scrolledTipWindow(t, false)
 	left, right := -1, -1

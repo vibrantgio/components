@@ -19,8 +19,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// testContext returns a bare layout context at the given size with a
-// 1:1 dp-to-px metric.
 func testContext(ops *op.Ops, size image.Point) layout.Context {
 	return layout.Context{
 		Ops:         ops,
@@ -29,18 +27,14 @@ func testContext(ops *op.Ops, size image.Point) layout.Context {
 	}
 }
 
-// block returns a layout.Widget of a fixed natural size that ignores its
-// constraints, exactly as content which must not reflow does.
+// The block ignores its constraints, exactly as content which must not reflow
+// does.
 func block(size image.Point) layout.Widget {
 	return func(layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: size}
 	}
 }
 
-// TestFitsAndOverflows pins the boundary between the two states a scroll area
-// can be in. Content up to the viewport's width reports everything visible,
-// nothing to scroll to, and its own width; content past it reports the
-// overflow, the viewport's width, and the fraction of itself on screen.
 func TestFitsAndOverflows(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight)
 	viewport := image.Pt(200, 50)
@@ -90,10 +84,6 @@ func TestFitsAndOverflows(t *testing.T) {
 	}
 }
 
-// TestOffsetBounds pins the offset's bounds: it never leaves [0, MaxOffset],
-// whichever end it is pushed past and whether it is pushed absolutely or by a
-// delta. A viewport that grows until the content fits pulls a far-out offset
-// back with it rather than leaving the content scrolled past its own end.
 func TestOffsetBounds(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight)
 	var ops op.Ops
@@ -129,10 +119,8 @@ func TestOffsetBounds(t *testing.T) {
 	}
 }
 
-// TestScrollClaimsHorizontalAxisOnly is the axis-separation proof: a
-// horizontal gesture over the area scrolls the area, and a vertical one over
-// the same pixels reaches the ancestor that scrolls the column instead. The
-// two handlers are stacked exactly as a code block inside a document list is.
+// The two handlers are stacked exactly as a code block inside a document list
+// is.
 func TestScrollClaimsHorizontalAxisOnly(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight)
 	state := NewState()
@@ -186,10 +174,6 @@ func TestScrollClaimsHorizontalAxisOnly(t *testing.T) {
 	}
 }
 
-// TestFittingContentIsTransparentToThePointer is the other half of the axis
-// contract: an area whose content fits registers no scroll range at all, so
-// even a horizontal gesture over it is free to reach an ancestor that can use
-// one.
 func TestFittingContentIsTransparentToThePointer(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight)
 	state := NewState()
@@ -227,9 +211,6 @@ func TestFittingContentIsTransparentToThePointer(t *testing.T) {
 	}
 }
 
-// TestScrollbarDragScrolls verifies the bar is wired both ways: it reports
-// where the viewport sits, and dragging it moves the viewport. The bar sits
-// on the area's trailing edge, so the drag runs along the bottom strip.
 func TestScrollbarDragScrolls(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight)
 	bar := scrollbar.FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
@@ -267,12 +248,6 @@ func TestScrollbarDragScrolls(t *testing.T) {
 	}
 }
 
-// TestCutEdgeKeepsFullContrast pins the clip at both edges. A solid band of
-// the label colour rests in the middle of its content, so content is hidden
-// past both edges. The pixels in the first two and the last two columns of
-// the viewport are the same colour as the pixel in the viewport's middle,
-// the label colour at full contrast against the surface: nothing is drawn
-// over a cut edge.
 func TestCutEdgeKeepsFullContrast(t *testing.T) {
 	const viewport, content, height = 200, 600, 40
 	p := tokens.PlatformLight

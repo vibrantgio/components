@@ -16,9 +16,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// matchSize is the plane every test here renders into: tall enough that a
-// fraction of the track lands on a row a sample can name, and at a 1:1 device
-// pixel ratio so a dp is a pixel and the arithmetic below is the code's.
+// The plane is tall enough that a fraction of the track lands on a row a
+// sample can name, and at a 1:1 device pixel ratio so a dp is a pixel and the
+// arithmetic below is the code's.
 var matchSize = image.Pt(24, 400)
 
 // The track a 400px-tall bar with the default 2dp padding lays out: rows 2
@@ -27,14 +27,12 @@ var matchSize = image.Pt(24, 400)
 const (
 	trackTop = 2
 	trackLen = 396
-	// sampleX is a column inside the bar's minor extent — the track runs
-	// from x=2 to x=8 — clear of both padded edges.
+	// The column is inside the bar's minor extent — the track runs from
+	// x=2 to x=8 — clear of both padded edges.
 	sampleX = 5
 )
 
-// barPixels renders a vertical bar over the scheme's surface at the given
-// animation time and returns the pixels. state is reused so a caller can walk
-// a bar through more than one frame.
+// state is reused so a caller can walk a bar through more than one frame.
 func barPixels(t *testing.T, p tokens.PlatformColors, style Style, state *State, now time.Time, viewStart, viewEnd float32) *image.RGBA {
 	t.Helper()
 	return golden.Capture(t, matchSize, func(gtx layout.Context) layout.Dimensions {
@@ -46,7 +44,6 @@ func barPixels(t *testing.T, p tokens.PlatformColors, style Style, state *State,
 	})
 }
 
-// at reads one pixel of a capture as an opaque colour.
 func at(img *image.RGBA, x, y int) color.NRGBA {
 	r, g, b, a := img.At(x, y).RGBA()
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: uint8(a >> 8)}
@@ -62,9 +59,8 @@ func onSurface(fill color.NRGBA, _ tokens.PlatformColors) color.NRGBA { return f
 
 func onThumb(fill color.NRGBA, _ tokens.PlatformColors) color.NRGBA { return fill }
 
-// near reports whether two pixels agree to within one 255th per channel:
-// the rasterizer antialiases the edges of what it is handed, so a sample
-// beside one lands a level away.
+// Two pixels agree to within one 255th per channel: the rasterizer antialiases
+// the edges of what it is handed, so a sample beside one lands a level away.
 func near(got, want color.NRGBA) bool {
 	diff := func(a, b uint8) int {
 		if a > b {
@@ -76,13 +72,6 @@ func near(got, want color.NRGBA) bool {
 		diff(got.B, want.B) <= 1 && diff(got.A, want.A) <= 1
 }
 
-// TestMatchesPaintWhereTheyLieInTheTrack pins both halves of the contract at
-// once: the row a fraction of the content lands on, and the fill it is
-// painted in. A match at 0.25 paints a quarter of the way down the track, the
-// last one ends level with the track's end rather than running past the bar's
-// own inset, and the one the caller is on is drawn in the current match's
-// fill. By default that fill is the match fill; a caller's own colour lands
-// on the current match alone.
 func TestMatchesPaintWhereTheyLieInTheTrack(t *testing.T) {
 	// The viewport is deliberately the middle fifth, so the thumb covers the
 	// match at 0.5 and the sample proves it is painted over the thumb.
@@ -144,10 +133,10 @@ func TestMatchesPaintWhereTheyLieInTheTrack(t *testing.T) {
 					}
 				}
 
-				// Nothing reaches past the track's own minor extent — x=2 to
-				// x=8, the thumb's width inside the padding — so a match never
-				// paints into the content the bar stands beside. The caller's
-				// own current fill lands on the current match's rows alone.
+				// Nothing reaches past the track's own minor
+				// extent — x=2 to x=8, the thumb's width
+				// inside the padding — so a match never paints
+				// into the content the bar stands beside.
 				for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
 					for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
 						got := at(img, x, y)
@@ -168,10 +157,8 @@ func TestMatchesPaintWhereTheyLieInTheTrack(t *testing.T) {
 	}
 }
 
-// TestTheThumbNeverHidesAMatch is the invariant the drawing order exists for:
-// a match the thumb happens to sit on is painted over it, not under it. The
-// match fill and the thumb differ, so the two orders land on different pixels
-// and the pixel says which one was drawn.
+// The match fill and the thumb differ, so the two orders land on different
+// pixels and the pixel says which one was drawn.
 func TestTheThumbNeverHidesAMatch(t *testing.T) {
 	for _, scheme := range []struct {
 		name string
@@ -181,8 +168,6 @@ func TestTheThumbNeverHidesAMatch(t *testing.T) {
 			style := FromTokens(scheme.p, scheme.p.ControlBackground)
 			style.Matches = []float32{0.5}
 			img := barPixels(t, scheme.p, style, NewState(), time.Time{}, 0.4, 0.6)
-			// The match over the thumb, and the same match had it been
-			// drawn under the thumb instead.
 			want := onThumb(style.MatchFill, scheme.p)
 			// Had the match been drawn UNDER the thumb, the thumb — opaque
 			// since it is the platform's coverage already resolved — would
@@ -205,9 +190,6 @@ func TestTheThumbNeverHidesAMatch(t *testing.T) {
 	}
 }
 
-// TestNothingIsPaintedWithoutMatches holds the other half of "they die with
-// the query": a bar handed no matches paints none, so a caller that drops the
-// query by dropping the slice leaves nothing behind.
 func TestNothingIsPaintedWithoutMatches(t *testing.T) {
 	for _, scheme := range []struct {
 		name string
@@ -231,9 +213,6 @@ func TestNothingIsPaintedWithoutMatches(t *testing.T) {
 	}
 }
 
-// TestTheMatchesStayWhileTheThumbFades pins the platform behaviour the doc
-// claims: the thumb goes when the content stops moving, and where the matches
-// lie stays for as long as the query does.
 func TestTheMatchesStayWhileTheThumbFades(t *testing.T) {
 	p := tokens.PlatformLight
 	style := FromTokens(p, p.ControlBackground)
@@ -241,7 +220,6 @@ func TestTheMatchesStayWhileTheThumbFades(t *testing.T) {
 	state := NewState()
 	t0 := time.Unix(1700000000, 0)
 
-	// One frame to start the timeline, then a frame past the whole fade.
 	var ops op.Ops
 	gtx := testContext(&ops, matchSize)
 	gtx.Now = t0

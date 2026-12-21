@@ -13,19 +13,11 @@ import (
 	"gioui.org/op/paint"
 )
 
-// fade returns the thumb's opacity multiplier in [0,1] for this frame and
-// records what the frame saw, scheduling the redraws the fade needs.
+// The result is the thumb's opacity multiplier in [0,1] for this frame.
 //
-// Activity is a change in the viewport fractions — the only signal a
-// scrollbar has that its content is moving — together with hover and drag on
-// its own areas. The FIRST frame of a State's life is not activity: it has
-// nothing to compare against, and a bar that counted it would be drawn on
-// every window that merely overflows. So a bar that has not been scrolled or
-// hovered has no thumb at all, which is the platform's own at-rest state and
-// what a single-frame capture of it holds.
-//
-// It is a method on Style because the timings are the style's, and it writes
-// through the State pointer because the timeline is the state's.
+// The first frame of a State's life is not activity: it has nothing to compare
+// against, and a bar that counted it would be drawn on every window that
+// merely overflows.
 func (s Style) fade(gtx layout.Context, state *State, viewportStart, viewportEnd float32) float32 {
 	if s.FadeDelay <= 0 {
 		return 1
@@ -38,12 +30,10 @@ func (s Style) fade(gtx layout.Context, state *State, viewportStart, viewportEnd
 		state.woke, state.lastActive = true, gtx.Now
 	}
 	if !state.woke {
-		// Nothing has happened to this bar yet: it is at rest.
 		return 0
 	}
 	idle := gtx.Now.Sub(state.lastActive)
 	if idle < s.FadeDelay {
-		// Wake up when the delay expires; nothing to draw until then.
 		gtx.Execute(op.InvalidateCmd{At: state.lastActive.Add(s.FadeDelay)})
 		return 1
 	}
@@ -58,33 +48,20 @@ func (s Style) fade(gtx layout.Context, state *State, viewportStart, viewportEnd
 	return 1 - t
 }
 
-// Layout draws the scrollbar along axis and registers its gesture areas.
-// viewportStart and viewportEnd describe the visible fraction of the content
-// in the range [0,1] (see FromListPosition).
+// viewportStart and viewportEnd are the visible fraction of the content in the
+// range [0,1].
 //
-// The bar renders whenever the viewport shows less than the full content and
-// renders nothing (zero dimensions) when everything fits. It occupies the
-// full major axis of the incoming constraints and Width() along the minor
+// The bar renders nothing (zero dimensions) when everything fits. It occupies
+// the full major axis of the incoming constraints and Width() along the minor
 // axis.
 //
-// With a non-zero Style.FadeDelay the thumb fades out once the content stops
-// moving and the pointer leaves the gutter; it keeps its size and its hit
-// areas throughout, so nothing reflows and a hover brings it back. See fade.
-//
-// While Style.Matches holds the places of a search query's matches, the bar
-// paints each of them in the track and the thumb passes under them: they are
-// drawn after it, so none is ever hidden, and they keep their opacity while
-// the thumb fades. Nothing is painted for a query with no matches, and the
-// bar renders nothing at all while the content fits, matches or not. See
-// paintMatches.
+// The thumb keeps its size and its hit areas while it fades, so nothing
+// reflows and a hover brings it back.
 func (s Style) Layout(gtx layout.Context, state *State, axis layout.Axis, viewportStart, viewportEnd float32) layout.Dimensions {
 	if viewportStart <= 0 && viewportEnd >= 1 {
-		// Everything fits: no scrollbar.
 		return layout.Dimensions{}
 	}
 
-	// Pin the constraints in an axis-independent way, then convert to the
-	// correct representation for the current axis.
 	convert := axis.Convert
 	maxMajorAxis := convert(gtx.Constraints.Max).X
 	gtx.Constraints.Min.X = maxMajorAxis
@@ -111,7 +88,6 @@ func (s Style) Layout(gtx layout.Context, state *State, axis layout.Axis, viewpo
 
 	return layout.Background{}.Layout(gtx,
 		func(gtx layout.Context) layout.Dimensions {
-			// Lay out the draggable track underneath the thumb.
 			area := image.Rectangle{Max: gtx.Constraints.Min}
 			pointerArea := clip.Rect(area)
 			defer pointerArea.Push(gtx.Ops).Pop()
@@ -126,12 +102,9 @@ func (s Style) Layout(gtx layout.Context, state *State, axis layout.Axis, viewpo
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return inset.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				// Work in axis-independent space.
 				gtx.Constraints.Min = convert(gtx.Constraints.Min)
 				gtx.Constraints.Max = convert(gtx.Constraints.Max)
 
-				// Compute the pixel size and position of the thumb
-				// within the track.
 				trackLen := gtx.Constraints.Min.X
 				viewStart := int(math.Round(float64(viewportStart) * float64(trackLen)))
 				viewEnd := int(math.Round(float64(viewportEnd) * float64(trackLen)))
@@ -146,10 +119,9 @@ func (s Style) Layout(gtx layout.Context, state *State, axis layout.Axis, viewpo
 				})
 				radius := float32(s.ThumbCornerRadius) * gtx.Metric.PxPerDp
 
-				// The track is a pill inside the padding, never a fill
-				// over the lane. A track colour with alpha 0 is not
-				// painted: the paint would change no pixel and still add
-				// an operation to the frame.
+				// A track colour with alpha 0 is not painted:
+				// the paint would change no pixel and still
+				// add an operation to the frame.
 				if s.TrackColor.A != 0 {
 					track := image.Rectangle{Max: convert(image.Pt(trackLen, minor))}
 					paint.FillShape(gtx.Ops, s.TrackColor, roundRect(gtx.Ops, track, float32(minor)/2))
@@ -160,15 +132,15 @@ func (s Style) Layout(gtx layout.Context, state *State, axis layout.Axis, viewpo
 				func() {
 					offset := convert(image.Pt(viewStart, 0))
 					defer op.Offset(offset).Push(gtx.Ops).Pop()
-					// A thumb that has faded to alpha 0 is not painted,
-					// as the transparent track: the paint would change
-					// no pixel of the bar and still shift antialiased
-					// glyph edges elsewhere in the frame.
+					// A thumb that has faded to alpha 0 is
+					// not painted: the paint would change
+					// no pixel of the bar and still shift
+					// antialiased glyph edges elsewhere in
+					// the frame.
 					if thumbColor.A != 0 {
 						paint.FillShape(gtx.Ops, thumbColor, roundRect(gtx.Ops, image.Rectangle{Max: thumbDims}, radius))
 					}
 
-					// Register the thumb's pointer hit area.
 					area := clip.Rect(image.Rectangle{Max: thumbDims})
 					defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 					defer area.Push(gtx.Ops).Pop()
@@ -183,10 +155,9 @@ func (s Style) Layout(gtx layout.Context, state *State, axis layout.Axis, viewpo
 	)
 }
 
-// roundRect returns the clip of r with every corner rounded at radius pixels.
-// The radius is a fraction of a pixel where the measured one is, as the
-// standing bar's 5.5 at 1x, and it never exceeds half of r's shorter side,
-// so a radius of half the minor extent draws a pill.
+// radius is in pixels. It is a fraction of a pixel where the measured one is,
+// as the standing bar's 5.5 at 1x, and it never exceeds half of r's shorter
+// side, so a radius of half the minor extent draws a pill.
 func roundRect(ops *op.Ops, r image.Rectangle, radius float32) clip.Op {
 	w, n := float32(r.Min.X), float32(r.Min.Y)
 	e, s := float32(r.Max.X), float32(r.Max.Y)
@@ -212,18 +183,14 @@ func roundRect(ops *op.Ops, r image.Rectangle, radius float32) clip.Op {
 	return clip.Outline{Path: p.End()}.Op()
 }
 
-// paintMatches paints where each of Style.Matches lies inside the track:
-// across the track's minor extent, MatchLen long along its major axis,
-// centred on the match's fraction of the track and pushed inside the track's
-// two ends so the first and the last are painted whole. trackLen and minor
-// are the track's extents in pixels, in axis-independent space; convert maps
-// that space to the axis being drawn.
+// trackLen and minor are the track's extents in pixels, in axis-independent
+// space; convert maps that space to the axis being drawn. Each match is pushed
+// inside the track's two ends so the first and the last are painted whole.
 //
 // It is called after the thumb has been drawn, which is what keeps the thumb
-// from ever hiding a match: the thumb passes under them rather than over
-// them. And it is called with the fills at their full opacity, outside the
-// fade the thumb takes, because the places of the matches stay in the track
-// for as long as the query does.
+// from ever hiding a match. And it is called with the fills at their full
+// opacity, outside the fade the thumb takes, because the places of the matches
+// stay in the track for as long as the query does.
 //
 // The current match is painted last so that it is the one that survives where
 // two matches land on the same pixels.

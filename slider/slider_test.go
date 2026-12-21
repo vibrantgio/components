@@ -17,10 +17,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// width is the slider's width in the tests: the reference's 200 pt.
+// The reference's slider is 200 pt wide.
 const width = 200
 
-// rig drives one slider through frames of a router.
 type rig struct {
 	t     *testing.T
 	r     *input.Router
@@ -71,8 +70,7 @@ func (g *rig) focused() bool {
 	return g.r.Source().Focused(&g.s)
 }
 
-// centre is the x of the knob's centre at value v of a 0 to 1 range: the
-// knob is 20 pt wide and travels the width less 20 pt.
+// The knob is 20 pt wide and travels the width less 20 pt.
 func centre(v float32) float32 { return 10 + v*(width-20) }
 
 func near(a, b float32) bool { return a-b < 1e-4 && b-a < 1e-4 }
@@ -88,8 +86,6 @@ func stepped(n int) slider.Style {
 	return st
 }
 
-// TestDragKeepsTheGrab pins that a drag moves the knob by the pointer's
-// travel: a press on the knob away from its centre does not move it.
 func TestDragKeepsTheGrab(t *testing.T) {
 	g := newRig(t, plain(), 0.5)
 	at := centre(0.5) + 6
@@ -112,8 +108,6 @@ func TestDragKeepsTheGrab(t *testing.T) {
 	}
 }
 
-// TestClickOnTheTrackMovesTheKnobThere pins that a press on the track away
-// from the knob puts the knob's centre at the press.
 func TestClickOnTheTrackMovesTheKnobThere(t *testing.T) {
 	g := newRig(t, plain(), 0)
 	g.pointer(pointer.Press, centre(0.75))
@@ -126,8 +120,6 @@ func TestClickOnTheTrackMovesTheKnobThere(t *testing.T) {
 	}
 }
 
-// TestStepsStopTheKnobAtTheTickMarks pins that a slider with steps takes
-// only the values at its tick marks, from a click and from a drag.
 func TestStepsStopTheKnobAtTheTickMarks(t *testing.T) {
 	g := newRig(t, stepped(7), 0)
 	// 2.4 of 6 is nearer the tick mark at 2.
@@ -150,9 +142,6 @@ func TestStepsStopTheKnobAtTheTickMarks(t *testing.T) {
 	}
 }
 
-// TestEachArrowKeyMovesOneStep pins the four arrow keys: Right and Up move
-// toward the end, Left and Down toward the start, one step each, and the
-// knob stops at the ends.
 func TestEachArrowKeyMovesOneStep(t *testing.T) {
 	g := newRig(t, stepped(7), 3)
 	g.pointer(pointer.Press, centre(0.5))
@@ -193,8 +182,6 @@ func TestEachArrowKeyMovesOneStep(t *testing.T) {
 	}
 }
 
-// TestDisabledTakesNoInput pins that a disabled slider moves for no press,
-// no drag and no key, and does not take the keyboard focus.
 func TestDisabledTakesNoInput(t *testing.T) {
 	st := stepped(7)
 	st.Disabled = true
@@ -229,8 +216,6 @@ func TestDisabledTakesNoInput(t *testing.T) {
 	}
 }
 
-// TestUpdateReportsAChange pins that Update answers true for the frame in
-// which the user moves the value, and false otherwise.
 func TestUpdateReportsAChange(t *testing.T) {
 	g := newRig(t, stepped(7), 3)
 	g.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(centre(1), 8)})

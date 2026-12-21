@@ -18,7 +18,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// box is a symbol that fills a w × h box in its foreground.
 func box(w, h int) slider.Symbol {
 	return func(gtx layout.Context, col color.NRGBA) layout.Dimensions {
 		paint.FillShape(gtx.Ops, col, clip.Rect{Max: image.Pt(w, h)}.Op())
@@ -35,8 +34,6 @@ const (
 	trackW      = width - lowW - 8 - highW - 8
 )
 
-// symbolCentre is the x of the knob's centre at value v of a 0 to 1 range
-// on the slider with the two symbols.
 func symbolCentre(v float32) float32 { return trackX + 10 + v*(trackW-20) }
 
 func withSymbols(st slider.Style) slider.Style {
@@ -44,10 +41,6 @@ func withSymbols(st slider.Style) slider.Style {
 	return st
 }
 
-// TestThePointerActsOnTheTrackBesideTheSymbols pins the knob's travel on a
-// slider with symbols: a press at either end of the narrower track gives
-// that end, a press in the middle gives the middle step, and a press on a
-// symbol moves nothing.
 func TestThePointerActsOnTheTrackBesideTheSymbols(t *testing.T) {
 	g := newRig(t, withSymbols(stepped(7)), 3)
 	for _, c := range []struct {
@@ -77,10 +70,6 @@ func TestThePointerActsOnTheTrackBesideTheSymbols(t *testing.T) {
 	}
 }
 
-// TestTheSymbolsStandBesideTheTrack pins the place and the colour of the
-// symbols, and the tick marks on the narrower track: the low symbol at the
-// slider's start, the high symbol at its end, each centred on the track's
-// centre line, and a tick mark at each of the knob's centre positions.
 func TestTheSymbolsStandBesideTheTrack(t *testing.T) {
 	for _, c := range []struct {
 		name     string
@@ -137,9 +126,6 @@ func TestTheSymbolsStandBesideTheTrack(t *testing.T) {
 	}
 }
 
-// TestATallSymbolMakesTheSliderTaller pins that the slider grows to hold a
-// symbol taller than itself, and centres the symbol on the track's centre
-// line: a 30 px symbol puts the track 7 px down.
 func TestATallSymbolMakesTheSliderTaller(t *testing.T) {
 	var ops op.Ops
 	gtx := layout.Context{Ops: &ops, Constraints: layout.Exact(image.Pt(width, 50))}
@@ -151,8 +137,6 @@ func TestATallSymbolMakesTheSliderTaller(t *testing.T) {
 	}
 }
 
-// TestTheTextSymbolIsItsCapitalsBand pins the box of a text symbol: the
-// height of the role's capitals, from the baseline to the cap height.
 func TestTheTextSymbolIsItsCapitalsBand(t *testing.T) {
 	sh := tokens.DefaultTypography.DeterministicShaper()
 	for _, size := range []float32{10, 16} {

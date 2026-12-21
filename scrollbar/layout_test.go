@@ -16,8 +16,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// testContext returns a bare layout context at the given size with a
-// 1:1 dp-to-px metric.
 func testContext(ops *op.Ops, size image.Point) layout.Context {
 	return layout.Context{
 		Ops:         ops,
@@ -66,11 +64,10 @@ func TestLayoutUnscrollableRange(t *testing.T) {
 	}
 }
 
-// opBytes records one frame of style's bar into a fresh op list and returns
-// the serialised operations. Gio keeps them in an unexported byte slice; the
-// test reads that slice through reflection so two frames can be compared byte
-// for byte. Each frame gets its own State, so the pointer tags differ only in
-// the reference list and never in these bytes.
+// Gio keeps the serialised operations in an unexported byte slice; the test
+// reads that slice through reflection so two frames can be compared byte for
+// byte. Each frame gets its own State, so the pointer tags differ only in the
+// reference list and never in these bytes.
 func opBytes(t *testing.T, style Style) []byte {
 	t.Helper()
 	var ops op.Ops
@@ -84,17 +81,14 @@ func opBytes(t *testing.T, style Style) []byte {
 	return bytes.Clone(data.Bytes())
 }
 
-// opColor is the first byte of Gio's colour operation in the serialised op
-// list. The four bytes after it are the colour's R, G, B and A.
+// Gio's colour operation starts with this byte in the serialised op list. The
+// four bytes after it are the colour's R, G, B and A.
 const opColor = 0xd1
 
-// colorOps counts the colour operations in stream that set c.
 func colorOps(stream []byte, c color.NRGBA) int {
 	return bytes.Count(stream, []byte{opColor, c.R, c.G, c.B, c.A})
 }
 
-// recordOps runs draw into a fresh op list and returns its serialised
-// operations.
 func recordOps(draw func(ops *op.Ops)) []byte {
 	var ops op.Ops
 	draw(&ops)
@@ -115,10 +109,6 @@ func standingPaints(track, thumb color.NRGBA) (trackPaint, thumbPaint []byte) {
 	return trackPaint, thumbPaint
 }
 
-// TestTransparentTrackPaintsNothing asserts that a track whose colour has
-// alpha 0 adds nothing to the op stream: no colour operation, and the
-// stream is shorter than the same bar's with an opaque track by exactly the
-// track's paint, its clip included.
 func TestTransparentTrackPaintsNothing(t *testing.T) {
 	base := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground).Always()
 	track := color.NRGBA{R: 0xff, G: 0x80, B: 0x40, A: 0xff}
@@ -141,12 +131,8 @@ func TestTransparentTrackPaintsNothing(t *testing.T) {
 	}
 }
 
-// TestFadedBarPaintsNothing asserts that a bar at rest, whose thumb has
-// faded to alpha 0 and whose track is transparent, adds no paint to the op
-// stream. The reference is the same bar standing, with an opaque track and
-// an opaque thumb: the faded bar sets neither colour, and its stream is
-// shorter by exactly the two paints, their clips included. The pointer
-// areas stay in both recordings, so a faded bar can still be hovered.
+// The pointer areas stay in both recordings, so a faded bar can still be
+// hovered.
 func TestFadedBarPaintsNothing(t *testing.T) {
 	base := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	track := color.NRGBA{R: 0xff, G: 0x80, B: 0x40, A: 0xff}

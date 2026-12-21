@@ -15,14 +15,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestScrollbarGolden records or diffs canonical vertical scrollbar renders on
-// the content plane the bar rides: thumb at top, middle and bottom in the
-// light scheme, the same middle position in the dark scheme (the composite
-// must differ), and a near-zero viewport fraction proving the 16dp minimum
-// thumb length.
-//
-// Each is the bar the platform's Always setting asks for. A still frame of
-// a bar at rest holds no thumb at all, so a golden of the thumb's own
+// Each golden is the bar the platform's Always setting asks for. A still frame
+// of a bar at rest holds no thumb at all, so a golden of the thumb's own
 // drawing has to be of a bar that does not fade.
 func TestScrollbarGolden(t *testing.T) {
 	size := image.Pt(24, 400)
@@ -53,8 +47,6 @@ func TestScrollbarGolden(t *testing.T) {
 	}
 }
 
-// TestFromTokens pins every colour the default bar draws to the platform name
-// it is taken from, and the metrics it hands out.
 func TestFromTokens(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -15,13 +15,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The standing bar as the platform draws it, MEASURED in
-// reference/macos/controls.md, "What the standing scrollbar measures", off
-// Finder's list under Show scroll bars: Always at 1x. The lane is 17 px with
-// no fill of its own; the track is an 11 px pill 3 px inside the lane on
-// every side; the thumb fills the track's width. Over the content's #ffffff
-// light and #1e1e1e dark the track reads #f3f3f3 and #292929, and the thumb
-// #7a7a7a and #9f9f9f.
+// The readings are MEASURED in the stored reference, "What the standing
+// scrollbar measures", off Finder's list under Show scroll bars: Always at 1x.
 var standingReadings = []struct {
 	name         string
 	p            tokens.PlatformColors
@@ -37,10 +32,8 @@ const (
 	standingTrack = 11
 )
 
-// standingBar renders the bar at Always over the content's fill, at 1x, in a
-// plane long along axis, with the thumb on the last third of the track. It
-// returns the pixels in axis-independent space: x along the major axis, y
-// across the lane.
+// The thumb is on the last third of the track. The pixels are in
+// axis-independent space: x along the major axis, y across the lane.
 func standingBar(t *testing.T, p tokens.PlatformColors, axis layout.Axis) (func(along, across int) color.NRGBA, layout.Dimensions) {
 	t.Helper()
 	size := axis.Convert(image.Pt(400, 40))
@@ -60,10 +53,6 @@ func standingBar(t *testing.T, p tokens.PlatformColors, axis layout.Axis) (func(
 
 func grey(v uint8) color.NRGBA { return color.NRGBA{R: v, G: v, B: v, A: 0xff} }
 
-// TestTheStandingBarIsTheMeasuredLaneTrackAndThumb draws the bar at Always,
-// upright and sideways, and reads back the measured lane width, the track
-// as a pill inside the padding at its coverage, and the thumb across the
-// track's full width at its coverage per scheme.
 func TestTheStandingBarIsTheMeasuredLaneTrackAndThumb(t *testing.T) {
 	for _, tc := range standingReadings {
 		for _, axis := range []layout.Axis{layout.Vertical, layout.Horizontal} {
@@ -118,9 +107,6 @@ func TestTheStandingBarIsTheMeasuredLaneTrackAndThumb(t *testing.T) {
 	}
 }
 
-// TestTheStandingBarDrawsNothingWhenTheContentFits holds the platform's
-// list under Always: when the content fits, there is no track, no thumb and
-// no lane. The bar records no operation and takes no space.
 func TestTheStandingBarDrawsNothingWhenTheContentFits(t *testing.T) {
 	for _, tc := range standingReadings {
 		for _, axis := range []layout.Axis{layout.Vertical, layout.Horizontal} {

@@ -16,10 +16,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// at2x draws a 200 pt slider of 7 steps at 2x where the offscreen program
-// puts it: 8 pt in from the left and its 16 pt box 12 pt down, in a 216 ×
-// 40 pt holder of the window's fill. The pixel numbers below are the
-// program's own, in "What the platform's slider draws offscreen".
+// The slider is drawn where the offscreen program puts it: 8 pt in from the
+// left and its 16 pt box 12 pt down, in a 216 × 40 pt holder of the window's
+// fill. The pixel numbers below are the program's own, in the stored
+// reference's "What the platform's slider draws offscreen".
 func at2x(t *testing.T, p tokens.PlatformColors, steps int, value float32, disabled bool) *image.RGBA {
 	t.Helper()
 	st := slider.Style{Min: 0, Max: 6, Steps: steps, Disabled: disabled, Platform: p}
@@ -50,11 +50,8 @@ func within(a, b color.NRGBA, tol int) bool {
 	return d(a.R, b.R) <= tol && d(a.G, b.G) <= tol && d(a.B, b.B) <= tol
 }
 
-// TestTheSliderLandsTheOffscreenReadings pins the slider's parts to the
-// offscreen program's bytes at 2x: the track's rows and its rest, the
-// knob's columns and fill, the tick marks, the tick mark the knob covers,
-// and the disabled filled part. The filled part is AccentFill, which the
-// window captures read for the checked box.
+// The filled part is AccentFill, which the window captures read for the
+// checked box.
 func TestTheSliderLandsTheOffscreenReadings(t *testing.T) {
 	for _, c := range []struct {
 		name                     string
@@ -110,8 +107,6 @@ func TestTheSliderLandsTheOffscreenReadings(t *testing.T) {
 			t.Errorf("%s: the disabled knob = %v, want the knob at DisabledCoverage %v", c.name, got, want)
 		}
 
-		// Without steps the slider draws no tick marks and no dot on the
-		// knob.
 		bare := at2x(t, c.p, 0, 0.5, false)
 		if got := at(bare, 36, 54); got != c.p.WindowBackground {
 			t.Errorf("%s: a slider without steps draws %v at a tick mark's place", c.name, got)
@@ -119,11 +114,10 @@ func TestTheSliderLandsTheOffscreenReadings(t *testing.T) {
 	}
 }
 
-// TestTheKnobsShadowFollowsTheReading pins the knob's shadow to the
-// offscreen program's column through the knob's centre: within 3 of 255,
-// the fitted ramp's worst miss over its 208 samples. The fit leaves out
-// the row next to the knob, so the test allows 6 of 255 there: the worst
-// miss over 224 pixels, that row and column included, is 6.0.
+// The shadow is held within 3 of 255 of the offscreen program's column through
+// the knob's centre: the fitted ramp's worst miss over its 208 samples. The
+// fit leaves out the row next to the knob, so the test allows 6 of 255 there:
+// the worst miss over 224 pixels, that row and column included, is 6.0.
 func TestTheKnobsShadowFollowsTheReading(t *testing.T) {
 	for _, c := range []struct {
 		name         string
@@ -153,8 +147,6 @@ func TestTheKnobsShadowFollowsTheReading(t *testing.T) {
 	}
 }
 
-// TestTheSliderIsSixteenPointsTall pins the slider's height with and
-// without steps, and its width at the constraints'.
 func TestTheSliderIsSixteenPointsTall(t *testing.T) {
 	for _, steps := range []int{0, 7} {
 		var ops op.Ops
@@ -167,7 +159,7 @@ func TestTheSliderIsSixteenPointsTall(t *testing.T) {
 	}
 }
 
-// tolerance is the miss allowed i px past the knob's edge.
+// The result is the miss allowed i px past the knob's edge.
 func tolerance(i int) int {
 	if i == 0 {
 		return 6

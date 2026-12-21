@@ -1,35 +1,3 @@
-// Package slider draws the platform's slider: a track with round ends, the
-// track filled from its start to the knob, and a knob the user drags. A
-// slider with steps shows a tick mark at each step, a dot under the track,
-// and its knob stops at the tick marks only.
-//
-// The API is immediate-mode, as components/scrollbar's is. The owner keeps
-// one [State] per slider and reads and sets State.Value at any frame. A
-// [Style] is the frame's range, steps, state and colours:
-//
-//	changed := style.Update(gtx, &s)
-//	style.Layout(gtx, &s)
-//
-// The user moves the value in four ways. A drag moves the knob and keeps
-// the place where the pointer took it. A press on the track moves the
-// knob's centre to the press. Right and Up move it one step toward the
-// end, and Left and Down one step toward the start. A disabled slider takes
-// no input and gives no keyboard focus.
-//
-// A slider may show a [Symbol] at each end that shows what that end means.
-// [TextSymbol] draws a text in the library's typeface as such a symbol. The
-// track gives up the symbols' widths and the gaps before them.
-//
-// Provenance. The sizes and the colours are MEASURED offscreen in
-// `organisation/reference/macos/controls.md`, "What the platform's slider
-// draws offscreen". A command-line program draws the platform's slider
-// there with no window, so its colours wait for a window capture. The
-// disabled knob, the dark disabled tick marks, the focus ring, the arrow
-// keys and the step of a slider without steps are DERIVED there. The
-// program draws the regular size only, so the slider has the regular size
-// at every density. The platform's slider draws no symbols at its ends, so
-// their colours, their place and the gap to the track are DERIVED in the
-// same section.
 package slider
 
 import (
@@ -55,81 +23,73 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The platform's regular slider, MEASURED offscreen at 1x and 2x.
+// These are the platform's regular slider, MEASURED offscreen at 1x and 2x in
+// the stored reference, "What the platform's slider draws offscreen". The
+// program draws the regular size only, so the slider has the regular size at
+// every density.
 const (
-	// HeightDp is the slider's height, with tick marks and without.
+	// The height is the same with tick marks and without.
 	HeightDp unit.Dp = 16
-	// trackDp is the track's height. The track is centred in the slider
-	// and has round ends.
+	// The track is centred in the slider and has round ends.
 	trackDp unit.Dp = 6
-	// knobWidthDp is the knob's width. The knob is the slider's height.
-	knobWidthDp unit.Dp = 20
-	// knobRadiusDp is the knob's corner. The platform draws a continuous
-	// corner of about 7 to 7.5 pt; a circular corner stands in for it.
+	// The knob's height is the slider's height.
+	knobWidthDp  unit.Dp = 20
 	knobRadiusDp unit.Dp = 7
-	// tickDp is a tick mark's diameter. The dot's bottom edge is the
+	// A tick mark is a dot of this diameter. The dot's bottom edge is the
 	// slider's bottom edge, 3 pt below the track.
 	tickDp unit.Dp = 2
 )
 
-// symbolGapDp is the space between a symbol and the track's end. DERIVED:
-// the platform's slider draws no symbols; 8 dp is the spacing scale's S2.
+// DERIVED: the platform's slider draws no symbols; 8 dp is the spacing scale's
+// S2.
 const symbolGapDp unit.Dp = 8
 
-// freeSteps is how many arrow key presses move the knob of a slider without
-// steps across its whole range. DERIVED: no reading holds it.
+// This many arrow key presses move the knob of a slider without steps across
+// its whole range. DERIVED: no reading holds it.
 const freeSteps = 20
 
-// State is one slider's value and what the user is doing with it. Allocate
-// it once and keep it across frames.
+// Allocate a State once and keep it across frames.
 type State struct {
-	// Value is the slider's value. The owner may set it at any frame. A
-	// value outside the range is drawn at the nearer end, and a value
-	// between two steps at the nearer step.
+	// The owner may set Value at any frame. A value outside the range is
+	// drawn at the nearer end, and a value between two steps at the nearer
+	// step.
 	Value float32
 
 	dragging bool
 	pointer  pointer.ID
-	// grab is the distance from the knob's centre to the press, in px,
-	// that a drag keeps.
+	// A drag keeps this distance, in px, from the knob's centre to the
+	// press.
 	grab float32
 }
 
-// Style is how one slider is drawn and what it accepts for one frame.
 type Style struct {
-	// Min and Max are the ends of the range. Max is greater than Min.
+	// Max is greater than Min.
 	Min, Max float32
 
-	// Steps is the number of tick marks, both ends included. A slider with
-	// two or more takes only the values at its tick marks. Zero and one
-	// give a slider without steps.
+	// Both ends count as tick marks. A slider with two or more takes only
+	// the values at its tick marks. Zero and one give a slider without
+	// steps.
 	Steps int
 
-	// Disabled draws the slider disabled. It then takes no input and gives
-	// no keyboard focus.
+	// A disabled slider takes no input and gives no keyboard focus.
 	Disabled bool
 
-	// Platform is the colour set the slider is drawn from.
 	Platform tokens.PlatformColors
 
-	// Surface is the opaque fill the slider stands on. The track, the tick
-	// marks and the focus ring are coverages that land on it. The zero
-	// value is the window's own fill.
+	// The fill is opaque: the track, the tick marks and the focus ring are
+	// coverages that land on it. The zero value is the window's own fill.
 	Surface color.NRGBA
 
-	// Low and High are the optional symbols before the track's start and
-	// after its end. A nil symbol gives that end no symbol.
+	// A nil symbol gives that end no symbol.
 	Low, High Symbol
 }
 
-// Symbol draws one symbol at a slider's end in the foreground col, from the
-// origin, and returns its box. The slider centres that box on the track's
-// centre line. A box taller than the slider makes the slider as tall as the
-// box.
+// A Symbol draws in the foreground col, from the origin, and returns its box.
+// The slider centres that box on the track's centre line. A box taller than
+// the slider makes the slider as tall as the box.
 type Symbol func(gtx layout.Context, col color.NRGBA) layout.Dimensions
 
-// TextSymbol returns a symbol that sh draws as txt in the typography role
-// style. Its box is the text's width across and the height of its capitals
+// The symbol's box is the text's width across and the height of its capitals
 // down, from the baseline to the cap height. The slider thus centres the
 // capitals on the track.
 func TextSymbol(sh *text.Shaper, txt string, style tokens.TextStyle) Symbol {
@@ -148,10 +108,7 @@ func TextSymbol(sh *text.Shaper, txt string, style tokens.TextStyle) Symbol {
 	}
 }
 
-// symbolColor is the foreground the symbols are drawn in: the label colour,
-// and the platform's disabled control text on a disabled slider. Both are
-// flattened onto the surface. DERIVED: the platform's slider draws no
-// symbols.
+// The symbols' colours are DERIVED: the platform's slider draws no symbols.
 func (st Style) symbolColor() color.NRGBA {
 	under := surface.Or(st.Surface, st.Platform.WindowBackground)
 	if st.Disabled {
@@ -160,11 +117,9 @@ func (st Style) symbolColor() color.NRGBA {
 	return vgcolor.Flatten(st.Platform.Label, under)
 }
 
-// stepped reports whether the slider takes only the values at its tick
-// marks.
 func (st Style) stepped() bool { return st.Steps >= 2 }
 
-// span is the range's length, never zero.
+// The span is never zero.
 func (st Style) span() float32 {
 	if d := st.Max - st.Min; d > 0 {
 		return d
@@ -172,8 +127,8 @@ func (st Style) span() float32 {
 	return 1
 }
 
-// fraction is v's place in the range, from 0 at Min to 1 at Max, at the
-// nearest step on a slider with steps.
+// The result runs from 0 at Min to 1 at Max, at the nearest step on a slider
+// with steps.
 func (st Style) fraction(v float32) float32 {
 	f := (v - st.Min) / st.span()
 	if f != f { // NaN
@@ -187,8 +142,6 @@ func (st Style) fraction(v float32) float32 {
 	return f
 }
 
-// valueAt is the value at fraction f of the range, at the nearest step on a
-// slider with steps.
 func (st Style) valueAt(f float32) float32 {
 	f = st.fraction(st.Min + f*st.span())
 	if f == 1 {
@@ -197,9 +150,9 @@ func (st Style) valueAt(f float32) float32 {
 	return st.Min + f*st.span()
 }
 
-// geometry is the slider's parts in px for one frame. width and height are
-// the box of the track, the knob and the tick marks, and every other field
-// except origin, size and ends is in that box.
+// All fields are in px for one frame. width and height are the box of the
+// track, the knob and the tick marks, and every other field except origin,
+// size and ends is in that box.
 type geometry struct {
 	width, height  int
 	knobW, travel  int
@@ -208,15 +161,15 @@ type geometry struct {
 	tickTop, tickD int
 	radius         int
 
-	// origin is the track's box in the slider's box.
+	// The origin places the track's box in the slider's box.
 	origin image.Point
-	// size is the slider's box, the symbols included.
+	// The size includes the symbols.
 	size image.Point
-	// ends are the symbols at the low end and at the high end.
+	// The first end is the low one and the second the high one.
 	ends [2]end
 }
 
-// end is one symbol, recorded, and its box in the slider's box.
+// An end's box is in the slider's box.
 type end struct {
 	ok   bool
 	box  image.Rectangle
@@ -238,8 +191,6 @@ func (st Style) geometry(gtx layout.Context) geometry {
 	g.trackTop = (g.height - g.trackH) / 2
 	g.tickTop = g.height - g.tickD
 
-	// The symbols take their widths and the gaps from the track's width.
-	// The track's centre line is the centre line of each symbol's box.
 	gap := gtx.Dp(symbolGapDp)
 	mid := g.trackTop + g.trackH/2
 	col := st.symbolColor()
@@ -279,12 +230,10 @@ func (st Style) geometry(gtx layout.Context) geometry {
 	return g
 }
 
-// centre is the x of the knob's centre at fraction f.
 func (g geometry) centre(f float32) float32 {
 	return float32(g.knobW)/2 + f*float32(g.travel)
 }
 
-// fractionAt is the fraction whose knob centre is at x.
 func (g geometry) fractionAt(x float32) float32 {
 	if g.travel <= 0 {
 		return 0
@@ -292,21 +241,18 @@ func (g geometry) fractionAt(x float32) float32 {
 	return min(max((x-float32(g.knobW)/2)/float32(g.travel), 0), 1)
 }
 
-// knob is the knob's box at fraction f.
 func (g geometry) knob(f float32) image.Rectangle {
 	x := int(math.Round(float64(g.centre(f)))) - g.knobW/2
 	return image.Rect(x, 0, x+g.knobW, g.height)
 }
 
-// Update takes the frame's pointer and key events and moves s.Value. It
-// reports whether the value changed. [Style.Layout] calls it too, so an
-// owner that does not need the answer before it lays the slider out may
+// The result reports whether the value changed. [Style.Layout] calls it too,
+// so an owner that does not need the answer before it lays the slider out may
 // leave it to Layout.
 func (st Style) Update(gtx layout.Context, s *State) bool {
 	return st.update(gtx, s, st.geometry(gtx))
 }
 
-// update is [Style.Update] with the frame's geometry g.
 func (st Style) update(gtx layout.Context, s *State, g geometry) bool {
 	if st.Disabled {
 		if gtx.Focused(s) {
@@ -377,8 +323,6 @@ func (st Style) update(gtx layout.Context, s *State, g geometry) bool {
 	return s.Value != old
 }
 
-// stepFrom is the value one step from v in direction dir: the next tick
-// mark on a slider with steps, a twentieth of the range on one without.
 func (st Style) stepFrom(v float32, dir int) float32 {
 	var share float32 = 1.0 / freeSteps
 	if st.stepped() {
@@ -387,11 +331,10 @@ func (st Style) stepFrom(v float32, dir int) float32 {
 	return st.valueAt(st.fraction(v) + float32(dir)*share)
 }
 
-// Layout takes the frame's events, then draws the slider at the full width
-// the constraints allow and [HeightDp] tall, or as tall as a taller symbol.
-// The knob's shadow and the focus ring reach past that box; the owner leaves
-// room for them. The pointer acts on the track's box only, not on the
-// symbols.
+// The slider is as wide as the constraints allow and [HeightDp] tall, or as
+// tall as a taller symbol. The knob's shadow and the focus ring reach past
+// that box; the owner leaves room for them. The pointer acts on the track's
+// box only, not on the symbols.
 func (st Style) Layout(gtx layout.Context, s *State) layout.Dimensions {
 	g := st.geometry(gtx)
 	st.update(gtx, s, g)
@@ -414,6 +357,8 @@ func (st Style) Layout(gtx layout.Context, s *State) layout.Dimensions {
 	}
 	focused := !st.Disabled && gtx.Focused(s)
 
+	// The focus ring is DERIVED in the stored reference, "What the
+	// platform's slider draws offscreen".
 	focus.Around(gtx, func(gtx layout.Context) layout.Dimensions {
 		st.draw(gtx, g, st.fraction(s.Value), focused)
 		return layout.Dimensions{Size: size}
@@ -421,14 +366,13 @@ func (st Style) Layout(gtx layout.Context, s *State) layout.Dimensions {
 	return layout.Dimensions{Size: g.size}
 }
 
-// draw paints the slider at fraction f of its range.
+// The disabled knob and the dark disabled tick marks are DERIVED in the
+// stored reference, "What the platform's slider draws offscreen".
 func (st Style) draw(gtx layout.Context, g geometry, f float32, focused bool) {
 	p := st.Platform
 	under := surface.Or(st.Surface, p.WindowBackground)
 	flat := func(c color.NRGBA) color.NRGBA { return vgcolor.Flatten(c, under) }
 
-	// The track's rest, then the filled part from its start to the knob's
-	// centre.
 	track := image.Rect(0, g.trackTop, g.width, g.trackTop+g.trackH)
 	rr := g.trackH / 2
 	paint.FillShape(gtx.Ops, flat(p.QuaternaryLabel), clip.UniformRRect(track, rr).Op(gtx.Ops))
@@ -443,7 +387,6 @@ func (st Style) draw(gtx layout.Context, g geometry, f float32, focused bool) {
 		cut.Pop()
 	}
 
-	// The tick marks, one at each of the knob's centre positions.
 	if st.stepped() {
 		tick := flat(p.TertiaryLabel)
 		if st.Disabled {
@@ -454,7 +397,6 @@ func (st Style) draw(gtx layout.Context, g geometry, f float32, focused bool) {
 		}
 	}
 
-	// The knob, its shadow under it.
 	knob := g.knob(f)
 	fill := p.SliderKnob
 	shadow := p.SliderKnobShadow
@@ -467,8 +409,7 @@ func (st Style) draw(gtx layout.Context, g geometry, f float32, focused bool) {
 	control.DrawToolbarShadow(gtx, knob, g.radius, shadow)
 	paint.FillShape(gtx.Ops, fill, clip.UniformRRect(knob, g.radius).Op(gtx.Ops))
 
-	// The tick mark the knob covers. The knob stands at a tick mark
-	// whenever the slider has steps.
+	// The knob stands at a tick mark whenever the slider has steps.
 	if st.stepped() {
 		st.dot(gtx, g, g.centre(f), onKnob)
 	}
@@ -478,7 +419,6 @@ func (st Style) draw(gtx layout.Context, g geometry, f float32, focused bool) {
 	}
 }
 
-// dot paints one tick mark centred at x.
 func (st Style) dot(gtx layout.Context, g geometry, x float32, c color.NRGBA) {
 	r := float32(g.tickD) / 2
 	box := image.Rect(

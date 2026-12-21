@@ -101,7 +101,6 @@ func TestFromListPosition(t *testing.T) {
 	})
 }
 
-// checkInvariant asserts 0 <= start <= end <= 1.
 func checkInvariant(t *testing.T, lp layout.Position, start, end float32) {
 	t.Helper()
 	if !(0 <= start && start <= end && end <= 1) {
@@ -109,9 +108,6 @@ func checkInvariant(t *testing.T, lp layout.Position, start, end float32) {
 	}
 }
 
-// TestFromListPositionSweep exercises a few hundred synthetic positions and
-// asserts the [0,1] ordering invariant everywhere, plus that start is
-// non-decreasing as First grows with all other parameters fixed.
 func TestFromListPositionSweep(t *testing.T) {
 	const (
 		elements = 100

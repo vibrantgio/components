@@ -15,9 +15,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// fadeAt runs one frame at animation time now and returns the resulting
-// opacity multiplier. It drives the real Layout so the value under test is
-// the one the thumb is actually painted with, not a parallel calculation.
+// It drives the real Layout so the value under test is the one the thumb is
+// actually painted with, not a parallel calculation.
 func fadeAt(style Style, state *State, now time.Time, start, end float32) float32 {
 	var ops op.Ops
 	gtx := testContext(&ops, image.Pt(40, 400))
@@ -25,17 +24,13 @@ func fadeAt(style Style, state *State, now time.Time, start, end float32) float3
 	return style.fade(gtx, state, start, end)
 }
 
-// TestFadeTimeline walks one scrollbar through the whole timeline on a test
-// clock: nothing at rest, opaque the moment a scroll moves the content,
-// opaque for the delay, part-way through the fade at the delay's midpoint,
-// invisible after, and opaque again the moment the content moves next.
 func TestFadeTimeline(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	state := NewState()
 	t0 := time.Unix(1700000000, 0)
 
-	// At rest. The first frame has no previous viewport to compare against
-	// and is not a scroll, so nothing is drawn.
+	// The first frame has no previous viewport to compare against and is
+	// not a scroll, so nothing is drawn.
 	if got := fadeAt(style, state, t0, 0.2, 0.5); got != 0 {
 		t.Errorf("first frame opacity = %v, want 0", got)
 	}
@@ -43,27 +38,21 @@ func TestFadeTimeline(t *testing.T) {
 		t.Errorf("opacity of a bar nothing has touched = %v, want 0", got)
 	}
 
-	// A scroll: the viewport moves, and the bar is there on that frame.
 	t1 := t0.Add(2 * time.Hour)
 	if got := fadeAt(style, state, t1, 0.3, 0.6); got != 1 {
 		t.Errorf("opacity on a scrolling frame = %v, want 1", got)
 	}
-	// Still inside the delay: nothing has faded yet.
 	if got := fadeAt(style, state, t1.Add(style.FadeDelay-time.Millisecond), 0.3, 0.6); got != 1 {
 		t.Errorf("opacity just before the delay expires = %v, want 1", got)
 	}
-	// Halfway through the fade.
 	mid := t1.Add(style.FadeDelay + style.FadeDuration/2)
 	got := fadeAt(style, state, mid, 0.3, 0.6)
 	if got <= 0.4 || got >= 0.6 {
 		t.Errorf("opacity halfway through the fade = %v, want about 0.5", got)
 	}
-	// Fade complete.
 	if got := fadeAt(style, state, t1.Add(style.FadeDelay+style.FadeDuration), 0.3, 0.6); got != 0 {
 		t.Errorf("opacity after the fade = %v, want 0", got)
 	}
-	// The next scroll restores it immediately, on the same frame, without
-	// waiting for a fade-in, and the delay is re-armed from that moment.
 	later := t1.Add(time.Hour)
 	if got := fadeAt(style, state, later, 0.4, 0.7); got != 1 {
 		t.Errorf("opacity on the next scrolling frame = %v, want 1", got)
@@ -73,9 +62,6 @@ func TestFadeTimeline(t *testing.T) {
 	}
 }
 
-// TestAtRestDrawsNoThumb asserts the at-rest state as the drawing and not as
-// the multiplier: a bar nothing has scrolled or hovered leaves the fill it
-// rides exactly as it found it.
 func TestAtRestDrawsNoThumb(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	rides := tokens.PlatformLight.ControlBackground
@@ -98,8 +84,6 @@ func TestAtRestDrawsNoThumb(t *testing.T) {
 	}
 }
 
-// TestFadeDisabled asserts the zero FadeDelay opt-out: a Style with no delay
-// keeps the thumb fully opaque however long the content sits still.
 func TestFadeDisabled(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	style.FadeDelay = 0
@@ -112,9 +96,8 @@ func TestFadeDisabled(t *testing.T) {
 	}
 }
 
-// TestFadeLeavesGeometryAlone asserts that a fully faded bar still occupies
-// its gutter. The alternative — collapsing to nothing — would reflow the
-// content it sits beside every time the reader paused.
+// A fully faded bar still occupies its gutter: collapsing to nothing would
+// reflow the content it sits beside every time the reader paused.
 func TestFadeLeavesGeometryAlone(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	state := NewState()
@@ -135,11 +118,10 @@ func TestFadeLeavesGeometryAlone(t *testing.T) {
 	}
 }
 
-// TestFadeGolden records the thumb halfway through its fade, which is the
-// only part of the timeline a still image can show: the opaque ends are the
+// A still image can show only the fade's midpoint: the opaque ends are the
 // existing light-mid and a blank gutter. Two throwaway frames walk the state
-// to the fade's midpoint — the first gives the bar a viewport to compare
-// against, the second moves it, which is the scroll the fade times from.
+// to the midpoint — the first gives the bar a viewport to compare against, the
+// second moves it, which is the scroll the fade times from.
 func TestFadeGolden(t *testing.T) {
 	style := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	state := NewState()
@@ -158,8 +140,6 @@ func TestFadeGolden(t *testing.T) {
 	})
 }
 
-// TestFadeDefaults pins the timings FromTokens hands out, so a change to the
-// platform-matching second-then-fade behaviour is a deliberate edit.
 func TestFadeDefaults(t *testing.T) {
 	s := FromTokens(tokens.PlatformLight, tokens.PlatformLight.ControlBackground)
 	if s.FadeDelay != time.Second {

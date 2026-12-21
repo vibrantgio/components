@@ -14,9 +14,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// ruler draws a band of evenly spaced marks, so where the content has been
-// scrolled to is readable off the image and a mark cut at an edge shows the
-// clip.
+// The marks are evenly spaced, so where the content has been scrolled to is
+// readable off the image and a mark cut at an edge shows the clip.
 func ruler(p tokens.PlatformColors, width int) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		const pitch, mark = 22, 14
@@ -28,14 +27,6 @@ func ruler(p tokens.PlatformColors, width int) layout.Widget {
 	}
 }
 
-// TestEdgesGolden records or diffs everything a scroll area shows at its
-// edges, stacked in one image: content that fits (no clip that cuts, no bar,
-// drawn exactly as it would be with no area at all), content resting at its
-// start (the trailing edge cuts a mark), content in the middle (both edges
-// cut), and content at its end (the leading edge cuts). Each overflowing
-// band also has the bar at the platform's Always setting.
-// The bar stands in a lane of its own below the content, at the area's
-// bottom edge.
 func TestEdgesGolden(t *testing.T) {
 	const viewport, content, band = 280, 900, 60
 	p := tokens.PlatformLight
@@ -76,10 +67,6 @@ func TestEdgesGolden(t *testing.T) {
 	})
 }
 
-// TestStandingBarHasALane pins where the area draws its bar. At Always the
-// bar stands, so the area is taller than its content by the lane and the
-// thumb is drawn in that lane, inside the area's bottom edge. A bar that
-// fades takes no lane, and content that fits takes none at Always either.
 func TestStandingBarHasALane(t *testing.T) {
 	const viewport, height = 200, 40
 	p := tokens.PlatformLight
