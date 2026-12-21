@@ -1,19 +1,3 @@
-// Package inventory draws every published family of the design system —
-// foundations, components, patterns and a prose sample — as one long column
-// of labelled sections.
-//
-// It exists to be looked at whole, because that is the only way a theme can
-// be judged: a fill that flatters a button in isolation can still leave the
-// tag row muddy against the card it sits on, and nothing but the two side by
-// side will say so.
-//
-// Every section is a pure function of the [tokens.PlatformColors] it is
-// handed. Nothing here reads a default set, so the same code draws the whole
-// surface in either appearance, a caller can push another set through it and
-// see the result on the next frame, and a test can capture a section without
-// a window. What the sections keep across frames — scroll positions, the
-// parsed reading sample, the rasterised icon — hangs off the [Inventory]
-// value, which is built once and outlives any number of sets.
 package inventory
 
 import (
@@ -61,43 +45,31 @@ import (
 	ivgraster "github.com/vibrantgio/ivg/raster/gio"
 )
 
-// Section is one labelled block of the inventory: a heading and the
-// layout.Widget that shows the family under it.
 type Section struct {
-	// Name identifies the section, uniquely across the whole inventory. It
-	// is what a stored image of the section is filed under.
-	Name string
-	// Title is the heading shown above the body.
+	// The name is unique across the whole inventory: a stored image of the
+	// section is filed under it.
+	Name  string
 	Title string
-	// Body draws the family. It is bounded by its own slot, never by the
-	// page: several patterns expand into whatever constraints they are
-	// given, and an unbounded one would take the column with it.
+	// Body is bounded by its own slot, never by the page: several patterns
+	// expand into whatever constraints they are given, and an unbounded one
+	// would take the column with it.
 	Body layout.Widget
-	// Height is the slot the body is laid out in, in dp. It is what the
-	// body measures on its own, so that the row's margin is the whole of
-	// the distance between one family and the next: a slot cut short runs
-	// the family into the heading below it, and a slot left long opens a
-	// hole under it that no other section has. A body that expands into
-	// whatever it is handed measures nothing of its own, and its slot is
-	// the size the family is worth showing at.
+	// Height is what the body measures on its own, so that the row's margin is
+	// the whole of the distance between one family and the next. A body that
+	// expands into whatever it is handed measures nothing of its own, and its
+	// slot is the size the family is worth showing at.
 	Height unit.Dp
 }
 
-// Group collects the sections that come from one module.
 type Group struct {
 	Name     string
 	Sections []Section
 }
 
-// Inventory owns everything the sections need to survive across frames and
-// builds the sections from it. Build one and keep it: a change of set is a
-// new slice of section values, never a new Inventory.
-//
-// The reading sample is parsed once here and never per frame — and never per
-// set. The document is content, not colour: its style comes in at layout
-// time, so a new set re-styles the parsed form rather than re-reading the
-// source. Re-parsing would also silently orphan every scroll and hover
-// position the document holds, which it keys on block pointers.
+// Build one and keep it: a change of set is a new slice of section values,
+// never a new Inventory. The reading sample is parsed once, never per frame and
+// never per set. Re-parsing would orphan every scroll and hover position the
+// document holds, which it keys on block pointers.
 type Inventory struct {
 	shaper *text.Shaper
 
@@ -107,59 +79,44 @@ type Inventory struct {
 	barList layout.List
 	barSt   *scrollbar.State
 	// The search specimen keeps its own list and bar so that scrolling the
-	// plain scrollbar above it does not move it: the two sections stand side
-	// by side in one column and answer different questions.
+	// plain scrollbar above it does not move it.
 	foundList layout.List
 	foundSt   *scrollbar.State
 	areaSt    *scrollarea.State
 
 	marks *icons.Set
 	reg   *icon.Registry
-	// ivg caches the rendered vector icon per foreground colour. The icon
-	// carries its own palette, which on a dark surface would be a black disc
-	// on black, so each colour gets it recoloured — and rasterising is not
-	// something to redo every frame. Keying on the colour rather than clearing
-	// the cache is what lets a change of set cost one raster instead of one
-	// per frame afterwards.
+	// The icon carries its own palette, which on a dark surface would be a
+	// black disc on black, so each foreground colour gets it recoloured. Keying
+	// on the colour rather than clearing the cache lets a change of set cost
+	// one raster instead of one per frame.
 	ivg map[color.NRGBA]layout.Widget
 
-	// The reading sample, one document.
 	doc *markdown.Document
-	// searchDocs are the search specimen's two documents, without and
-	// with the band.
+	// Without the band, then with it.
 	searchDocs [2]*markdown.Document
 
-	// The syntax highlighter styles the fence is drawn in — one per
-	// appearance. Which member reaches the fence is the appearance's to say;
-	// see Inventory.applyStyle.
 	codeStyles highlight.StylePair
 
-	// windowBar is the bar of the window that shows the inventory, set by
-	// SetScrollbar. Nil means the fading bar markdown's own style draws.
+	// Nil means the fading bar that markdown's own style draws.
 	windowBar *scrollbar.Style
 
-	// typo is the type roles the reading sample draws through.
-	// Empty is DefaultTypography. A caller that names a code face calls
-	// SetTypography; the parsed documents stay.
+	// Empty is DefaultTypography.
 	typo tokens.Typography
 
-	// The dismissible badges' close targets, so the specimens are real ones
-	// the pointer and the keyboard can reach rather than drawings of a
-	// mark. Their clicks are drained and dropped: an inventory that let a
+	// The close targets are real ones that the pointer and the keyboard can
+	// reach. Their clicks are drained and dropped: an inventory that let a
 	// specimen dismiss itself would leave a hole where the family it
 	// demonstrates used to be.
 	badgeDismiss [2]widget.Clickable
 }
 
-// SetTypography names the type roles the reading sample draws
-// through. The parsed documents stay; only Code and the extra faces a
-// named code face appends change at the next layout. The empty value is
-// DefaultTypography.
+// The parsed documents stay; only Code and the extra faces that a named code
+// face appends change at the next layout. The empty value is DefaultTypography.
 func (inv *Inventory) SetTypography(t tokens.Typography) { inv.typo = t }
 
-// SetShaper replaces the shaper the inventory draws with, without
-// rebuilding the parsed documents. A code-face change needs the matching
-// collection; the documents do not.
+// The parsed documents stay. A code-face change needs the matching collection;
+// the documents do not.
 func (inv *Inventory) SetShaper(s *text.Shaper) {
 	if s != nil {
 		inv.shaper = s
@@ -173,13 +130,10 @@ func (inv *Inventory) typography() tokens.Typography {
 	return inv.typo
 }
 
-// New builds the inventory, with the platform control marks the host draws.
 func New(shaper *text.Shaper) *Inventory { return NewForOS(shaper, runtime.GOOS) }
 
-// NewForOS is New with the platform control marks pinned to goos rather than
-// taken from the host. The marks are per-platform by design — a sidebar-left mark
-// is drawn the way its platform draws it — so a capture meant to come out the
-// same bytes on every machine has to name the platform it is of.
+// The marks are per-platform by design, so a capture meant to come out the same
+// bytes on every machine has to name the platform it is of.
 func NewForOS(shaper *text.Shaper, goos string) *Inventory {
 	inv := &Inventory{
 		shaper:    shaper,
@@ -205,7 +159,6 @@ func NewForOS(shaper *text.Shaper, goos string) *Inventory {
 	return inv
 }
 
-// vectorIcon returns the registered vector icon drawn in `foreground`.
 func (inv *Inventory) vectorIcon(foreground color.NRGBA) layout.Widget {
 	if w, ok := inv.ivg[foreground]; ok {
 		return w
@@ -223,9 +176,6 @@ func (inv *Inventory) vectorIcon(foreground color.NRGBA) layout.Widget {
 	return w
 }
 
-// Groups returns the whole inventory in the given scheme, in the order the
-// column shows it: what a theme is made of first, then the components built on
-// it, then the compositions, then prose.
 func (inv *Inventory) Groups(c tokens.PlatformColors) []Group {
 	return []Group{
 		{Name: "Foundations", Sections: inv.Foundations(c)},
@@ -235,27 +185,18 @@ func (inv *Inventory) Groups(c tokens.PlatformColors) []Group {
 	}
 }
 
-// ── The surfaces the column draws on ──────────────────────────────────────────
-
-// SectionSurface is the opaque fill every section body is laid out on: the
-// platform's content plane, which is what this column is a page of. It is
-// stated rather than left implicit because the platform's labels, seams and
-// overlays carry a coverage and not a colour, so anything drawn here has to
-// name what it is composited onto.
+// The surface is stated because the platform's labels, seams and overlays carry
+// a coverage and not a colour, so anything drawn here has to name what it is
+// composited onto.
 func SectionSurface(c tokens.PlatformColors) color.NRGBA { return c.ControlBackground }
 
-// ChromeSurface is the fill the column's own chrome rows carry — a group's
-// banner, a section's heading, the closing line: the platform's chrome
-// material, which every sidebar, toolbar and status bar on this platform
-// is drawn in. On macOS 26 it is the content's fill exactly in the light
-// appearance, so those rows are told apart by their seams there and by the
+// On macOS 26 the chrome material is the content's fill exactly in the light
+// appearance, so the chrome rows are told apart by their seams there and by the
 // fill in the dark one.
 func ChromeSurface(c tokens.PlatformColors) color.NRGBA { return c.SidebarMaterial }
 
-// sectionText and sectionMuted are the two foregrounds a section body writes in: the
-// platform's label and its secondary label, flattened onto the fill the
-// section stands on in encoded sRGB, which is where the platform composites
-// a coverage.
+// The label and the secondary label are flattened onto the section's fill in
+// encoded sRGB, which is where the platform composites a coverage.
 func sectionText(c tokens.PlatformColors) color.NRGBA {
 	return vgcolor.Flatten(c.Label, SectionSurface(c))
 }
@@ -264,10 +205,6 @@ func sectionMuted(c tokens.PlatformColors) color.NRGBA {
 	return vgcolor.Flatten(c.SecondaryLabel, SectionSurface(c))
 }
 
-// ── Foundations ───────────────────────────────────────────────────────────────
-
-// Foundations returns the sections a theme is made of: the platform's colour
-// set, and the whole type scale.
 func (inv *Inventory) Foundations(c tokens.PlatformColors) []Section {
 	return []Section{
 		{
@@ -283,22 +220,14 @@ func (inv *Inventory) Foundations(c tokens.PlatformColors) []Section {
 	}
 }
 
-// PlatformRow is one field of the platform's colour set: the name AppKit
-// knows it by, in the set's own Go casing, and the value it carries in each
-// appearance.
 type PlatformRow struct {
 	Name  string
 	Light color.NRGBA
 	Dark  color.NRGBA
 }
 
-// PlatformColorRows returns the platform's colour set field by field, in the order
-// the set declares them.
-//
-// The fields are read by reflection rather than listed, so a name added to
-// the set appears on this page without an edit here. A name the gallery
-// forgot to list would be a name nobody ever judges, which is the one failure
-// a page like this cannot afford.
+// The fields are read by reflection rather than listed, so a name added to the
+// set appears on this page without an edit here.
 func PlatformColorRows() []PlatformRow {
 	t := reflect.TypeOf(tokens.PlatformColors{})
 	light := reflect.ValueOf(tokens.PlatformLight)
@@ -314,12 +243,9 @@ func PlatformColorRows() []PlatformRow {
 	return rows
 }
 
-// platformFieldColor is the colour one field of the set carries. Most fields
-// are a colour; a measured shadow is a coverage with the geometry it was read
-// at, and a measured edge is a coverage with its corner pixel and its rim.
-// What this page shows of a shadow is its coverage at the edge of the
-// rectangle it is cast from, and of an edge the coverage along its sides, the
-// page being a page of colours.
+// A shadow shows as its coverage at the edge of the rectangle it is cast from,
+// and an edge as the coverage along its sides, the page being a page of
+// colours.
 func platformFieldColor(v reflect.Value) color.NRGBA {
 	switch f := v.Interface().(type) {
 	case color.NRGBA:
@@ -334,11 +260,9 @@ func platformFieldColor(v reflect.Value) color.NRGBA {
 	return color.NRGBA{}
 }
 
-// Hex writes a colour the way the reference records it: six digits, and the
-// coverage after them when the value carries one. A name that is a coverage
-// rather than a colour — a label, a seam, an overlay — reads correctly only
-// over what is beneath it, and the page says so by showing the coverage
-// rather than hiding it in a swatch.
+// A name that is a coverage rather than a colour reads correctly only over what
+// is beneath it, so the page shows the coverage rather than hiding it in a
+// swatch.
 func Hex(v color.NRGBA) string {
 	out := fmt.Sprintf("#%02x%02x%02x", v.R, v.G, v.B)
 	if v.A != 0xff {
@@ -347,9 +271,8 @@ func Hex(v color.NRGBA) string {
 	return out
 }
 
-// The platform-set section's measurements. The name column is as wide as the
-// longest field name in the set, the two appearance columns hold a swatch and
-// the value beside it, and the row pitch is the caption's line box.
+// The name column is as wide as the longest field name in the set, and the row
+// pitch is the caption's line box.
 const (
 	platformNameW  unit.Dp = 226
 	platformValueW unit.Dp = 136
@@ -358,27 +281,12 @@ const (
 	platformColGap unit.Dp = 16
 )
 
-// platformBlockH is the section's slot: a heading row and one row per field
-// of the set, derived from the set rather than written down, so a field added
-// to it does not have to be counted by hand.
 var platformBlockH = unit.Dp(len(PlatformColorRows())+1) * platformRowH
 
-// platformColors draws the platform's colour set: every name the set carries, in
-// the order it carries them, with the value each name has in both
-// appearances.
-//
-// Both appearances on one row rather than one page per scheme. The set IS the
-// pair — a name whose light and dark values cannot be read against each other
-// is a name nobody can judge — and the alpha-carrying names in particular are
-// only legible as a pair: labelColor is black at 0.85 in one and white at
-// 0.85 in the other, which a page showing one appearance at a time never
-// says.
-//
-// A coverage is shown over ITS OWN appearance's content plane, not over the
-// surface this section happens to stand on: white at 0.85 is what a dark
-// label is, and over the light page it would read as very nearly nothing.
-// So the two columns carry the same two swatches in either appearance, and
-// the value beside each is the recorded one, coverage and all.
+// Both appearances stand on one row: the alpha-carrying names are only legible
+// as a pair. A coverage is shown over its own appearance's content plane: white
+// at 0.85 is what a dark label is, and over the light page it would read as
+// very nearly nothing.
 func (inv *Inventory) platformColors(c tokens.PlatformColors) layout.Widget {
 	rows := PlatformColorRows()
 	head := sectionMuted(c)
@@ -467,10 +375,9 @@ func (inv *Inventory) typeScale(c tokens.PlatformColors) layout.Widget {
 							sectionMuted(c), 11, font.Font{})
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						// The token scale numbers weights the way CSS does —
-						// 400 regular, 700 bold — and gio's is centred on
-						// zero, so the two have to be converted and not
-						// assigned: gio reads a raw 500 as Black.
+						// The token scale numbers weights the way CSS does, and
+						// Gio's is centred on zero, so the two are converted
+						// and not assigned: Gio reads a raw 500 as Black.
 						f := font.Font{
 							Typeface: font.Typeface(r.style.Typeface),
 							Weight:   tokens.FontWeight(r.style.Weight),
@@ -484,10 +391,6 @@ func (inv *Inventory) typeScale(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// ── Components ────────────────────────────────────────────────────────────────
-
-// Components returns one section per component family, each showing the
-// family in every state it has.
 func (inv *Inventory) Components(c tokens.PlatformColors) []Section {
 	return []Section{
 		{Name: "components-button", Title: "Button — rest, hover, focus, press, disabled", Height: 36,
@@ -506,14 +409,12 @@ func (inv *Inventory) Components(c tokens.PlatformColors) []Section {
 			Body: inv.badgeBlock(c)},
 		{Name: "components-alert", Title: "Alert — info, success, warning, error", Height: 248,
 			Body: inv.alerts(c)},
-		// The toast is drawn here as the signal alone. The cast shadow that
-		// says it floats belongs to whatever places it, so it shows up in
-		// the notifications specimen and not in this one.
+		// The cast shadow that says the toast floats belongs to whatever places
+		// it, so it shows up in the notifications specimen and not in this one.
 		{Name: "components-toast", Title: "Toast — the transient message at every status role, over the surface it floats on", Height: 192,
 			Body: inv.toasts(c)},
-		// The slot stands the trigger in the middle and hangs the bubble
-		// above it, so it has to hold the trigger's whole square plus what
-		// hangs: a slot cut to the bubble alone shears it off at the band's
+		// The slot holds the trigger's whole square plus the bubble that hangs
+		// above it: a slot cut to the bubble alone shears it off at the band's
 		// edge.
 		{Name: "components-tooltip", Title: "Tooltip — shown above its trigger", Height: 96,
 			Body: inv.tooltip(c)},
@@ -556,23 +457,17 @@ func (inv *Inventory) Components(c tokens.PlatformColors) []Section {
 	}
 }
 
-// buttonCell is one button in a row, its title naming the state that cell
-// shows — which is what lets a row of them be read without a caption under
-// each.
 type buttonCell struct {
 	title string
 	st    button.RenderState
-	// icon, when set, makes the cell the icon-only face: the symbol the button
-	// draws in place of a title. Such a cell is laid out at the square the
-	// density gives it rather than at the row's cell width — an icon button
-	// stretched to a text cell's width is a text button with no text in it,
-	// which is the one thing this face is not.
+	// When set, the cell is the icon-only face and is laid out at the square
+	// the density gives it: an icon button stretched to a text cell's width is
+	// a text button with no text in it.
 	icon func(gtx layout.Context, sizePx int, col color.NRGBA)
 }
 
-// ButtonCellW is the width one cell of a button row is laid out at, and
-// ButtonCellGap the space between two of them. Stated because a test that
-// looks at one cell of a row has to know where that cell begins.
+// Stated because a test that looks at one cell of a row has to know where that
+// cell begins.
 const (
 	ButtonCellW   unit.Dp = 120
 	ButtonCellGap unit.Dp = 12
@@ -588,26 +483,9 @@ func (inv *Inventory) buttonRow(c tokens.PlatformColors) layout.Widget {
 	})
 }
 
-// emphasisButtonRow puts the three emphases side by side at rest, and the
-// icon-only face after them.
-//
-// The three are shown at rest and at rest only. Emphasis is a question of
-// prominence: how strongly a button sits on the page when nobody is touching
-// it — the most pronounced one a surface is about, the middle one beside it,
-// the least pronounced one that must be present without competing — and that
-// is a judgement made on three still buttons next to each other. The state
-// walk is the row above, which Filled already carries for all three.
-//
-// The name of each is the button's title, the way the state row's titles are
-// its states: a caption under a button that already says "Tonal" is the same
-// word twice.
-//
-// The icon face closes the row rather than standing in a section of its own,
-// because it is the same button with a symbol where the title was — same
-// emphasis, same corner, same target — and the one thing worth seeing about it
-// is how its square sits beside the rectangles it is cut from. It is drawn at
-// Filled emphasis so the square itself is visible; the ghost cell to its left
-// already shows what a button with no fill at rest looks like.
+// The three emphases are shown at rest only: prominence is a judgement made on
+// three still buttons next to each other. The icon face is drawn at Filled
+// emphasis so the square itself is visible.
 func (inv *Inventory) emphasisButtonRow(c tokens.PlatformColors) layout.Widget {
 	return inv.buttonCells(c, []buttonCell{
 		{title: "Filled", st: button.RenderState{Emphasis: button.Filled}},
@@ -617,18 +495,9 @@ func (inv *Inventory) emphasisButtonRow(c tokens.PlatformColors) layout.Widget {
 	})
 }
 
-// chromeButtonRow puts the chrome variant through the pointer walk on the
-// band it belongs to.
-//
-// It stands on the chrome material painted behind the row rather than on the
-// section's own surface, the way the picker's chrome trigger does: the
-// control's fill and the shadow it casts are measured against the band it
-// stands in, and one shown on the page's plane would be showing a step nobody
-// drew.
-//
-// A symbol is its whole title, which is the case this variant is for — no
-// stored toolbar band holds a control with a word in it — so the cells carry
-// no captions and the row is read as a row of controls.
+// The row stands on the chrome material painted behind it rather than on the
+// section's own surface: the control's fill and the shadow it casts are
+// measured against the band it stands in.
 func (inv *Inventory) chromeButtonRow(c tokens.PlatformColors) layout.Widget {
 	states := []button.RenderState{
 		{Variant: button.Chrome},
@@ -659,9 +528,8 @@ func (inv *Inventory) chromeButtonRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// chromeButtonPad is the room the band keeps around the row of controls: the
-// 8 px the platform leaves above and below a control in its 52 px toolbar
-// band (MEASURED, the toolbar-control row at the head of controls.md).
+// The platform leaves 8 px above and below a control in its 52 px toolbar band
+// (MEASURED, the toolbar-control row at the head of controls.md).
 const chromeButtonPad unit.Dp = 8
 
 func (inv *Inventory) buttonCells(c tokens.PlatformColors, cells []buttonCell) layout.Widget {
@@ -689,24 +557,15 @@ func (inv *Inventory) buttonCells(c tokens.PlatformColors, cells []buttonCell) l
 	}
 }
 
-// PinnedFill and PinnedForeground are the pair the pinned specimen is drawn in: a fixed
-// red, and the foreground that reads over it. They are ordinary colour values
-// and not tokens, which is the whole of what this row has to say — an action
-// whose colour is chosen by its meaning rather than by the set hands the
-// button its fill, and it is drawn in that colour in both schemes while everything
-// around it inverts. They are exported so the assertion that this row holds
-// still can name the very colour it is looking for.
+// The pinned fill is an ordinary colour value and not a token, so the button is
+// drawn in that fixed red in both schemes while everything around it inverts.
+// They are exported so the assertion that this row holds still can name the
+// very colour it is looking for.
 var (
 	PinnedFill       = color.NRGBA{R: 0xb3, G: 0x26, B: 0x1e, A: 0xff}
 	PinnedForeground = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 )
 
-// pinnedButtonRow puts the theme's own Filled pair beside a pinned one, at
-// rest, so the two can be read against each other in one glance and in both
-// appearances: the left cell is the set's answer and follows it, the right
-// cell is the caller's and does not. Only the colours differ — the pinned
-// button keeps Filled emphasis' hover, press, focus and disabled treatments,
-// which the button package's own goldens carry state by state.
 func (inv *Inventory) pinnedButtonRow(c tokens.PlatformColors) layout.Widget {
 	return inv.buttonCells(c, []buttonCell{
 		{title: "Filled", st: button.RenderState{}},
@@ -714,12 +573,9 @@ func (inv *Inventory) pinnedButtonRow(c tokens.PlatformColors) layout.Widget {
 	})
 }
 
-// The chip section's measurements. A resting chip is an outline and no fill,
-// and the surface it stands on has to show all round it — a chip captured
-// flush with the edge of that surface is a chip nobody can judge the rim of,
-// which is the whole of what the light scheme has to carry it with. So each
-// surface is drawn as a pane with the chips inset inside it, and the state
-// rows stand on the page below them.
+// A resting chip is an outline and no fill, and the surface it stands on has to
+// show all round it, so each surface is drawn as a pane with the chips inset
+// inside it.
 const (
 	chipPanePadX unit.Dp = 16
 	chipPanePadY unit.Dp = 12
@@ -728,26 +584,18 @@ const (
 	chipCaptionW unit.Dp = 108
 )
 
-// The section's own height, derived from the chip rather than chosen: the
-// density says how tall a chip is, and a slot written as a number would have
-// to be re-guessed the day that changed.
 var (
 	chipH      = unit.Dp(tokens.Comfortable.ChipHeight())
 	chipPaneH  = chipH + 2*chipPanePadY
 	chipBlockH = 3*chipPaneH + 2*chipH + 4*chipRowGap
 )
 
-// chipSurfaces are the fills the section shows the chip on: the content a
-// page is written on, the platform's grouped box, and the chrome material a
-// sidebar or a toolbar is drawn in. Three rather than one because the chip's rim,
-// its focus ring and its press tint each carry a coverage rather than a
-// colour, so each lands as whatever it is composited onto and a specimen on
-// one fill says nothing about the others.
-//
-// On macOS 26 the content and the chrome material are one white in the light
-// appearance, so two of the three panes read as one there; in the dark
-// appearance the three are #1e1e1e, #252525 and #1c1c1c. That is the
-// platform's own answer and not a fault of the specimen.
+// Three fills rather than one because the chip's rim, its focus ring and its
+// press tint each carry a coverage rather than a colour, so a specimen on one
+// fill says nothing about the others. On macOS 26 the content and the
+// chrome material are one white in the light appearance, so two of the three
+// panes read as one there: that is the platform's own answer and not a fault
+// of the specimen.
 func chipSurfaces(c tokens.PlatformColors) []struct {
 	name string
 	fill color.NRGBA
@@ -762,13 +610,8 @@ func chipSurfaces(c tokens.PlatformColors) []struct {
 	}
 }
 
-// chipPurposes are the four purposes a chip can be given, each drawn doing its
-// own job and titled as a caller would really title it: the assist chip
-// offering an action behind a sign for it, the filter chip twice because
-// selection is the one state only it has, the input chip with the avatar slot
-// and the dismiss mark it always carries, and the suggestion chip as words
-// alone. Placeholder titles would leave a reader unable to tell which of the
-// four to reach for.
+// Each purpose has the title a caller would really give it: placeholder titles
+// would leave a reader unable to tell which of the four to reach for.
 var chipPurposes = []struct {
 	title    string
 	purpose  chip.Purpose
@@ -782,19 +625,11 @@ var chipPurposes = []struct {
 	{"What's due today?", chip.Suggestion, nil, false},
 }
 
-// chipPlus is the sign the assist specimen leads with, drawn as a vector
-// rather than rasterised from a font or an SVG so the stored images hold
-// still. Its arms span the box the chip reserves edge to edge and it is
-// stroked at the title's own stem width, which is what the Symbol contract asks
-// now that the box is the title's cap band.
-//
-// The stem is taken in pixels WITHOUT rounding to a whole one, which is the
-// difference between this sign and the marks the chip draws itself. Rounded to
-// 2 px this sign lands on the pixel grid at full strength while the check and
-// the cross beside it, being diagonals, spread the same weight over three
-// columns — three marks in one row at three apparent weights. The measured
-// relation is one weight for all of them, so all of them take the number
-// unrounded.
+// The sign is a vector rather than rasterised from a font or an SVG so the
+// stored images hold still. The stem is taken in pixels without rounding:
+// rounded to 2 px this sign lands at full strength while the diagonal check and
+// cross spread the same weight over three columns, three apparent weights in
+// one row.
 func chipPlus(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	stroke := chip.MarkStrokeDp(tokens.DefaultTypography.SystemFont) * gtx.Metric.PxPerDp
@@ -810,11 +645,8 @@ func chipPlus(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: stroke}.Op())
 }
 
-// chipAvatar is the picture the input specimen carries in its leading slot: a
-// ring with a figure inside it, the stand-in every address field draws where a
-// photograph has not loaded. The chip clips this box round, so the ring is
-// drawn half a stroke inside the box and the figure is kept clear of the
-// boundary the clip will cut.
+// The chip clips this box round, so the ring is drawn half a stroke inside the
+// box and the figure is kept clear of the boundary the clip will cut.
 func chipAvatar(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	stroke := float32(gtx.Dp(unit.Dp(1.5)))
@@ -836,19 +668,11 @@ func chipAvatar(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, shoulders.Op(gtx.Ops))
 }
 
-// chipBlock shows the four purposes in one row and the states under them: the
-// purposes once per surface, then the same chip through what the pointer and
-// the keyboard put it in, unselected and selected.
-//
-// The purposes are drawn once per surface, because the chip's rim, ring and
-// press tint each carry a coverage and land as whatever they are composited
-// onto, so a specimen on one fill says nothing about the others. The state rows below stand on the page: what they
-// ask a reader to judge — whether the body that arrives under the pointer
-// still holds its title, and whether the focus ring reads apart from the rim — is the
-// same question on every surface, and asking it three times would bury the
-// two rows that are not the same. Both rests are there because the two walk from
-// different places: an unselected chip walks from the surface it stands on, a
-// selected one from the container it is drawn in.
+// The state rows stand on the page: whether the body under the pointer still
+// holds its title, and whether the focus ring reads apart from the rim, is the
+// same question on every surface. Both rests are there because an unselected
+// chip walks from the surface it stands on and a selected one from the
+// container it is drawn in.
 func (inv *Inventory) chipBlock(c tokens.PlatformColors) layout.Widget {
 	specimen := func(title string, purpose chip.Purpose, icon chip.Symbol, st chip.RenderState) layout.Widget {
 		return chip.Render(inv.shaper, title, purpose, icon, c,
@@ -922,9 +746,6 @@ func (inv *Inventory) chipBlock(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// chipLine lays a captioned row of chips out: the caption in a fixed column so
-// every row in the section starts at one x, then the cells across the
-// section's own gap.
 func chipLine(inv *Inventory, c tokens.PlatformColors, caption string, cells []layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, 0, 2*len(cells)+1)
@@ -943,10 +764,9 @@ func chipLine(inv *Inventory, c tokens.PlatformColors, caption string, cells []l
 	}
 }
 
-// surfacePane draws content over a fill of its own, sized to what the
-// content measured. The fill is painted after the content is recorded and
-// replayed over it, because the pane's size is the content's and there is no
-// way to know it before laying the content out.
+// The fill is painted after the content is recorded and replayed over it,
+// because the pane's size is the content's and there is no way to know it
+// before laying the content out.
 func surfacePane(fill color.NRGBA, content layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		m := op.Record(gtx.Ops)
@@ -958,12 +778,8 @@ func surfacePane(fill color.NRGBA, content layout.Widget) layout.Widget {
 	}
 }
 
-// The badge section's measurements. A badge pads its own content but nothing
-// outside itself, so every number here belongs to the section rather than to
-// the component: what separates two badges, what separates the rows, how much
-// room the row's caption is given, how far in from the section's own margin
-// the rows start, and the air the block keeps above the first row and below
-// the last.
+// A badge pads its own content but nothing outside itself, so every number here
+// belongs to the section rather than to the component.
 const (
 	badgeRowGap   unit.Dp = 14
 	badgeGap      unit.Dp = 20
@@ -972,26 +788,13 @@ const (
 	badgeBandPad  unit.Dp = 10
 )
 
-// The section's own height, derived from the badge rather than chosen: the
-// type role's line box is the whole of a badge's height, and a slot written as
-// a number would have to be re-guessed the day the type scale moved.
 var (
 	badgeLineBox = unit.Dp(badge.Style(tokens.DefaultTypography, tokens.Comfortable).LineHeight)
 	badgeBlockH  = 5*badgeLineBox + 4*badgeRowGap + 2*badgeBandPad
 )
 
-// The badge section shows the vocabulary on the same three fills the chip
-// section does — see [chipSurfaces]. Three rather than one because a bare
-// badge is drawn in no fill of its own: its sign, its close mark and that mark's
-// hover and press overlays all carry a coverage and land as whatever they
-// are composited onto, so a specimen on one fill says nothing about the
-// others.
-
-// badgeCheck is the verdict sign the badge specimens draw, as a vector rather
-// than a font or SVG rasterisation so the stored images hold still. Its stroke
-// spans most of the box it is handed and is centred on it, which is what the
-// Symbol contract asks: the badge reserves the box, and a sign that under-fills
-// it reads as a gap in the line.
+// The sign is a vector rather than a font or SVG rasterisation so the stored
+// images hold still.
 func badgeCheck(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	var p clip.Path
@@ -1002,13 +805,8 @@ func badgeCheck(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: badgeSymbolStroke(gtx)}.Op())
 }
 
-// badgeCross is the check's opposite, the second sign the disc row needs: the
-// two rows below the vocabulary are the obligation drawn, that a set of symbol
-// badges differs in shape and not in hue alone.
-//
-// Its arms span the same 0.16 to 0.84 of the box the check does, so the two
-// rows are one family: two signs that filled their boxes to different extents
-// would read as two icon sets rather than as one shape varying.
+// Its arms span the same 0.16 to 0.84 of the box as badgeCheck's, so the two
+// sign rows read as one family and not as two icon sets.
 func badgeCross(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	var p clip.Path
@@ -1020,8 +818,8 @@ func badgeCross(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: badgeSymbolStroke(gtx)}.Op())
 }
 
-// badgeSymbolStroke is the verdict signs' stroke width in pixels, floored at
-// one: a sub-pixel stroke leaves a smear rather than a sign.
+// The stroke is floored at one pixel: a sub-pixel stroke leaves a smear rather
+// than a sign.
 func badgeSymbolStroke(gtx layout.Context) float32 {
 	if s := float32(gtx.Dp(unit.Dp(1.5))); s >= 1 {
 		return s
@@ -1029,25 +827,17 @@ func badgeSymbolStroke(gtx layout.Context) float32 {
 	return 1
 }
 
-// badgeStyle is the type role every badge on the page is set in. The whole
-// inventory is drawn at the comfortable density, so the badge's own density
-// question has one answer here and is asked in one place.
+// The whole inventory is drawn at the comfortable density, so the badge's own
+// density question has one answer here and is asked in one place.
 func (inv *Inventory) badgeStyle() tokens.TextStyle {
 	return badge.Style(inv.typography(), tokens.Comfortable)
 }
 
-// badgeBlock shows the vocabulary in one column: the four statuses and
-// Neutral as the words they name, then the three utterances a badge can make,
-// then the same five as discs under two signs, then the close mark through
-// the states the pointer puts it in.
-//
-// Every row stands on the page, and no row is repeated on a second surface.
-// On this platform a badge with a title is drawn in its status's own colour, which
-// is one value whatever is beneath it, and a bare sign is that colour read
-// for the surface rather than derived from it — so a second pane of the same
-// five comes out the same byte and promises an adaptation that is not there.
-// A sheet labelling three rows with three surfaces and drawing one row three
-// times is worse than one that draws the row once (fresh-eyes review).
+// Every row stands on the page, and no row is repeated on a second surface. On
+// this platform a badge with a title is drawn in its status's own colour, which
+// is one value whatever is beneath it, and a bare sign is that colour read for
+// the surface rather than derived from it, so a second pane of the same five
+// comes out the same byte.
 func (inv *Inventory) badgeBlock(c tokens.PlatformColors) layout.Widget {
 	style := inv.badgeStyle()
 	statuses := []struct {
@@ -1064,11 +854,6 @@ func (inv *Inventory) badgeBlock(c tokens.PlatformColors) layout.Widget {
 		return badge.Render(inv.shaper, title, symbol, status, c, tokens.Spacing, tokens.Radius, style,
 			badge.RenderState{})
 	}
-	// A disc is a symbol badge asked to stand on its status's fill instead of
-	// bare. The fill is the same one the vocabulary panes above show on three
-	// surfaces, so the disc rows are drawn on the page like the other
-	// structure rows: what they ask a reader to judge is the shape, not a
-	// derivation the panes already answer.
 	discs := func(symbol badge.Symbol) []layout.Widget {
 		cells := make([]layout.Widget, 0, len(statuses))
 		for _, bs := range statuses {
@@ -1078,17 +863,10 @@ func (inv *Inventory) badgeBlock(c tokens.PlatformColors) layout.Widget {
 		return cells
 	}
 
-	// Each row varies one thing and each row varies a DIFFERENT thing, which
-	// is what makes the dials readable as separate ones: hue across the
-	// statuses, utterance across the row under them at one hue, hue again
-	// across the two disc rows at one sign each. Drawing every row at one
-	// status would leave a reader unable to tell whether the utterances
-	// belong to that status or to the component.
-	//
-	// Exactly three cells stand in the utterance row, because there are
-	// exactly three utterances. A sign set beside a word is a composition of
-	// two of them and would read as a fourth. The disc is not a fourth
-	// utterance either: it is the symbol utterance given the fill a word is drawn in.
+	// Each row varies one thing and each row varies a different thing, which is
+	// what makes the dials readable as separate ones. Exactly three cells stand
+	// in the utterance row, because there are exactly three utterances: a sign
+	// set beside a word would read as a fourth.
 	rows := []struct {
 		caption string
 		cells   []layout.Widget
@@ -1106,16 +884,12 @@ func (inv *Inventory) badgeBlock(c tokens.PlatformColors) layout.Widget {
 			plain("", badgeCheck, badge.Success),
 		}},
 		// Two sign rows rather than one, and the same five statuses across
-		// both: the disc puts a field of the status's hue behind the sign
-		// without making hue enough on its own, so a reader has to be able to
-		// read the pair down the column where only the shape changed.
+		// both: the disc does not make hue enough on its own, so a reader has
+		// to be able to read the pair down the column where only the shape
+		// changed.
 		{caption: "Disc, a check", cells: discs(badgeCheck)},
 		{caption: "Disc, a cross", cells: discs(badgeCross)},
 		{caption: "Dismissible", cells: []layout.Widget{
-			// Real targets rather than drawings of a mark: the specimen is one
-			// a pointer can reach. Their clicks are drained and dropped — an
-			// inventory that let a specimen dismiss itself would leave a hole
-			// where the family it demonstrates used to be.
 			badge.RenderDismissible(inv.shaper, "Filtered by owner", nil, badge.Info,
 				&inv.badgeDismiss[0], c, tokens.Spacing, tokens.Radius, style, badge.RenderState{}),
 			badge.RenderDismissible(inv.shaper, "Hover", nil, badge.Info,
@@ -1142,9 +916,6 @@ func (inv *Inventory) badgeBlock(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// badgeLine lays a captioned row of specimens out: the caption in a fixed
-// column so every row's badges start at one x, then the cells across the
-// section's own gap.
 func badgeLine(inv *Inventory, c tokens.PlatformColors, caption string, cells []layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, 0, 2*len(cells)+1)
@@ -1195,17 +966,10 @@ func (inv *Inventory) alerts(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// toasts draws one toast at every status. All four carry the same fill — the
-// window's own plane, which is what every floating surface on this platform is
-// filled with — so the leading edge is the only thing between them.
-//
-// They stand on a band of the platform's box fill rather than on the section's
-// own plane. A toast IS the window's plane, and the content it floats over is
-// that plane too, so a specimen laid straight on the page has no body at all:
-// a coloured stripe and some text on nothing, in both appearances. The band is
-// what a toast floats over standing in for itself; the shadow that does the
-// same job in a running window belongs to whatever places the toast, so it
-// shows in the notifications specimen and not in this one.
+// The toasts stand on a band of the platform's box fill rather than on the
+// section's own plane. A toast is the window's plane, so a specimen laid
+// straight on the page has no body at all. The shadow that does the same job in
+// a running window belongs to whatever places the toast.
 func (inv *Inventory) toasts(c tokens.PlatformColors) layout.Widget {
 	statuses := []struct {
 		status toast.Status
@@ -1244,8 +1008,6 @@ func (inv *Inventory) toasts(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// The toast band's measurements: how wide the surface under the toasts runs
-// and how much of it shows around them.
 const (
 	toastBandW   unit.Dp = toast.WidthDp + 2*toastBandPad
 	toastBandPad unit.Dp = 12
@@ -1283,14 +1045,7 @@ func (inv *Inventory) textFieldRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// searchFieldRow is the search field in the three states that separate it
-// from the text field above it — empty, where the looking glass is all there
-// is to see, holding a query, where the xmark-circle mark has appeared beside it,
-// and focused — and then the two recesses it takes on chrome, which are
-// controls of a different shape: the platform's flat recess with its ends
-// fully rounded, the sidebar's at the field's own height with no edge and the
-// toolbar's at the toolbar control's height under that band's highlight rim.
-// Those cells paint the chrome material behind the field, because a recess
+// The recess cells paint the chrome material behind the field, because a recess
 // only reads as one against the chrome material it is cut into.
 func (inv *Inventory) searchFieldRow(c tokens.PlatformColors) layout.Widget {
 	states := []struct {
@@ -1337,13 +1092,6 @@ func (inv *Inventory) searchFieldRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// findBarRow is the find bar's three controls in their find bar variants,
-// leading to trailing as the platform places them: the field taking the width
-// the others leave, the previous and next control, and Done. The first bar
-// holds a query with the keyboard in the field and its count; the second is
-// empty, its prompt showing and both segments disabled. Each bar is 31 px of
-// the window's own fill. The margins and gaps are the platform's:
-//
 // MEASURED, textedit-find-empty-light.png at y=47: 7 clear columns lead the
 // field, 7 stand before the previous and next control, 8 before Done, and 9
 // trail it.
@@ -1406,29 +1154,21 @@ func (inv *Inventory) findBarRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// toggleSectionTitle is the checkbox and radio button section's heading.
 const toggleSectionTitle = "Checkbox and radio button"
 
-// toggleSymbolRow is one row of bare symbols: the control's name at the
-// leading side, then one symbol per state with a caption naming that state.
 // The captions are in the order rest, on, focused, disabled.
 type toggleSymbolRow struct {
 	name     string
 	captions [4]string
 }
 
-// toggleSymbolRows holds the checkbox row first and the radio button row
-// second.
 var toggleSymbolRows = [2]toggleSymbolRow{
 	{name: "Checkbox", captions: [4]string{"Unchecked", "Checked", "Focused", "Disabled"}},
 	{name: "Radio button", captions: [4]string{"Unselected", "Selected", "Focused", "Disabled"}},
 }
 
-// toggleExamplesCaption is the caption above the titled controls.
 const toggleExamplesCaption = "Examples, with titles from the platform's windows:"
 
-// toggleExample is one titled control and the caption under it that names
-// its state.
 type toggleExample struct {
 	radio    bool
 	on       bool
@@ -1437,8 +1177,8 @@ type toggleExample struct {
 	caption  string
 }
 
-// toggleExamples holds the titled controls. Every title is the platform's
-// own text, read off a stored capture in organisation/reference/macos:
+// Every title is the platform's own text, read off a stored capture in
+// organisation/reference/macos:
 //   - "Show startup screen" and "Stay open after run handler" are the Save
 //     panel's checkboxes (save-dialog-{light,dark}.png).
 //   - "Browse in icon view" is the switched-off checkbox in Finder's View
@@ -1446,8 +1186,7 @@ type toggleExample struct {
 //   - "When scrolling" and "Always" are System Settings' radio buttons
 //     (system-settings-radios-{light,dark}.png).
 //   - "Picture" is a radio button in Finder's View Options
-//     (finder-view-options-{light,dark}.png). That capture shows it enabled,
-//     because no stored capture holds a switched-off radio button.
+//     (finder-view-options-{light,dark}.png).
 var toggleExamples = []toggleExample{
 	{title: "Show startup screen", caption: "Unchecked"},
 	{on: true, title: "Stay open after run handler", caption: "Checked"},
@@ -1457,26 +1196,18 @@ var toggleExamples = []toggleExample{
 	{radio: true, disabled: true, title: "Picture", caption: "Disabled"},
 }
 
-// The section's measurements.
 const (
-	// toggleNameW is the width of the column that holds the row names. Both
-	// rows use it, so the symbols of the two rows stand in the same columns.
-	toggleNameW unit.Dp = 96
-	// toggleSymbolW is the width of one symbol cell, and toggleSymbolGap the
-	// space between two symbol cells.
-	toggleSymbolW   unit.Dp = 72
-	toggleSymbolGap         = 16
-	// toggleCaptionGap is the space between a control and its caption.
-	toggleCaptionGap = 6
-	// toggleRowGap is the space between the two rows of symbols.
-	toggleRowGap = 10
-	// toggleExamplesGap is the space above the caption that introduces the
-	// examples, and toggleExamplesCaptionGap the space under it.
-	toggleExamplesGap        = 16
-	toggleExamplesCaptionGap = 8
-	// toggleCellGap is the space between two examples of one control, and
-	// toggleFamilyGap the wider space between the checkboxes and the radio
-	// buttons, so that the row divides into the two controls.
+	// Both rows use the name column, so the symbols of the two rows stand in
+	// the same columns.
+	toggleNameW              unit.Dp = 96
+	toggleSymbolW            unit.Dp = 72
+	toggleSymbolGap                  = 16
+	toggleCaptionGap                 = 6
+	toggleRowGap                     = 10
+	toggleExamplesGap                = 16
+	toggleExamplesCaptionGap         = 8
+	// The family gap is wider than the cell gap so that the row divides into
+	// the two controls.
 	toggleCellGap   = 24
 	toggleFamilyGap = 44
 )
@@ -1489,7 +1220,6 @@ func (inv *Inventory) toggleDisc(c tokens.PlatformColors, s input.RadioRenderSta
 	return input.RenderRadio(inv.shaper, c, tokens.Spacing, tokens.DefaultTypography.SystemFont, s)
 }
 
-// toggleCaption draws one caption in the gallery's caption style.
 func (inv *Inventory) toggleCaption(c tokens.PlatformColors, s string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = 0
@@ -1497,8 +1227,6 @@ func (inv *Inventory) toggleCaption(c tokens.PlatformColors, s string) layout.Wi
 	}
 }
 
-// toggleCaptioned draws a control with its caption under it. The alignment
-// sets where the control and the caption stand across the cell's width.
 func (inv *Inventory) toggleCaptioned(c tokens.PlatformColors, w layout.Widget, caption string, align layout.Alignment) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical, Alignment: align}.Layout(gtx,
@@ -1509,8 +1237,7 @@ func (inv *Inventory) toggleCaptioned(c tokens.PlatformColors, w layout.Widget, 
 	}
 }
 
-// toggleSymbols draws the four bare symbols of one row, in the order of the
-// row's captions.
+// In the order of the row's captions.
 func (inv *Inventory) toggleSymbols(c tokens.PlatformColors, radio bool) [4]layout.Widget {
 	if radio {
 		return [4]layout.Widget{
@@ -1528,14 +1255,10 @@ func (inv *Inventory) toggleSymbols(c tokens.PlatformColors, radio bool) [4]layo
 	}
 }
 
-// toggleSymbolRowWidget draws one row of symbols. The row name is a title in
-// the label colour. Its line is centred on the symbols, not on the captions.
-// Each symbol and its caption are centred in their cell.
 func (inv *Inventory) toggleSymbolRowWidget(c tokens.PlatformColors, row toggleSymbolRow, radio bool) layout.Widget {
 	symbols := inv.toggleSymbols(c, radio)
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, 0, 2*len(symbols))
-		// The first symbol is measured once to centre the name on it.
 		m := op.Record(gtx.Ops)
 		symH := symbols[0](gtx).Size.Y
 		m.Stop()
@@ -1566,9 +1289,6 @@ func (inv *Inventory) toggleSymbolRowWidget(c tokens.PlatformColors, row toggleS
 	}
 }
 
-// toggleExamplesRow draws the titled controls as the platform draws them in
-// a form: the box or the disc with its own title, which is part of the
-// control. A caption under each control names its state.
 func (inv *Inventory) toggleExamplesRow(c tokens.PlatformColors) layout.Widget {
 	cells := make([]layout.Widget, len(toggleExamples))
 	firstDisc := len(toggleExamples)
@@ -1598,8 +1318,6 @@ func (inv *Inventory) toggleExamplesRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// toggleRow draws the checkbox and radio button section: two rows of bare
-// symbols, one per control, then a row of titled examples.
 func (inv *Inventory) toggleRow(c tokens.PlatformColors) layout.Widget {
 	checkboxes := inv.toggleSymbolRowWidget(c, toggleSymbolRows[0], false)
 	radios := inv.toggleSymbolRowWidget(c, toggleSymbolRows[1], true)
@@ -1617,54 +1335,23 @@ func (inv *Inventory) toggleRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// The picker section's measurements.
 const (
-	// pickerFieldW is the width one field cell is laid out at. The field is a
-	// form control that fills the width it is given, so the cell has to state
-	// one — and it also fixes the menu, which the open field drops at its own
-	// width.
-	pickerFieldW unit.Dp = 160
-	// pickerCellGap is the air between two cells of the row.
-	pickerCellGap = 16
-	// pickerCaptionGap is the drop from a cell's caption to the specimen
-	// under it.
-	pickerCaptionGap = 6
-	// pickerRowGap is the air between the section's two rows.
-	pickerRowGap = 20
-	// pickerChromePad is the band of chrome material drawn around a chrome
-	// trigger, so the step between the control's fill and the band it stands
-	// on is visible on every side of it. It is the platform's own placement:
-	// a 36 dp toolbar control is centred in a 52 px unified toolbar band with
-	// 8 px above it and 8 below (organisation/reference/macos/controls.md).
+	// The field is a form control that fills the width it is given, so the cell
+	// has to state one. The width also fixes the menu, which the open field
+	// drops at its own width.
+	pickerFieldW     unit.Dp = 160
+	pickerCellGap            = 16
+	pickerCaptionGap         = 6
+	pickerRowGap             = 20
+	// A 36 dp toolbar control is centred in a 52 px unified toolbar band with 8
+	// px above it and 8 below (organisation/reference/macos/controls.md).
 	pickerChromePad = 8
 )
 
-// pickerRow shows the picker's two triggers: the form-variant field in each of
-// its states, then the chrome-variant toolbar at rest and under the pointer.
-//
-// Both stand in one section because they are one component — the same
-// pick-one-from-many drawn for a form and for the window's chrome — and telling
-// the two variants apart is what a reader comes to this row for. The open
-// field carries the third piece with it: the menu it floats beneath itself is
-// the shared surface, so the section shows that surface without spending a
-// cell on it.
-//
-// It is laid out in two rows because the page's width is spent: five form
-// cells at the field's own width already fill it, and a specimen the pointer
-// is on is the one a reader cannot produce from a still of any other. The
-// second row carries the open field and both chrome triggers.
-//
-// The toolbar trigger is sized by its value rather than pinned to the field's cell
-// width. It is the platform's pop-up control, which is as wide as what it
-// says; stretched to a form field's width it would be reporting a geometry
-// the component does not have. It stands on the chrome material, which is what
-// the section paints behind it: the control carries a fill of its own and the
-// whole of what that fill is for is the step between it and its band. That
-// band is not decoration around a specimen — a chrome variant lives in a
-// chrome region, so a trigger shown on the page's own plane would be a
-// specimen of something the library does not draw. It is also why the two
-// triggers in this section are different heights: the toolbar's is the
-// platform's measured toolbar control and the field's is the dialog's.
+// The section has two rows because the page's width is spent: five form cells
+// at the field's own width already fill it. The toolbar trigger is sized by its
+// value rather than pinned to the field's cell width: it is the platform's
+// pop-up control, which is as wide as what it says.
 func (inv *Inventory) pickerRow(c tokens.PlatformColors) layout.Widget {
 	opts := []string{"Apple", "Banana", "Cherry"}
 	fields := []struct {
@@ -1701,10 +1388,9 @@ func (inv *Inventory) pickerRow(c tokens.PlatformColors) layout.Widget {
 			return w(gtx)
 		})
 	}
-	// The chrome trigger stands on the chrome material, painted behind the
-	// cell rather than left to the section's own surface: the control's fill
-	// is measured against the band it stands on, and a trigger shown on the
-	// page's plane would be showing a step nobody drew.
+	// The chrome trigger stands on the chrome material, painted behind the cell
+	// rather than left to the section's own surface: the control's fill is
+	// measured against the band it stands on.
 	toolbarCell := func(label string, st picker.ToolbarState) layout.FlexChild {
 		trigger := picker.RenderToolbar(inv.shaper, opts[0], c,
 			tokens.Spacing, tokens.DefaultTypography.SystemFont,
@@ -1745,16 +1431,10 @@ func (inv *Inventory) pickerRow(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// padByMenu reports the open field's cell as the whole open surface — the
-// menu AND the trigger under it — and lays the trigger out where that puts it.
-//
 // An open field reports its trigger and nothing else: the menu is a floating
 // surface, deferred to the end of the frame and bounded by the window. So a
 // cell cut to what the field reports would let the menu paint across the
-// sections around it, which are other families' rows. The menu stands over the
-// trigger with the held row on it, so the room it wants is on both sides, and
-// the trigger is laid out far enough down the cell for the rows above the held
-// one to stand inside it. Every number here is measured off the menu the field
+// sections around it. Every number here is measured off the menu the field
 // would draw, so the cell follows the density and the option list.
 func (inv *Inventory) padByMenu(c tokens.PlatformColors, st picker.FieldState, body layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
@@ -1788,13 +1468,11 @@ func (inv *Inventory) padByMenu(c tokens.PlatformColors, st picker.FieldState, b
 	}
 }
 
-// rowHeight is what one row of the list and scrollbar sections measures. The
-// sections are sized at an exact multiple of it: a virtual list clips whatever
-// row the viewport ends inside, and a row cut through the middle of its
-// letters reads as a drawing fault rather than as more content below.
+// The sections are sized at an exact multiple of the row height: a virtual list
+// clips whatever row the viewport ends inside, and a row cut through the middle
+// of its letters reads as a drawing fault rather than as more content below.
 const rowHeight = unit.Dp(36)
 
-// textRow draws s centred in a row of exactly [rowHeight].
 func (inv *Inventory) textRow(gtx layout.Context, s string, c tokens.PlatformColors) layout.Dimensions {
 	h := gtx.Dp(rowHeight)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
@@ -1804,10 +1482,9 @@ func (inv *Inventory) textRow(gtx layout.Context, s string, c tokens.PlatformCol
 	return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, h)}
 }
 
-// The bar every specimen below draws is the one the platform's Always
-// setting asks for. An overlay bar at rest draws no thumb at all, and a
-// specimen OF the bar with no thumb in it shows nothing: the catalogue is
-// read as a still page, not scrolled.
+// The list and scroll bar specimens draw the bar that the platform's Always
+// setting asks for. An overlay bar at rest draws no thumb at all, and the
+// catalogue is read as a still page, not scrolled.
 func (inv *Inventory) listBlock(c tokens.PlatformColors) layout.Widget {
 	bar := scrollbar.FromTokens(c, SectionSurface(c)).Always()
 	return func(gtx layout.Context) layout.Dimensions {
@@ -1849,11 +1526,8 @@ func (inv *Inventory) scrollbarBlock(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// scrollbarSearchBlock is the bar of the section above it with a search on:
-// the same content, and the places of five matches spread through the whole
-// of it, the one the reader is on mid-track. The thumb is parked at the
-// start, so the pair the section is for is visible at once — a match the
-// thumb sits on is painted over it, and a match far below the viewport is
+// The thumb is parked at the start, so both cases are visible at once: a match
+// the thumb sits on is painted over it, and a match far below the viewport is
 // painted all the same.
 func (inv *Inventory) scrollbarSearchBlock(c tokens.PlatformColors) layout.Widget {
 	style := scrollbar.FromTokens(c, SectionSurface(c)).Always()
@@ -2063,10 +1737,8 @@ func (inv *Inventory) tooltip(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// The progress section's measurements: the row is the platform's 36 px card
-// row with its 10 px padding at each end, MEASURED in the reference's "What
-// the indeterminate indicator measures"; the region's frame is wide enough
-// for its text and tall enough to show the group centred in it.
+// The row is the platform's 36 px card row with its 10 px padding at each end,
+// MEASURED in the reference's "What the indeterminate indicator measures".
 const (
 	progressRowW    unit.Dp = 280
 	progressRowH    unit.Dp = 36
@@ -2076,9 +1748,8 @@ const (
 	progressGap     unit.Dp = 24
 )
 
-// progressBlock shows the indicator alone, the row shape on the card fill and
-// the region shape in a frame of its own. The window's frame clock turns the
-// wheels; a stored image has no clock and draws them at the first step.
+// The window's frame clock turns the wheels; a stored image has no clock and
+// draws them at the first step.
 func (inv *Inventory) progressBlock(c tokens.PlatformColors) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		page := c.WindowBackground
@@ -2129,12 +1800,9 @@ func (inv *Inventory) pagination(c tokens.PlatformColors) layout.Widget {
 		tokens.DefaultTypography.SystemFont, tokens.Comfortable)
 }
 
-// ── Shared drawing helpers ────────────────────────────────────────────────────
-
-// ActionInfoIVG is the vector icon the icon section draws — the Material Symbols
-// action-info symbol, in IVG. It is exported because a surface showing the
-// icon family close up wants the same symbol the inventory shows, and two
-// copies of one blob would be two things to keep in step.
+// Exported because a surface showing the icon family close up wants the same
+// symbol the inventory shows, and two copies of one blob would be two things to
+// keep in step.
 var ActionInfoIVG = []byte{
 	0x89, 0x49, 0x56, 0x47, 0x02, 0x0a, 0x00, 0x50, 0x50, 0xb0, 0xb0, 0xc0,
 	0x80, 0x58, 0xa0, 0xf5, 0x74, 0x58, 0x58, 0xf5, 0x74, 0x58, 0x80, 0x91,
@@ -2144,10 +1812,10 @@ var ActionInfoIVG = []byte{
 	0xe9, 0x88, 0xe1,
 }
 
-// LabelAt draws a one-line label. It takes its shaper rather than owning one,
-// so a section can be drawn with whatever shaper the surface around it uses —
-// including none of a window's, which is how a capture is made. col against
-// the fill gtx carries gives the stem weight of f.
+// The caller hands in the shaper, so a section can be drawn with whatever
+// shaper the surface around it uses, including none of a window's, which is how
+// a capture is made. col against the fill gtx carries gives the stem weight of
+// f.
 func LabelAt(gtx layout.Context, shaper *text.Shaper, s string, col color.NRGBA, size unit.Sp, f font.Font) layout.Dimensions {
 	m := op.Record(gtx.Ops)
 	paint.ColorOp{Color: col}.Add(gtx.Ops)
@@ -2156,24 +1824,15 @@ func LabelAt(gtx layout.Context, shaper *text.Shaper, s string, col color.NRGBA,
 	return lbl.Layout(gtx, shaper, typeset.StemFontOn(gtx, f, float32(size), col), size, s, mat)
 }
 
-// specimenName is the accessible name the trigger and the anchor both carry,
-// and the words the tooltip shows. One string for both halves: an icon-only
-// control has no title to fall back on, so the name a reader hovers for and
-// the name a screen reader announces are the same name or they disagree.
+// One string for both the trigger and the anchor: an icon-only control has no
+// title to fall back on, so the name a reader hovers for and the name a screen
+// reader announces are the same name or they disagree.
 const specimenName = "Show the sidebar"
 
-// specimenControl is the trigger the tooltip cell and the anchor the popover
-// cell hang their surface off: one Ghost icon-only button, identical in both,
-// so the two cells differ by what is attached and not by what it attaches to.
-//
-// Drawn hovered. That is the state each cell is frozen in — a tooltip stands
-// only while the pointer rests on its trigger — and it is what gives the
-// popover's beak a fill to seat on: Ghost emphasis draws no fill at rest and
-// takes the platform's hover overlay over the surface it stands on under the
-// pointer, and an apex aimed at a square with no fill points at empty air.
-//
-// The name is emitted as a semantic description because the title is empty by
-// construction, and an icon-only button has no title to fall back on.
+// The control is drawn hovered: a tooltip stands only while the pointer rests
+// on its trigger, and Ghost emphasis draws no fill at rest, so the popover's
+// beak would otherwise point at empty air. The name is emitted as a semantic
+// description because the title is empty by construction.
 func (inv *Inventory) specimenControl(c tokens.PlatformColors) layout.Widget {
 	w := button.RenderIcon(inv.marks.Mark(icons.SidebarLeft), c, tokens.Spacing,
 		tokens.Radius, tokens.Comfortable,

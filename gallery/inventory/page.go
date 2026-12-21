@@ -1,10 +1,3 @@
-// The column: how the sections are stacked, banded and closed off, and the
-// control that redraws the whole of it in the other scheme.
-//
-// A section on its own is a bare layout.Widget. What makes the inventory
-// readable is the frame around it — the group banner that says which
-// module the next run of families comes from, the header that names each one,
-// and the bounded slot each body is laid out in.
 package inventory
 
 import (
@@ -28,14 +21,10 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Items returns the whole inventory as the rows of one column, in the given
-// scheme: every group banded and labelled, and a closing line under the last
-// of them. The rows are ordinary layout.Widget values, so a caller can put
-// them in a scrolling list, print them into one tall column, or take a slice.
-//
-// The rows are a function of the set alone, so re-theming is calling this
-// again with another set. Nothing that survives across frames is rebuilt by
-// doing so.
+// The column is looked at whole, because that is the only way a theme can be
+// judged: a fill that flatters a button in isolation can still leave the tag
+// row muddy against the card it sits on. The rows are a function of the set
+// alone, so re-theming is calling this again with another set.
 func (inv *Inventory) Items(c tokens.PlatformColors) []layout.Widget {
 	groups := inv.Groups(c)
 	items := make([]layout.Widget, 0, 8*len(groups))
@@ -47,13 +36,9 @@ func (inv *Inventory) Items(c tokens.PlatformColors) []layout.Widget {
 	return append(items, inv.PageEnd(c, total))
 }
 
-// ItemIndex returns the row [Items] puts the named section's heading on, or
-// -1 when no section has that name. It is what a caller scrolls to: the
-// column is several screens tall, and a section somebody has to find by
-// dragging is a section they judge after they have lost interest.
-//
-// The heading rather than the body, because a body arriving with its label
-// off the top of the viewport reads as a fragment of whatever was above it.
+// It returns -1 when no section has that name. It names the heading rather than
+// the body, because a body arriving with its label off the top of the viewport
+// reads as a fragment of whatever was above it.
 func (inv *Inventory) ItemIndex(c tokens.PlatformColors, name string) int {
 	row := 0
 	for _, grp := range inv.Groups(c) {
@@ -68,8 +53,6 @@ func (inv *Inventory) ItemIndex(c tokens.PlatformColors, name string) int {
 	return -1
 }
 
-// GroupItems turns one group into the rows a column shows: a banner for the
-// group, then a header and a bounded body for each section.
 func (inv *Inventory) GroupItems(c tokens.PlatformColors, grp Group) []layout.Widget {
 	items := make([]layout.Widget, 0, 1+2*len(grp.Sections))
 	items = append(items, groupBanner(inv.shaper, c, grp.Name))
@@ -80,23 +63,10 @@ func (inv *Inventory) GroupItems(c tokens.PlatformColors, grp Group) []layout.Wi
 	return items
 }
 
-// TabItems returns one named group as the rows of a surface that shows that
-// group and nothing else: the group's sections, a header and a bounded body
-// each, with the closing line under the last of them — and without the banner
-// [GroupItems] leads with.
-//
-// The banner is dropped because such a surface is already labelled. The
-// inventory bands its groups because in the whole column they run one after
-// another and a reader has to be told where one module's families end; where
-// a whole viewport is one group, the title that was clicked to reach it has
-// said the word already, and a full-width band repeating it directly beneath
-// says nothing new.
-//
-// The group is looked up by name rather than by index, so a group reordered
-// upstream still lands where it is named. A name no group carries returns
-// nil: that is a wiring fault, not an empty catalogue, and it is meant to be
-// caught by a caller's test rather than smoothed over — a surface quietly
-// showing a blank column is exactly what a fallback would hide.
+// The banner is dropped because the title that was clicked to reach such a
+// surface has said the group's name already. A name no group carries returns
+// nil: that is a wiring fault, meant to be caught by a caller's test rather
+// than hidden as a blank column.
 func (inv *Inventory) TabItems(c tokens.PlatformColors, group string) []layout.Widget {
 	for _, grp := range inv.Groups(c) {
 		if grp.Name != group {
@@ -108,9 +78,8 @@ func (inv *Inventory) TabItems(c tokens.PlatformColors, group string) []layout.W
 	return nil
 }
 
-// PageEnd closes the column. A column this tall that simply stops reads as a
-// render that gave out; a line saying how much of the surface has just gone
-// past says it ended on purpose.
+// A column this tall that simply stops reads as a render that gave out; a
+// closing line says it ended on purpose.
 func (inv *Inventory) PageEnd(c tokens.PlatformColors, sections int) layout.Widget {
 	return pageEnd(inv.shaper, c, sections)
 }
@@ -120,9 +89,6 @@ func pageEnd(shaper *text.Shaper, c tokens.PlatformColors, sections int) layout.
 	return func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(64)
 		sz := image.Pt(gtx.Constraints.Max.X, h)
-		// The closing strip is drawn in the chrome material, under the specimens
-		// rather than raised over them, and the platform's seam closes the
-		// column off above it.
 		paint.FillShape(gtx.Ops, fill, clip.Rect{Max: sz}.Op())
 		paint.FillShape(gtx.Ops, vgcolor.Flatten(c.Separator, fill),
 			clip.Rect(image.Rect(0, 0, sz.X, 1)).Op())
@@ -136,12 +102,9 @@ func pageEnd(shaper *text.Shaper, c tokens.PlatformColors, sections int) layout.
 	}
 }
 
-// groupBanner separates one module's families from the next. It is drawn in the
-// platform's box fill — a small step off the plane, darker in the light
-// appearance and lighter in the dark one — with the seam under it, which is
-// how the platform bands a run of groups. It is the one row on the column
-// carrying a fill of its own, so a reader can find where one module's
-// families end without a colour the platform does not paint.
+// The banner is the one row on the column carrying a fill of its own, the
+// platform's box fill, so a reader can find where one module's families end
+// without a colour the platform does not paint.
 func groupBanner(shaper *text.Shaper, c tokens.PlatformColors, name string) layout.Widget {
 	fill := c.CardFill
 	return func(gtx layout.Context) layout.Dimensions {
@@ -158,17 +121,14 @@ func groupBanner(shaper *text.Shaper, c tokens.PlatformColors, name string) layo
 	}
 }
 
-// sectionHeaderRow labels one family. Every section carries one: an
-// unlabelled swatch is a puzzle, not an inventory.
 func sectionHeaderRow(shaper *text.Shaper, c tokens.PlatformColors, title string) layout.Widget {
 	fill := ChromeSurface(c)
 	return func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(32)
 		sz := image.Pt(gtx.Constraints.Max.X, h)
-		// A section header bands the inventory, so it is drawn in the
-		// chrome material; in the light appearance that is the content's own fill,
-		// so the seam is what the row is read by; one above it as well as
-		// below is what closes it off from the family over it.
+		// In the light appearance the chrome material is the content's own
+		// fill, so the seam is what the row is read by; a seam above it as well
+		// as below closes it off from the family over it.
 		paint.FillShape(gtx.Ops, fill, clip.Rect{Max: sz}.Op())
 		seam := vgcolor.Flatten(c.Separator, fill)
 		paint.FillShape(gtx.Ops, seam, clip.Rect(image.Rect(0, 0, sz.X, 1)).Op())
@@ -181,10 +141,7 @@ func sectionHeaderRow(shaper *text.Shaper, c tokens.PlatformColors, title string
 	}
 }
 
-// SectionPadX and SectionPadY are the margin a section's body is laid out
-// inside: the distance from the row's own edges to the family drawn in it.
-// They are stated rather than buried because a caller that puts something of
-// its own alongside a body — in the row, beside what the row shows — has to
+// Exported because a caller that puts something of its own beside a body has to
 // land on the same margin, and a number copied would drift the first time this
 // one moved.
 const (
@@ -192,10 +149,6 @@ const (
 	SectionPadY unit.Dp = 20
 )
 
-// sectionBody lays a family out in a slot of its own. The height is the
-// section's, not the content's: several patterns expand into whatever
-// constraints they are handed, and one of those left unbounded would swallow
-// the rest of the column.
 func sectionBody(c tokens.PlatformColors, s Section) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(s.Height) + gtx.Dp(2*SectionPadY)
@@ -213,9 +166,6 @@ func sectionBody(c tokens.PlatformColors, s Section) layout.Widget {
 	}
 }
 
-// Column stacks items top to bottom at the width it is given. It is the
-// inventory with no viewport in front of it — what the column would be if it
-// were printed rather than scrolled.
 func Column(items []layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, len(items))
@@ -226,51 +176,31 @@ func Column(items []layout.Widget) layout.Widget {
 	}
 }
 
-// The light/dark control's measurements.
 const (
-	// SchemeSegmentW is one segment's width and SchemeSwitchH the control's
-	// height. Both are what a pointer lands on: this control's target is the
-	// control, so a segment is pressed where it is drawn.
-	//
-	// The height is a chrome scale rather than a page one. This control is as
-	// much at home in a window's top strip as on a page, and a strip is
-	// drawn at a scale of its own: the platform's own title bar is a 32 px
-	// band whose controls are 14 px across, and its floating toolbar draws a
-	// control row 18 px tall. A track at the height of a control on a page is
-	// taller than the whole of that band, which is what makes it read as an
-	// object dropped into a strip rather than part of one. So the track is cut
-	// to the smallest height that still draws the symbol — the fill inside it
-	// clears [schemeIconSize] by a point at each edge — and it leaves room for
-	// a band around itself at the scale the platform gives one.
+	// This control's pointer target is the control, so a segment is pressed
+	// where it is drawn. The height is a chrome scale rather than a page one:
+	// the track is cut to the smallest height that still draws the symbol, the
+	// fill inside it clearing schemeIconSize by a point at each edge. The
+	// platform's own title bar is a 32 px band whose controls are 14 px across,
+	// and a track at the height of a control on a page is taller than the whole
+	// of that band.
 	SchemeSegmentW unit.Dp = 44
 	SchemeSwitchH  unit.Dp = 28
-	// SchemeSwitchW is the whole control, both segments.
-	SchemeSwitchW = 2 * SchemeSegmentW
+	SchemeSwitchW          = 2 * SchemeSegmentW
 
-	// schemeIconSize is the symbol in a segment. It does not follow the track
-	// down: at chrome scale the same mark is drawn with less room around it,
-	// rather than a smaller mark being drawn the same.
+	// The symbol does not follow the track down: at chrome scale the same mark
+	// is drawn with less room around it.
 	schemeIconSize unit.Dp = 20
-	// schemeThumbInset is how far the current segment's fill sits inside its
-	// half. The track showing all round it is what makes the pair read as one
-	// control with a marker on it rather than as two buttons that touch.
-	//
-	// With the symbol fixed it is also the floor under the track: the fill is
-	// the track less twice this, and a fill down to the symbol's own size would
-	// have the mark bursting out of the thing that marks it.
+	// The track showing all round the fill is what makes the pair read as one
+	// control with a marker on it rather than as two buttons that touch. With
+	// the symbol fixed, the inset is also the floor under the track's height.
 	schemeThumbInset unit.Dp = 3
 )
 
-// SchemeSwitch draws the light/dark control: a sun and a moon side by side,
-// with the scheme on screen filled. The selected segment is the state — the
-// control says which side you are on rather than which side a press would take
-// you to, which is what every other segmented control on a desktop says.
-//
-// It paints and measures only; the press belongs to whatever surface puts it
-// on screen, and a surface that wants one belongs on each half rather than on
-// the pair — see [SchemeSegment]. Two targets are what make the control mean
-// what it looks like: pointing at the moon asks for dark, whatever is on
-// screen, and pointing at the segment already filled asks for nothing.
+// The scheme on screen is filled: dark set fills the moon.
+// It paints and measures only: a caller that wants a press puts one on each
+// half rather than on the pair. Pointing at the moon asks for dark, whatever is
+// on screen, and pointing at the filled segment asks for nothing.
 func SchemeSwitch(c tokens.PlatformColors, dark bool) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{}.Layout(gtx,
@@ -280,17 +210,11 @@ func SchemeSwitch(c tokens.PlatformColors, dark bool) layout.Widget {
 	}
 }
 
-// SchemeSegment draws one half of the light/dark control on its own: the moon
-// half when dark is set and the sun half otherwise, filled when selected says
-// the scheme it names is the one on screen. Two of them laid out side by side
-// are [SchemeSwitch] — each half rounds off only its outer corners, so the
-// pair closes into one track with no seam.
-//
-// It is exported because the press belongs to the segment and not to the
-// control: a caller puts its own click area around each half and gets a
-// control that names a scheme on either side, rather than a toggle that
-// happens to be drawn as two. The area goes over the segment as drawn — the
-// track is the target.
+// The segment is the moon half when dark is set and the sun half otherwise,
+// filled when selected says the scheme it names is the one on screen. Each half
+// rounds off only its outer corners, so two of them side by side close into one
+// track with no seam. A caller puts its own click area over each half as
+// drawn: the track is the target.
 func SchemeSegment(c tokens.PlatformColors, dark, selected bool) layout.Widget {
 	foreground, fill := schemeSegmentColors(c, selected)
 	symbol := schemeSymbol(dark, foreground)
@@ -320,22 +244,11 @@ func SchemeSegment(c tokens.PlatformColors, dark, selected bool) layout.Widget {
 	}
 }
 
-// schemeTrack is the fill both segments sit on: the platform's push button,
-// which is what a segmented control is made of. It reads eight percent off
-// the white behind it in the light appearance and lighter than the plane in
-// the dark one — the platform's own separation and no more, which is all a
-// control changed twice an hour is owed.
+// The platform's push button is what a segmented control is made of.
 func schemeTrack(c tokens.PlatformColors) color.NRGBA { return c.PushButtonFill }
 
-// schemeSegmentColors returns the symbol's colour and the fill it is read
-// against, for a segment that is or is not the current one. Both come out of
-// here rather than being written at the point they are painted, so what a
-// contrast measurement reads is what the control draws.
-//
-// The current segment is the platform's selection: the emphasized selection
-// fill under the foreground the platform pairs with it. The other is the
-// platform's control text over the track — the same foreground a push
-// button's own title is drawn in, which is not mistakable for the choice in force.
+// Both colours come out of here rather than being written where they are
+// painted, so what a contrast measurement reads is what the control draws.
 func schemeSegmentColors(c tokens.PlatformColors, selected bool) (foreground, fill color.NRGBA) {
 	if selected {
 		return c.AlternateSelectedControlText, c.SelectedContentBackground
@@ -344,14 +257,10 @@ func schemeSegmentColors(c tokens.PlatformColors, selected bool) (foreground, fi
 	return vgcolor.Flatten(c.ControlText, track), track
 }
 
-// schemeSymbol returns the sun or the moon drawn in `foreground`. The vector
-// carries its own colours, which on the wrong fill would be a dark disc on a
-// dark segment, so the colour is substituted on the way in.
-//
-// It is built where it is drawn rather than kept. Deciding a symbol this small
-// costs a few microseconds against a frame budget of several thousand, and a
-// cache of them would be shared mutable state in a package whose whole point
-// is that a surface is a function of the tokens it was handed.
+// The vector carries its own colours, which on the wrong fill would be a dark
+// disc on a dark segment, so the colour is substituted on the way in. It is not
+// cached: a cache would be shared mutable state in a package where a surface is
+// a function of the tokens it was handed.
 func schemeSymbol(dark bool, foreground color.NRGBA) layout.Widget {
 	data := mdicons.ImageWBSunny
 	if dark {
@@ -369,8 +278,8 @@ func schemeSymbol(dark bool, foreground color.NRGBA) layout.Widget {
 	return w
 }
 
-// swatchBorder is the hairline a flat swatch needs to be visible against a
-// surface of nearly its own colour.
+// A flat swatch needs a hairline to be visible against a surface of nearly its
+// own colour.
 func swatchBorder(gtx layout.Context, col color.NRGBA, size image.Point, width unit.Dp) {
 	w := gtx.Dp(width)
 	paint.FillShape(gtx.Ops, col, clip.Rect(image.Rect(0, 0, size.X, w)).Op())

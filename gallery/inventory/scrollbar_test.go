@@ -14,14 +14,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// bodyHeight lays body out once on a resting frame at width px, one pixel to
-// the dp, on the section surface of c, and returns the height it took.
+// One pixel to the dp.
 func bodyHeight(c tokens.PlatformColors, body layout.Widget, width int) int {
 	return bodySize(c, body, width).Y
 }
 
-// bodySize lays body out once on a resting frame at width px, one pixel to
-// the dp, on the section surface of c, and returns the size it took.
+// One pixel to the dp.
 func bodySize(c tokens.PlatformColors, body layout.Widget, width int) image.Point {
 	var ops op.Ops
 	gtx := layout.Context{
@@ -33,15 +31,6 @@ func bodySize(c tokens.PlatformColors, body layout.Widget, width int) image.Poin
 	return golden.On(SectionSurface(c), body)(gtx).Size
 }
 
-// TestTheFenceAndTheWideTableStandAtAlways lays the reading sample out at a
-// width its table does not fit, with the window's bar fading and with the
-// window's bar at Always.
-//
-// The fence overflows at this width, and so does the table. A fading bar
-// takes no lane, so the body is as tall as with no window bar at all. A
-// standing bar takes a lane of its own under what scrolls: the body grows by
-// two lanes, one under its fence and one under its table. The standing frames
-// also draw pixels the fading frames do not, which is the standing thumb.
 func TestTheFenceAndTheWideTableStandAtAlways(t *testing.T) {
 	const width = 200
 	c := tokens.PlatformLight
@@ -78,9 +67,8 @@ func TestTheFenceAndTheWideTableStandAtAlways(t *testing.T) {
 	}
 }
 
-// resting holds body on a frame nothing has scrolled and nothing points at,
-// so a fading bar shows no thumb. The text is told the section surface of c,
-// the fill a section body stands on.
+// Nothing has scrolled the frame and nothing points at it, so a fading bar
+// shows no thumb.
 func resting(c tokens.PlatformColors, body layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Now = time.Unix(1700000000, 0)

@@ -1,11 +1,3 @@
-// The pattern half of the inventory: the compositions built on top of the
-// components, each drawn from static state in a bounded slot.
-//
-// Every pattern here has a live twin that takes an observable theme and
-// returns an observable layout.Widget. The gallery deliberately renders
-// without interaction instead: it performs no input handling and schedules
-// no invalidation, so a page can show all sixteen at once without sixteen
-// event loops, and a golden test can capture one without a window.
 package inventory
 
 import (
@@ -46,15 +38,12 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Patterns returns one section per composition, each drawn from static state
-// in a slot of its own.
 func (inv *Inventory) Patterns(c tokens.PlatformColors) []Section {
 	return []Section{
-		// The column's slot is the four toasts and the gaps between them,
-		// plus the reach of the platform's shadow above the first and under
-		// the last: a slot cut to the toasts alone would leave the shadow to
-		// fall across the heading of the section below. The platform's
-		// shadow reaches 24 px, which is what the slot grew to hold.
+		// The slot holds the four toasts, the gaps between them, and the 24 px
+		// reach of the platform's shadow above the first and under the last: a
+		// slot cut to the toasts alone would leave the shadow to fall across
+		// the heading below.
 		{Name: "patterns-notifications", Title: "Notifications — the column, one toast at every status role", Height: 205,
 			Body: inv.notifications(c)},
 		{Name: "patterns-card", Title: "Card — one thing singled out, raised on the page it stands on", Height: 150,
@@ -75,9 +64,8 @@ func (inv *Inventory) Patterns(c tokens.PlatformColors) []Section {
 			Body: inv.table(c)},
 		{Name: "patterns-dialog", Title: "Dialog — a decision answered from its footer, and a pane closed from the mark at its corner", Height: 260,
 			Body: inv.dialog(c)},
-		// The slot stands the control in the middle and hangs the pane off
-		// it, so it has to hold the control's whole square plus what hangs:
-		// a slot cut to the pane alone shears the surface off at the
+		// The slot holds the control's whole square plus the pane that hangs
+		// off it: a slot cut to the pane alone shears the surface off at the
 		// band's edge.
 		{Name: "patterns-popover", Title: "Popover — a floating pane tied to its anchor", Height: 196,
 			Body: inv.popover(c)},
@@ -102,11 +90,6 @@ func (inv *Inventory) Patterns(c tokens.PlatformColors) []Section {
 	}
 }
 
-// ── The content the patterns are filled with ──────────────────────────────────
-
-// prose returns a layout.Widget that draws a few lines of body text, so a
-// pattern's content slot holds something with a shape rather than a
-// placeholder block.
 func (inv *Inventory) prose(c tokens.PlatformColors, lines ...string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		cs := make([]layout.FlexChild, 0, 2*len(lines))
@@ -123,8 +106,6 @@ func (inv *Inventory) prose(c tokens.PlatformColors, lines ...string) layout.Wid
 	}
 }
 
-// dot returns a round icon slot in the given colour, the stand-in a pattern's
-// Icon field takes when the gallery has no picture to put there.
 func dot(fill color.NRGBA, size unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		d := gtx.Dp(size)
@@ -134,12 +115,8 @@ func dot(fill color.NRGBA, size unit.Dp) layout.Widget {
 	}
 }
 
-// ── The patterns ──────────────────────────────────────────────────────────────
-
-// notifications draws the column with one toast at every status. A
-// notification with a zero At does no fading, so the column stands still
-// without a timer driving it — which is how the pattern's own stored images
-// are made.
+// A notification with a zero At does no fading, so the column stands still
+// without a timer driving it.
 func (inv *Inventory) notifications(c tokens.PlatformColors) layout.Widget {
 	items := []notifications.Notification{
 		{ID: 1, Status: toast.Info, Text: "Info — the theme was reloaded."},
@@ -148,18 +125,12 @@ func (inv *Inventory) notifications(c tokens.PlatformColors) layout.Widget {
 		{ID: 4, Status: toast.Error, Text: "Error — that image could not be read."},
 	}
 	return func(gtx layout.Context) layout.Dimensions {
-		// The column gathers in a corner of the frame it is handed, one edge
-		// margin in from it. A section's slot is not that frame: its own
-		// margin already holds the specimen that distance off the page, so a
-		// frame the size of the slot would indent the toasts by a second
-		// margin.
-		//
-		// So the frame is handed out one edge margin past the slot on the
-		// leading side and the column drawn back into it, and the leading
-		// edge of the specimen lines up with the ones above and below it.
-		// The top is NOT pulled back the same way: the platform's shadow
-		// reaches 24 px above the first toast, and a column started level
-		// with the slot would cast that across the heading over it.
+		// The column gathers one edge margin in from the frame it is handed,
+		// and the slot's own margin already holds the specimen that distance
+		// off the page. So the frame is handed out one edge margin past the
+		// slot on the leading side only: the platform's shadow reaches 24 px
+		// above the first toast, and a column started level with the slot would
+		// cast it across the heading.
 		edge := gtx.Dp(unit.Dp(tokens.Spacing.S4))
 		defer op.Offset(image.Pt(-edge, 0)).Push(gtx.Ops).Pop()
 		gtx.Constraints.Max = gtx.Constraints.Max.Add(image.Pt(2*edge, edge))
@@ -195,12 +166,8 @@ func (inv *Inventory) cards(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// groups is the card's twin specimen: the same box at the same size, drawn
-// as the other answer to the same question. The group takes the surface it
-// is in, so nothing in the tile says where it is but the hairline — and it
-// holds two things rather than one, because what a group is for is
-// gathering related components, and a specimen holding one would not show
-// the gap between them.
+// The group holds two things rather than one: a group gathers related
+// components, and a specimen holding one would not show the gap between them.
 func (inv *Inventory) groups(c tokens.PlatformColors) layout.Widget {
 	first := inv.prose(c,
 		"A group draws a hairline on",
@@ -274,20 +241,14 @@ func (inv *Inventory) navbarProps(c tokens.PlatformColors) navbar.Props {
 	}
 }
 
-// navbar draws the bar at its own height, the toolbar band's depth.
 func (inv *Inventory) navbar(c tokens.PlatformColors) layout.Widget {
 	return navbar.Render(inv.shaper, inv.navbarProps(c), c, tokens.Spacing,
 		tokens.DefaultTypography.SystemFont, tokens.Comfortable)
 }
 
-// sidebarProps is the rail the specimen shows: two runs, the second headed,
-// counts on the entries that hold things and none on the one that does not.
-//
-// The symbols are the icon set's own marks rather than stand-in shapes,
-// because the row's symbol carries a colour of its own — the sidebar's
-// measured symbol value, stronger than the title beside it and the pill's
-// foreground on the selected row — and a shape that paints itself would show
-// none of it.
+// The symbols are the icon set's own marks rather than stand-in shapes, because
+// the row's symbol carries a colour of its own, and a shape that paints itself
+// would show none of it.
 func (inv *Inventory) sidebarProps(tokens.PlatformColors) patsidebar.Props {
 	return patsidebar.Props{
 		Items: []patsidebar.Item{
@@ -300,13 +261,8 @@ func (inv *Inventory) sidebarProps(tokens.PlatformColors) patsidebar.Props {
 	}
 }
 
-// sidebar shows the rail three ways: expanded while its list holds the
-// keyboard, expanded while it does not, and collapsed.
-//
-// The first two are the platform's two selection pills — the accent one
-// under a white title and the grey one under the title in the accent — and a
-// still render shows the grey one unless it says otherwise, which is what
-// Props.Focused is for.
+// A still render shows the grey selection pill unless Props.Focused says
+// otherwise.
 func (inv *Inventory) sidebar(c tokens.PlatformColors) layout.Widget {
 	props := inv.sidebarProps(c)
 	return func(gtx layout.Context) layout.Dimensions {
@@ -326,26 +282,15 @@ func (inv *Inventory) sidebar(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// The pane specimen's measurements.
-//
-// The pane is chrome inside a window, not a component on a page: the inset,
-// the corner radius, the rim and the shadow only say what they say when the
-// window's own plane shows around them. So the specimen draws a window of its
-// own inside the slot, and the pane stands in that.
-//
-// The window needs no outline of its own: its plane and the content column
-// beside the pane are both painted, and the section row around it is a
-// different fill again.
+// The pane is chrome inside a window: the inset, the corner radius, the rim and
+// the shadow only say what they say when the window's own plane shows around
+// them. So the specimen draws a window of its own inside the slot.
 const (
 	paneSpecimenW unit.Dp = 560
 	paneSpecimenH unit.Dp = 200
-	// paneColumnW is the width the pane is asked for — a chrome column beside
-	// a document rather than half the window, which is what the pattern's own
-	// stored images show it at.
+	// The pattern's own stored images show the pane at this width.
 	paneColumnW unit.Dp = 168
-	// paneGutter is the air between the pane's trailing edge and the
-	// document's own first column of prose.
-	paneGutter unit.Dp = 16
+	paneGutter  unit.Dp = 16
 
 	// The two-column arrangement is a whole window, so it is drawn at the
 	// size a window would show it at — deep enough for the toolbar, a
@@ -353,34 +298,22 @@ const (
 	// column itself is narrower.
 	twoColSpecimenW unit.Dp = 640
 	twoColSpecimenH unit.Dp = 260
-	// twoColPaneW and twoColInspectorW are the two chrome columns' widths in
-	// the specimen, cut to the slot rather than to a window.
+	// Cut to the slot rather than to a window.
 	twoColPaneW      unit.Dp = 168
 	twoColInspectorW unit.Dp = 132
 
-	// The three-column arrangement is a whole window too, and a wider one:
-	// three columns beside each other need room the two-column specimen
-	// does not. The widths are cut to the slot rather than to a window —
-	// the platform's own measured list is 447 dp, which would leave this
-	// specimen's content column narrower than the list beside it.
 	threeColSpecimenW unit.Dp = 760
 	threeColSpecimenH unit.Dp = 260
 	threeColPaneW     unit.Dp = 156
 	threeColListW     unit.Dp = 212
-	// threeColListInsetDp is the one column the list's share of the
-	// toolbar and the list's own rows both lead from, which is what makes
-	// the collection's name read as the name of the rows under it.
+	// The list's share of the toolbar and the list's own rows both lead from
+	// this column, which is what makes the collection's name read as the name
+	// of the rows under it.
 	threeColListInsetDp unit.Dp = 20
 )
 
-// pane draws the pane beside the content it stands over: the rounded column
-// set in from the window's leading, top and bottom edges with its rim and its
-// shadow, and a document column beginning where the pane stops.
-//
-// The content beside it is what makes the specimen a specimen. A pane alone
-// in a box shows a rounded rectangle; a pane with a document flush against
-// it shows the one thing the pattern is for — one boundary, and what the
-// reader gets back when the column is sent away.
+// The document beside the pane is what makes the specimen a specimen: one
+// boundary, and what the reader gets back when the column is sent away.
 func (inv *Inventory) pane(c tokens.PlatformColors) layout.Widget {
 	contents := func(gtx layout.Context) layout.Dimensions {
 		// The strip at the top of the pane is the window buttons' band. This
@@ -408,10 +341,6 @@ func (inv *Inventory) pane(c tokens.PlatformColors) layout.Widget {
 		// past the pane and a window cuts what its own chrome throws at its
 		// edge, so nothing here may paint into the page around the specimen.
 		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-		// The window's own plane under everything, which is what shows in the
-		// margins the pane stands off; then the document's surface from the
-		// pane's trailing edge to the window's, since the content is flush
-		// against the pane and runs to the window's other three edges.
 		paint.FillShape(gtx.Ops, c.WindowBackground, clip.Rect{Max: size}.Op())
 
 		b := pane.Bounds(gtx, size, paneColumnW, false)
@@ -425,9 +354,6 @@ func (inv *Inventory) pane(c tokens.PlatformColors) layout.Widget {
 		// falls, so it goes here rather than last.
 		pane.PaintShadow(gtx, c, b)
 
-		// The document, one gutter past the pane's trailing edge — the
-		// reflow the pattern's hidden state completes by starting it at the
-		// window's own edge instead.
 		doc := typeset.WithFill(gtx, c.TextBackground)
 		docW := max(0, size.X-b.Max.X-2*gtx.Dp(paneGutter))
 		doc.Constraints = layout.Exact(image.Pt(docW, size.Y-2*gtx.Dp(paneGutter)))
@@ -449,8 +375,7 @@ func (inv *Inventory) pane(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// tableRow is the shape the table section's rows take. A table is generic over
-// its row type, so the gallery has to name one.
+// A table is generic over its row type, so the gallery has to name one.
 type tableRow struct {
 	family string
 	kind   string
@@ -484,24 +409,14 @@ func (inv *Inventory) table(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// dialogGap is the run of page surface between the two dialogs. It is wide
-// enough that the two scrims read as two windows rather than as one scrim
-// with two dialogs standing on it, and no wider: the pair is one specimen.
+// The gap is wide enough that the two scrims read as two windows rather than as
+// one scrim with two dialogs standing on it, and no wider: the pair is one
+// specimen.
 const dialogGap = 24
 
 func (inv *Inventory) dialog(c tokens.PlatformColors) layout.Widget {
 	// Two archetypes, side by side, because they are told apart by their
-	// affordances and one of them alone shows only half of that. The
-	// decision answers from its footer and carries no mark at its corner;
-	// its scrim absorbs a stray click without acting on it, because
-	// dismissal is one of the answers. The dismissible dialog is a place, and every cheap
-	// way out of it is offered at once: the mark, the key and the scrim.
-	//
-	// Neither is a dialog you cannot leave from the keyboard — both bind the
-	// dismissing key, which is why neither body below tells a reader to
-	// reach for the pointer. Which archetype a caller gets is derived from
-	// whether it states a decision, so the pair also shows that the mark and
-	// the footer are not two checkboxes that could both be ticked.
+	// affordances and one of them alone shows only half of that.
 	decision := dialog.Props{
 		Title: "Discard this theme?",
 		Body: inv.prose(c,
@@ -509,12 +424,8 @@ func (inv *Inventory) dialog(c tokens.PlatformColors) layout.Widget {
 			"Discarding restores the default theme.",
 		),
 		Decision: &dialog.Decision{Destructive: true},
-		// The footer buttons are the caller's own layout.Widget values on both
-		// the live and the static path, so a static dialog hands them over
-		// already rendered rather than expecting the pattern to invent them.
-		// Neither states a width: the footer owns the save panel's measured
-		// push button width and lays both out in it, which is why the two
-		// stand equal here.
+		// Neither footer button states a width: the footer owns the save
+		// panel's measured push button width and lays both out in it.
 		Actions: []layout.Widget{
 			button.Render(inv.shaper, "Cancel", c, tokens.Spacing, tokens.Radius,
 				tokens.DefaultTypography.SystemFont, tokens.Comfortable,
@@ -524,14 +435,9 @@ func (inv *Inventory) dialog(c tokens.PlatformColors) layout.Widget {
 		},
 		Shaper: inv.shaper,
 	}
-	// No Decision and no Actions: the dismissible dialog's changes apply as they are
-	// made, which is what leaves it nothing to ask and nothing to put in a
-	// footer, and what lets it be left at any moment.
-	//
-	// Its body says that and stops. A line telling the reader which corner to
-	// click would be a specimen's copy carrying its own layout: the mark
-	// moves for a mirrored reading direction and the sentence would not, and
-	// the dismissible dialog has two other ways out that no corner names.
+	// The body names no corner to click: the mark moves for a mirrored reading
+	// direction and the sentence would not, and the dismissible dialog has two
+	// other ways out that no corner names.
 	dismissible := dialog.Props{
 		Title: "Theme settings",
 		Body: inv.prose(c,
@@ -549,12 +455,9 @@ func (inv *Inventory) dialog(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// dialogScrim draws one dialog over a scrim of its own.
-//
-// The scrim covers whatever box it is handed, and the box is a whole half of
-// the section: a scrim that stops short of the bottom reads as a stray
-// rectangle, not as a window under a dialog. A flexed child is handed no
-// height of its own, so the height is taken here.
+// The scrim covers the whole half of the section: a scrim that stops short of
+// the bottom reads as a stray rectangle. A flexed child is handed no height of
+// its own, so the height is taken here.
 func (inv *Inventory) dialogScrim(c tokens.PlatformColors, props dialog.Props) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = gtx.Constraints.Max
@@ -650,15 +553,8 @@ func (inv *Inventory) testimonial(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// twoColumnShell draws the shell's two-column arrangement with the
-// inspector filled: the pane down the leading edge with its own column and
-// its bare marks, the toolbar across the content column's top with the
-// platform's bordered controls at either end, the inspector behind its
-// seam, and the status bar under the column.
-//
 // The window's three control buttons belong to the window and not to the
-// pattern, so this specimen states that it has none and the toolbar and the
-// pane's strip both lead from their own gutters.
+// pattern, so this specimen states that it has none.
 func (inv *Inventory) twoColumnShell(c tokens.PlatformColors) layout.Widget {
 	var (
 		addClick    widget.Clickable
@@ -759,19 +655,9 @@ const (
 	stackedMaxWidthDp unit.Dp = 520
 )
 
-// stackedPageShell draws the shell's stacked page: the navbar pinned across
-// the page's whole top edge, and under it the sections in a scroll the
-// shell owns, each clamped to the content column's width and centred on the
-// page.
-//
-// It is the marketing-page shell, and the one composition in this package
-// that is not a window with a pane: there is no chrome column, no toolbar
-// and no splitter — a page scrolls, and what stands still is the bar at its
-// top.
-//
 // The specimen is drawn through the static render path, which takes the
-// sections as built layout.Widget values rather than as streams, because
-// the gallery performs no input handling and schedules no invalidation.
+// sections as built layout.Widget values rather than as streams, because the
+// gallery performs no input handling and schedules no invalidation.
 func (inv *Inventory) stackedPageShell(c tokens.PlatformColors) layout.Widget {
 	props := shell.Props{
 		Navbar:          inv.navbarProps(c),
@@ -794,18 +680,16 @@ func (inv *Inventory) stackedPageShell(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// stackedSection gives one section the air a page keeps above and below it,
-// since the sections are stacked with nothing between them and a section
-// states its own rhythm.
+// The sections are stacked with nothing between them, and a section states its
+// own rhythm.
 func (inv *Inventory) stackedSection(_ tokens.PlatformColors, body layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return complayout.InsetXY(0, 16).Layout(gtx, body)
 	}
 }
 
-// stackedFooter is the strip appended after the last section. It scrolls
-// with the content rather than pinning to the viewport, which is what parts
-// a page's footer from a window's status bar.
+// The footer scrolls with the content rather than pinning to the viewport,
+// which is what parts a page's footer from a window's status bar.
 func (inv *Inventory) stackedFooter(c tokens.PlatformColors) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return complayout.InsetXY(0, 12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -814,29 +698,10 @@ func (inv *Inventory) stackedFooter(c tokens.PlatformColors) layout.Widget {
 	}
 }
 
-// threeColumnShell draws the shell's three-column arrangement as the
-// platform's own windows of this shape are built: the pane down the
-// leading edge with its bare marks, a list column of absolute width beside
-// it behind a splitter, and the content column absorbing the rest, with
-// one toolbar lying across the list and the content and one share per
-// column.
-//
-// The two shares are what the specimen is for. MEASURED off Mail, the
-// share over the list holds the collection's name at its leading end and
-// the controls that act on the LIST at its trailing — the filter and the
-// view options — while the share over the content holds the acts on the
-// document and the search field at the window's own trailing edge. The
-// seam between the two columns runs the window's whole height, the toolbar
-// included, so the one strip reads as two shares without a second line
-// being drawn to say so.
-//
-// The list column has no header at all, as Mail's has none: the
-// collection names itself in the toolbar above the column, not in a row
-// of its own. Its footer slot stands empty here.
-//
-// The window's three control buttons belong to the window and not to the
-// pattern, so this specimen states that it has none and both shares and
-// the pane's strip lead from their own gutters.
+// MEASURED off Mail: the toolbar share over the list holds the collection's
+// name leading and the controls that act on the list trailing, and the list
+// column has no header. The window's three control buttons belong to the window
+// and not to the pattern, so this specimen states that it has none.
 func (inv *Inventory) threeColumnShell(c tokens.PlatformColors) layout.Widget {
 	var (
 		addClick     widget.Clickable
@@ -879,11 +744,6 @@ func (inv *Inventory) threeColumnShell(c tokens.PlatformColors) layout.Widget {
 			PaneTitle:    "Hide the sidebar",
 			ToolbarTitle: "Show the sidebar",
 		},
-		// The list's share: the collection's name leading, at the measured
-		// 20 dp in from the seam the pane leaves, and the control that acts
-		// on the LIST trailing. Mail carries two there, a filter beside the
-		// view options; the set has no filter mark, so the specimen shows
-		// the one it can draw.
 		ListToolbar: shell.Toolbar{
 			Lead: threeColListInsetDp,
 			Center: func(gtx layout.Context) layout.Dimensions {

@@ -31,9 +31,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The live window's measures, at one pixel per dp: a toolbar band with the
-// search field, the list column under it, and the content column beside the
-// list.
+// The live window's measures are at one pixel per dp.
 var searchWindow = image.Pt(800, 400)
 
 const (
@@ -42,11 +40,7 @@ const (
 	searchFieldW   = 200
 )
 
-// searchWiring wires a search over a collection as an application does: the
-// toolbar search field filters the list column, the find button stands at
-// the content column's foot while the field holds a query, and the find
-// button and Cmd-F open one find bar with the field's query. The content
-// marks the matches of the bar's query while the bar is open.
+// The test wires a search over a collection as an application does.
 type searchWiring struct {
 	t    *testing.T
 	c    tokens.PlatformColors
@@ -60,11 +54,10 @@ type searchWiring struct {
 	toEdit event.Tag
 	find   layout.Widget
 
-	// query is the toolbar field's text.
 	query string
-	// rows are the list column's rows on the last frame.
+	// On the last frame.
 	rows []string
-	// findStood is whether the find button was laid out on the last frame.
+	// On the last frame.
 	findStood bool
 
 	send     rx.Observer[findbar.State]
@@ -126,8 +119,6 @@ func newSearchWiring(t *testing.T) *searchWiring {
 	return w
 }
 
-// materializeWidget subscribes to a live control whose theme completes, and
-// answers the layout.Widget it emitted.
 func materializeWidget(t *testing.T, obs rx.Observable[layout.Widget]) layout.Widget {
 	t.Helper()
 	var w layout.Widget
@@ -144,8 +135,8 @@ func materializeWidget(t *testing.T, obs rx.Observable[layout.Widget]) layout.Wi
 	return w
 }
 
-// openBar is what the find button and Cmd-F do: open the bar with the
-// toolbar field's query.
+// The find button and Cmd-F both do this: they open the bar with the toolbar
+// field's query.
 func (w *searchWiring) openBar() {
 	w.state = findbar.State{Open: true, Opens: w.state.Opens + 1, Query: w.query}
 	w.send.Next(w.state)
@@ -156,7 +147,6 @@ func (w *searchWiring) closeBar() {
 	w.send.Next(w.state)
 }
 
-// set hands the bar a state and waits for the bar to emit for it.
 func (w *searchWiring) set(st findbar.State) {
 	w.t.Helper()
 	w.mu.Lock()
@@ -187,9 +177,6 @@ func (w *searchWiring) waitBar(before int) {
 	w.frame()
 }
 
-// layout is the window: the toolbar band with the field at its trailing
-// end, the list column, and the content column with the bar over it and the
-// find button at its foot.
 func (w *searchWiring) layout(gtx layout.Context) layout.Dimensions {
 	size := gtx.Constraints.Max
 	fill := w.c.TextBackground
@@ -210,8 +197,6 @@ func (w *searchWiring) layout(gtx layout.Context) layout.Dimensions {
 	bar := w.bar
 	w.mu.Unlock()
 
-	// The content marks the bar's query while the bar is open, and
-	// nothing before it opens.
 	if w.state.Open {
 		w.doc.Find(w.barQuery, 0)
 	} else {
@@ -271,7 +256,6 @@ func (w *searchWiring) frame() {
 	w.r.Frame(w.ops)
 }
 
-// settle lays out frames until the bar has acted on what the wiring sent it.
 func (w *searchWiring) settle() {
 	w.t.Helper()
 	w.mu.Lock()
@@ -300,7 +284,6 @@ func (w *searchWiring) settle() {
 	w.frame()
 }
 
-// typeQuery gives the toolbar field the keyboard and types q into it.
 func (w *searchWiring) typeQuery(q string) {
 	w.t.Helper()
 	w.r.Source().Execute(key.FocusCmd{Tag: w.toEdit})
@@ -318,8 +301,8 @@ func (w *searchWiring) press(name key.Name, mods key.Modifiers) {
 	w.settle()
 }
 
-// pressFind clicks the middle of the find button: centred on the content
-// column, its 24 rows ending 35 above the column's foot.
+// The find button is centred on the content column, its 24 rows ending 35 above
+// the column's foot.
 func (w *searchWiring) pressFind() {
 	w.t.Helper()
 	at := f32.Pt(float32(searchListW+(searchWindow.X-searchListW)/2), float32(searchWindow.Y-35-12))
@@ -330,7 +313,6 @@ func (w *searchWiring) pressFind() {
 	w.settle()
 }
 
-// barEditor answers the find bar's field.
 func (w *searchWiring) barEditor() *widget.Editor {
 	w.t.Helper()
 	ed, ok := w.barField.(*widget.Editor)
@@ -340,7 +322,6 @@ func (w *searchWiring) barEditor() *widget.Editor {
 	return ed
 }
 
-// marked counts the pixels of the light highlight fill in the window.
 func (w *searchWiring) marked() int {
 	w.t.Helper()
 	img := golden.Capture(w.t, searchWindow, w.layout)
@@ -358,8 +339,6 @@ func (w *searchWiring) marked() int {
 	return n
 }
 
-// checkOpen holds the bar to its open state: the bar's field holds the
-// toolbar field's query selected whole, and the content marks every match.
 func (w *searchWiring) checkOpen(how string) {
 	w.t.Helper()
 	if !w.state.Open {
@@ -379,10 +358,6 @@ func (w *searchWiring) checkOpen(how string) {
 	}
 }
 
-// TestTheFindButtonStandsWhileTheFieldHoldsAQuery types a query into the
-// toolbar field and empties it again: the find button stands while the field
-// holds the query, the bar open or not, and leaves when the field is emptied.
-// The list column shows only the rows that hold the query.
 func TestTheFindButtonStandsWhileTheFieldHoldsAQuery(t *testing.T) {
 	w := newSearchWiring(t)
 	w.frame()
@@ -425,10 +400,6 @@ func TestTheFindButtonStandsWhileTheFieldHoldsAQuery(t *testing.T) {
 	}
 }
 
-// TestTheFindButtonAndCmdFOpenTheSameBar opens the bar with the find button
-// and then with Cmd-F. Both open the one bar with the toolbar field's query
-// selected whole and every match marked. No match is marked before the bar
-// opens.
 func TestTheFindButtonAndCmdFOpenTheSameBar(t *testing.T) {
 	w := newSearchWiring(t)
 	w.typeQuery(CollectionSearchQuery)

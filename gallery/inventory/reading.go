@@ -1,14 +1,3 @@
-// The reading sample: the prose surface, rendered by the real markdown
-// renderer rather than mocked up out of labels.
-//
-// A theme is judged on running text as much as on controls — the heading
-// steps, link colour, code chip against the body, table rules, checkbox marks
-// — and none of that shows on a page of components. The sample below is chosen
-// to put every one of those on screen at once.
-//
-// Its fenced block is the syntax specimen. A syntax highlighter style is a
-// dozen decisions — keyword against string against number against comment —
-// and the excerpt in the fence shows all of them on one screen.
 package inventory
 
 import (
@@ -21,26 +10,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// readingSample exercises, in order: the heading steps, a paragraph carrying
-// links and inline code chips, a bullet list, an ordered list, a task list
-// with both states, a table, a blockquote, a rule, and a fenced code block.
-//
-// The fence is the last block.
-//
-// The fence holds one excerpt with every kind of run a style colours
-// differently. Line comments and a doc comment; the keywords a body is built
-// from and the declaring ones above them; a package-level constant beside a
-// struct's fields; strings both plain and with verbs in them; integers, a
-// float and a duration; the built-in types, a named one, and a pointer to it;
-// and calls through three different packages.
-//
-// It is a real excerpt rather than a list of token types. A highlighter style
-// has to survive code as it is shaped: a run of keywords at the head of a
-// line, a string between two calls.
-//
-// The comments are short and few. A comment is the widest run on its line,
-// and long comments put the comment colour over most of the block. The
-// keywords and strings the choice of style turns on then get the margins.
+// The fence is the last block. It is a real excerpt rather than a list of token
+// types: a highlighter style has to survive code as it is shaped. The comments
+// in it are short and few: a comment is the widest run on its line, and long
+// comments put the comment colour over most of the block.
 const readingSample = "" +
 	"# Reading sample\n" +
 	"\n" +
@@ -112,14 +85,10 @@ const readingSample = "" +
 	"}\n" +
 	"```\n"
 
-// Reading returns the prose section: one document laid out by the real
-// markdown renderer rather than mocked up out of labels.
-//
-// It is the last section on the column, and its fence is the last block in
-// it. A plate of syntax at the top of the column takes the attention the
-// colours, the components and the compositions are there to get. A caller
-// that has to show the code first scrolls there with [Inventory.ItemIndex]
-// and [CodeSectionName].
+// A plate of syntax at the top of the column takes the attention the colours,
+// the components and the compositions are there to get, so the section is last.
+// A caller that has to show the code first scrolls there with
+// [Inventory.ItemIndex] and [CodeSectionName].
 func (inv *Inventory) Reading(c tokens.PlatformColors) []Section {
 	return []Section{{
 		Name:   readingSectionName,
@@ -129,41 +98,24 @@ func (inv *Inventory) Reading(c tokens.PlatformColors) []Section {
 	}}
 }
 
-// readingSectionName identifies the reading sample's section. It is a
-// constant because it is also the answer to "which row is the code on": see
-// [Inventory.ItemIndex].
 const readingSectionName = "markdown-reading"
 
-// CodeSectionName is the name of the section the syntax specimen is drawn in,
-// for a caller that scrolls the specimen into view.
 func CodeSectionName() string { return readingSectionName }
 
-// SetCodeStyle names one syntax highlighter style the reading sample's fence
-// is drawn in, under both appearances — one of the highlighting package's own
-// style names. The empty string, which is the value an [Inventory] starts
-// with, means that package's own default; so does a name it does not
-// recognise.
-//
-// It is a setting on the inventory rather than an argument to a section
-// because it is not a fact about a style: which member of a style's pair
-// reaches the fence is the appearance's to say, and the tokens are what a
-// section is a function of.
+// The empty string, which is the value an [Inventory] starts with, means the
+// highlighting package's own default; so does a name it does not recognise. It
+// is a setting on the inventory rather than an argument to a section because
+// which member of a style's pair reaches the fence is the appearance's to say.
 func (inv *Inventory) SetCodeStyle(name string) {
 	inv.SetCodeStyles(highlight.StylePair{Light: name, Dark: name})
 }
 
-// SetCodeStyles names a highlighter style per appearance, for a caller whose
-// person has chosen one for each: the light member draws the code while the
-// tokens are the light ones and the dark member while they are the dark ones,
-// so a change of appearance is a change of style rather than a counterpart
-// somebody never picked. An unset member means the highlighting package's own
-// default for that appearance, as does one it does not recognise.
+// An unset member means the highlighting package's own default for that
+// appearance, as does one it does not recognise.
 func (inv *Inventory) SetCodeStyles(p highlight.StylePair) { inv.codeStyles = p }
 
-// applyStyle applies the chosen style to st's fenced code: the appearance c is a
-// recording of picks the member, and that member's own fill, its syntax colours and its
-// body colour are what a block is drawn with. A name that no longer resolves
-// falls back to the default for its appearance rather than failing the page.
+// A name that no longer resolves falls back to the default for its appearance
+// rather than failing the page.
 func (inv *Inventory) applyStyle(st *markdown.Style, c tokens.PlatformColors) {
 	highlight.ApplyPair(st, highlight.StylePair{
 		Light: highlight.StyleOrDefault(inv.codeStyles.Light),
@@ -171,12 +123,8 @@ func (inv *Inventory) applyStyle(st *markdown.Style, c tokens.PlatformColors) {
 	}, c)
 }
 
-// markdownStyle is the style the reading sample draws with. The chosen
-// highlighter style is used whole: the fence takes the fill its author drew
-// their colours on, and those colours as they were drawn. Everything around
-// it — the page, the prose, the chip an inline span sits on — stays the
-// theme's, which is what makes the two judgeable side by side on one screen.
-// The fence's bar and the table's bar follow the window's bar.
+// Everything around the fence stays the theme's, which is what makes the theme
+// and the chosen style judgeable side by side on one screen.
 func (inv *Inventory) markdownStyle(c tokens.PlatformColors) markdown.Style {
 	style := markdown.FromTokens(c, inv.typography(), SectionSurface(c))
 	inv.applyStyle(&style, c)
@@ -187,22 +135,15 @@ func (inv *Inventory) markdownStyle(c tokens.PlatformColors) markdown.Style {
 	return style
 }
 
-// SetScrollbar names the bar of the window that shows the inventory. The
-// window builds that bar from the platform's Show scroll bars setting, which
-// it reads once where it is composed. The bar inside an overflowing fence and
-// the bar under a wide table then fade or stand as the window's bar does.
-// Without a call both bars fade, which is the bar markdown's style draws.
-//
-// It is a setting on the inventory, as the highlighter style is, because the
-// inventory is in a module with no composition root of its own: the setting
-// belongs to whichever window shows the inventory, and a section is a
-// function of the tokens alone.
+// The window builds that bar from the platform's Show scroll bars setting,
+// which it reads once where it is composed. Without a call, the bar in an
+// overflowing fence and the bar under a wide table both fade. It is a setting on the inventory because the inventory is in
+// a module with no composition root of its own: the setting belongs to
+// whichever window shows the inventory.
 func (inv *Inventory) SetScrollbar(bar scrollbar.Style) { inv.windowBar = &bar }
 
-// followBar returns own standing when the window's bar stands, and with the
-// window's fading otherwise. The colours stay own's: each bar is built from
-// the fill it is drawn on, and the window's bar is built from the window's
-// column.
+// The colours stay own's: each bar is built from the fill it is drawn on, and
+// the window's bar is built from the window's column.
 func followBar(own, window scrollbar.Style) scrollbar.Style {
 	if window.FadeDelay == 0 {
 		return own.Always()
@@ -212,9 +153,6 @@ func followBar(own, window scrollbar.Style) scrollbar.Style {
 	return own
 }
 
-// readingMeasure is the width the reading sample is laid out at. Every block,
-// the fence included, stays inside it. A fence wider than the measure scrolls
-// sideways in its own scroll area.
 const readingMeasure unit.Dp = 560
 
 func (inv *Inventory) readingBody(c tokens.PlatformColors) layout.Widget {

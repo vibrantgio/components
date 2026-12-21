@@ -24,13 +24,8 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// CollectionSearchQuery is the query the search specimen's toolbar field
-// holds. The list column shows only the rows that hold it, and the find bar
-// opens with it.
 const CollectionSearchQuery = "blue"
 
-// CollectionSearchRows are the rows of the collection the search specimen
-// filters, in the list column's order.
 var CollectionSearchRows = []string{
 	"Morning walk",
 	"Blue hour by the river",
@@ -39,12 +34,10 @@ var CollectionSearchRows = []string{
 	"Train platform",
 }
 
-// CollectionSearchShown is the row the content column shows.
 const CollectionSearchShown = "Bluebird notes"
 
-// CollectionSearchText is the text of the recording the content column
-// shows. It holds the query three times, and it runs past the content
-// column's foot.
+// The text holds the query three times, and it runs past the content column's
+// foot.
 const CollectionSearchText = `# Bluebird notes
 
 The first bird sang from the fence at six. The light was still blue
@@ -61,30 +54,25 @@ the far end of the garden, and the recording picked up only the leaves.
 
 The last minute holds the door, the stairs and the street outside.`
 
-// The search specimen's measures, in dp. The window is the three-column
-// specimen's width. The list column is narrower than the platform's 320, so
-// the content column keeps the room to show the find bar's parts.
+// The window is the three-column specimen's width.
 const (
 	collectionSearchW      unit.Dp = 760
 	collectionSearchH      unit.Dp = 380
 	collectionSearchListW  unit.Dp = 220
 	collectionSearchFieldW unit.Dp = 200
 	collectionRowH         unit.Dp = 40
-	// collectionRowSideDp and collectionRowCornerDp place the selected
-	// row's fill. MEASURED, voicememos-collection-search-light.png: the
-	// fill stands 10 clear of the window's edge and of the seam, and a
-	// circular fit to its corner gives 8.35.
+	// MEASURED, voicememos-collection-search-light.png: the selected row's fill
+	// stands 10 clear of the window's edge and of the seam, and a circular fit
+	// to its corner gives 8.35.
 	collectionRowSideDp   unit.Dp = 10
 	collectionRowCornerDp unit.Dp = 8
-	// collectionTrackDp and collectionTrackFootDp are the band's track and
-	// the clear space under it. The band stands in for a playback band.
+	// The band stands in for a playback band.
 	collectionTrackDp     unit.Dp = 32
 	collectionTrackFootDp unit.Dp = 16
 )
 
-// CollectionSearchMatches answers the rows of [CollectionSearchRows] that
-// hold query, case-insensitively, in order. An empty query matches every
-// row: the field filters nothing while it is empty.
+// An empty query matches every row: the field filters nothing while it is
+// empty.
 func CollectionSearchMatches(query string) []string {
 	var out []string
 	for _, r := range CollectionSearchRows {
@@ -95,12 +83,8 @@ func CollectionSearchMatches(query string) []string {
 	return out
 }
 
-// collectionSearch draws a search over a collection in a fixed state: the
-// toolbar search field holds [CollectionSearchQuery], the list column shows
-// only the rows that hold it, and the find bar stands open over the content
-// column with the query selected whole and every match marked. The find
-// button stands at the content column's foot: in the fixed band where withBand
-// is true, and over the content where it is false.
+// The find button stands at the content column's foot: in the fixed band where
+// withBand is true, and over the content where it is false.
 func (inv *Inventory) collectionSearch(c tokens.PlatformColors, withBand bool) layout.Widget {
 	fill := c.TextBackground
 	q := CollectionSearchQuery
@@ -190,8 +174,8 @@ func (inv *Inventory) collectionSearch(c tokens.PlatformColors, withBand bool) l
 	}
 }
 
-// searchDoc answers the document the search specimen's content column shows,
-// one for each case, so the two sections keep their own layout state.
+// There is one document for each case, so the two sections keep their own
+// layout state.
 func (inv *Inventory) searchDoc(withBand bool) *markdown.Document {
 	i := 0
 	if withBand {
@@ -203,10 +187,6 @@ func (inv *Inventory) searchDoc(withBand bool) *markdown.Document {
 	return inv.searchDocs[i]
 }
 
-// collectionBand is the fixed band at the foot of the search specimen's
-// content column: the room the find button keeps above the track, the track,
-// and the clear space under it. The band takes the column's fill, and its
-// track is the separator over that fill.
 func collectionBand(c tokens.PlatformColors, fill color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		room := gtx.Dp(button.FindButtonRoomDp)

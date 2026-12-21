@@ -20,35 +20,29 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// sampleWidth is the width a section is captured at here — wide enough that
-// the shell's three columns and the pricing tiers lay out in a shape a window
-// would actually show them in.
+// Wide enough that the shell's three columns and the pricing tiers lay out in a
+// shape a window would actually show them in.
 const sampleWidth = 900
 
-// testInventory builds the inventory a test draws from, with the shaper
-// resolving no system fonts and the control marks pinned to one platform, so
-// the same bytes come out on any machine.
+// The shaper resolves no system fonts and the control marks are pinned to one
+// platform, so the same bytes come out on any machine.
 func testInventory(t *testing.T) *Inventory {
 	t.Helper()
 	return NewForOS(tokens.DefaultTypography.DeterministicShaper(), "darwin")
 }
 
-// shot captures one section's slot exactly as the column lays it out: the
-// scheme's content plane, the section's own height, and nothing else on it.
 func shot(t *testing.T, c tokens.PlatformColors, s Section) *image.RGBA {
 	t.Helper()
 	return golden.Capture(t, image.Pt(sampleWidth, int(s.Height)+40), sectionBody(c, s))
 }
 
-// changed reports what share of a section's pixels moved between the two
-// recorded sets, as a percentage.
+// As a percentage.
 func changed(a, b *image.RGBA) float64 {
 	bounds := a.Bounds()
 	return 100 * float64(golden.PixelDiff(a, b)) / float64(bounds.Dx()*bounds.Dy())
 }
 
-// share reports what share of img carries exactly want, as a percentage.
-// Alpha is ignored: a capture is opaque.
+// As a percentage. Alpha is ignored: a capture is opaque.
 func share(img *image.RGBA, want color.NRGBA) float64 {
 	b := img.Bounds()
 	hit := 0
@@ -62,22 +56,12 @@ func share(img *image.RGBA, want color.NRGBA) float64 {
 	return 100 * float64(hit) / float64(b.Dx()*b.Dy())
 }
 
-// TestNoSectionIsPinnedToAnAppearance is the standing hunt for a surface that
-// draws itself out of something other than the set it was handed.
-//
-// The two recorded sets invert every plane a section stands on, so a section
-// that follows the set it is handed cannot come out looking similar in the
-// two. One that does — a popup drawn from a default set, a fill remembered
-// from a previous frame — is the defect this looks for, and it is invisible
-// on a page where everything around it changed correctly.
-//
-// It is asked in two ways, because one is no longer enough. The platform
-// reports one accent and one set of system colours for BOTH appearances, so a
-// specimen that is largely accent fill holds that share still by the
-// platform's own answer: the area floor had to come down, and a defect a
-// fifth of a slot across would clear it. The second question closes that —
-// the other appearance's own content surface may not survive into this one,
-// and a pane drawn from a default set is exactly that surface.
+// The test asks in two ways. The platform reports one accent and one set of
+// system colours for both appearances, so a specimen that is largely accent
+// fill holds that share still by the platform's own answer, and the area floor
+// is low. The second question closes that gap: the other appearance's own
+// content surface may not survive into this one, and a pane drawn from a
+// default set is exactly that surface.
 func TestNoSectionIsPinnedToAnAppearance(t *testing.T) {
 	inv := testInventory(t)
 	light, dark := tokens.PlatformLight, tokens.PlatformDark
@@ -111,20 +95,15 @@ func TestNoSectionIsPinnedToAnAppearance(t *testing.T) {
 	}
 }
 
-// schemeFixedSections are the sections excused from the AREA half of the hunt
-// above, and the only ones. Both are sections whose subject is something that
-// does not follow the appearance, so holding still is what they are there to
-// show: the pinned row carries a fill the caller chose from outside the set,
-// and the platform-set section prints both appearances at once, which is what
-// makes a coverage legible as the pair it is. Neither is excused from the
-// surface half — a default-set pane inside either would still be caught.
+// Both sections show something that does not follow the appearance: the pinned
+// row carries a fill the caller chose from outside the set, and the
+// platform-set section prints both appearances at once. They are excused from
+// the area half only: a default-set pane inside either would still be caught.
 var schemeFixedSections = map[string]bool{
 	"components-button-pinned": true,
 	"foundations-platform":     true,
 }
 
-// sectionNamed returns the components section with the given name, drawn
-// from c.
 func sectionNamed(t *testing.T, inv *Inventory, c tokens.PlatformColors, name string) Section {
 	t.Helper()
 	for _, s := range inv.Components(c) {
@@ -136,18 +115,9 @@ func sectionNamed(t *testing.T, inv *Inventory, c tokens.PlatformColors, name st
 	return Section{}
 }
 
-// TestThePinnedFillHoldsWhileTheAppearanceFlips is the appearance hunt
-// inverted, on the one row that must fail it. Both cells are captured in both
-// appearances: the theme's own cell has to read the set's own default-button
-// fill for the appearance it was handed, and the pinned one has to come back
-// the exact colour it was handed, because that one is the caller's.
-//
-// The two halves are asserted differently, and deliberately. The platform
-// draws ONE default-button fill in both appearances, so "the theme's own fill
-// moved" is no longer a claim that can be made about it — what is asserted
-// instead is that the cell reads the fill of the set it was drawn from, which
-// a row that stopped drawing, or that drew from a default set, fails just as
-// loudly.
+// The platform draws one default-button fill in both appearances, so the test
+// cannot assert that the theme's own fill moved. It asserts instead that the
+// cell reads the fill of the set it was drawn from.
 func TestThePinnedFillHoldsWhileTheAppearanceFlips(t *testing.T) {
 	inv := testInventory(t)
 	light, dark := tokens.PlatformLight, tokens.PlatformDark
@@ -157,9 +127,9 @@ func TestThePinnedFillHoldsWhileTheAppearanceFlips(t *testing.T) {
 		return // headless unavailable; Capture called t.Skip
 	}
 
-	// A pixel inside each cell's button and left of its title: the row is
-	// laid out from the section's own margin, one cell wide with the gap
-	// between, and the button is the full cell width and 36 dp tall.
+	// A pixel inside each cell's button and left of its title: the row is laid
+	// out from the section's own margin, one cell wide with the gap between,
+	// and the button is the full cell width and 36 dp tall.
 	y := int(SectionPadY) + 18
 	stockX := int(SectionPadX) + 10
 	pinnedX := int(SectionPadX+ButtonCellW+ButtonCellGap) + 10
@@ -183,31 +153,22 @@ func TestThePinnedFillHoldsWhileTheAppearanceFlips(t *testing.T) {
 	}
 }
 
-// The two floors the hunt above holds a section to.
 const (
-	// schemeFloor is the share of a section's slot that must move between the
-	// two appearances. It is not the whole slot: the platform's accent and
-	// its system colours are one value in both appearances, so a specimen
-	// that is largely accent fill holds that share still by the platform's
-	// own answer. The row of five filled buttons is the lowest at 88.7%, the
-	// recommended pricing tier next at 96.3%, and every section without a
-	// large accent fill measures over 99.9%.
+	// Not the whole slot: the platform's accent and its system colours are one
+	// value in both appearances, so a specimen that is largely accent fill
+	// holds that share still. The row of five filled buttons is the lowest at
+	// 88.7%, the recommended pricing tier next at 96.3%, and every section
+	// without a large accent fill measures over 99.9%.
 	schemeFloor = 85.0
 
-	// planeFloor is how much of a slot may read as the OTHER appearance's own
-	// content plane. It is what keeps the loosened area floor from letting a
-	// pinned surface hide. White and near-black occur legitimately — the
-	// foreground the platform pairs with an accent fill is white, and a
-	// syntax highlighter style may name either — so the floor stands above what
-	// symbols and marks account for and far below what a pane would put there.
+	// This floor keeps the loosened area floor from letting a pinned surface
+	// hide. White and near-black occur legitimately: the foreground the
+	// platform pairs with an accent fill is white, and a syntax highlighter
+	// style may name either. So the floor stands above what symbols and marks
+	// account for and far below what a pane would put there.
 	planeFloor = 2.0
 )
 
-// TestTheMarkdownGroupIsOneDocument reads the Markdown group as one section
-// that draws one document. The document's last block is a Go fence that holds
-// the berth package. The body, and with it the fence, is no wider than the
-// reading measure. The section's slot is the height the one document
-// measures, so nothing is cut off and no blank space is left under the fence.
 func TestTheMarkdownGroupIsOneDocument(t *testing.T) {
 	inv := testInventory(t)
 	c := tokens.PlatformLight
@@ -239,8 +200,6 @@ func TestTheMarkdownGroupIsOneDocument(t *testing.T) {
 		}
 	}
 
-	// The fence's fill is the chosen style's own. Every pixel of it lies
-	// inside the measure at a width where the fence's code does not fit.
 	fill := inv.markdownStyle(c).CodeBackground
 	img := golden.Capture(t, image.Pt(1200, int(sections[0].Height)), resting(c, sections[0].Body))
 	right := -1
@@ -260,10 +219,6 @@ func TestTheMarkdownGroupIsOneDocument(t *testing.T) {
 	}
 }
 
-// TestTheCodeSpecimenIsLast pins where the syntax plate sits. The column is
-// for judging a theme, and code at the top of it takes the attention the rest
-// of the surface is there to get, so the plate is the last thing on the page.
-// The lookup a caller scrolls by finds the section the plate is in.
 func TestTheCodeSpecimenIsLast(t *testing.T) {
 	inv := testInventory(t)
 	c := tokens.PlatformLight
@@ -274,11 +229,9 @@ func TestTheCodeSpecimenIsLast(t *testing.T) {
 		t.Errorf("the page ends on section %q, want %q", got, CodeSectionName())
 	}
 
-	// The rows Items lays out are, per group, a banner and then a heading and
-	// a body per section, with one closing row under the lot. The code's
-	// heading is therefore the third row from the end, and ItemIndex has to
-	// say so — a lookup left pointing at the old row would scroll a caller to
-	// whatever moved into it.
+	// Items lays out a banner per group, a heading and a body per section, and
+	// one closing row under the lot, so the code's heading is the third row
+	// from the end.
 	items := inv.Items(c)
 	row := inv.ItemIndex(c, CodeSectionName())
 	if want := len(items) - 3; row != want {
@@ -289,11 +242,8 @@ func TestTheCodeSpecimenIsLast(t *testing.T) {
 	}
 }
 
-// TestTheScrollingSectionsAreLast reads the list, the scroll bar and the
-// scroll bar with search as the last three sections of the Components group,
-// in that order. The three sections scroll their own content under the
-// wheel. They are last, so a reader who scrolls the column reaches every
-// other component before them.
+// The three sections scroll their own content under the wheel. They are last,
+// so a reader who scrolls the column reaches every other component before them.
 func TestTheScrollingSectionsAreLast(t *testing.T) {
 	inv := testInventory(t)
 	sections := inv.Components(tokens.PlatformLight)
@@ -309,16 +259,11 @@ func TestTheScrollingSectionsAreLast(t *testing.T) {
 	}
 }
 
-// TestTheSchemeControlIsAControl measures the light/dark control on both sides
-// of the scheme: the target each half offers a pointer, and how far each symbol
-// stands off the surface it is drawn on.
-//
-// Both halves are measured, not only the current one. A segment control says
-// what it does by showing the choice that is not in force beside the one that
-// is, and a symbol that has faded into the track says only that something is
-// selected.
+// Both halves are measured: a segment control shows the choice that is not in
+// force beside the one that is, and a symbol that has faded into the track says
+// only that something is selected.
 func TestTheSchemeControlIsAControl(t *testing.T) {
-	// The whole control, and one segment of it, at one dp per pixel.
+	// At one dp per pixel.
 	gtx := layout.Context{
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Constraints: layout.Constraints{Max: image.Pt(400, 400)},
@@ -363,10 +308,6 @@ func TestTheSchemeControlIsAControl(t *testing.T) {
 	}
 }
 
-// TestTheSchemeSegmentIsItsOwnTarget: this control's pointer target is the
-// track it draws. A press on the track reaches it and a press in the air above
-// it does not, so the row the control stands in is laid out at the track's own
-// height with nothing claimed beyond it.
 func TestTheSchemeSegmentIsItsOwnTarget(t *testing.T) {
 	// The control stands away from the origin, so the air above it is at
 	// coordinates a pointer can be put on.
@@ -419,8 +360,6 @@ func TestTheSchemeSegmentIsItsOwnTarget(t *testing.T) {
 			t.Errorf("a press %s, at %v, reached nothing — the control's target does not cover what it draws", p.where, p.pos)
 		}
 	}
-	// And it stops where the track does: a press above it is a press on
-	// whatever else is there.
 	before := clicked
 	pos := f32.Pt(x, float32(at)-4)
 	r.Queue(
@@ -433,11 +372,9 @@ func TestTheSchemeSegmentIsItsOwnTarget(t *testing.T) {
 	}
 }
 
-// TestTheSchemeFillHoldsItsSymbol is the floor under the track's height. The
-// track is cut to the scale of the strip it stands in and the symbol on it is
-// not cut with it, so the fill marking the current half has to go on holding
-// that symbol with something to spare — a mark touching the edge of the thing
-// that marks it reads as a mark that has outgrown it.
+// The track is cut to the scale of the strip it stands in and the symbol on it
+// is not cut with it, so the fill marking the current half has to go on holding
+// that symbol with something to spare.
 func TestTheSchemeFillHoldsItsSymbol(t *testing.T) {
 	fill := SchemeSwitchH - 2*schemeThumbInset
 	if fill <= schemeIconSize {
@@ -447,18 +384,14 @@ func TestTheSchemeFillHoldsItsSymbol(t *testing.T) {
 		SchemeSwitchH, schemeThumbInset, fill, schemeIconSize, (fill-schemeIconSize)/2)
 }
 
-// The floor the control's symbol is held to.
 const (
-	// schemeSymbolFloor is the contrast a symbol needs against what is behind
-	// it. A symbol is a graphic and not a line of text, which is the lower of
-	// the two standing floors.
+	// A symbol is a graphic and not a line of text, which is the lower of the
+	// two standing floors.
 	schemeSymbolFloor = tokens.GraphicFloor
 )
 
-// TestTabItemsDropTheBanner is the whole point of the tab cut: a surface
-// showing one group carries no banner repeating the name that was clicked to
-// reach it. GroupItems leads with that banner, so the cut is its rows less
-// one, plus the closing line.
+// GroupItems leads with the banner, so the cut is its rows less one, plus the
+// closing line.
 func TestTabItemsDropTheBanner(t *testing.T) {
 	inv := testInventory(t)
 	c := tokens.PlatformLight
@@ -472,9 +405,6 @@ func TestTabItemsDropTheBanner(t *testing.T) {
 	}
 }
 
-// TestTabItemsAreNilForAnUnknownGroup pins the wiring guard: a name no group
-// carries is a fault a caller's test must be able to see, not a blank column
-// on screen.
 func TestTabItemsAreNilForAnUnknownGroup(t *testing.T) {
 	inv := testInventory(t)
 	if rows := inv.TabItems(tokens.PlatformLight, "Nothing Named This"); rows != nil {
@@ -482,9 +412,6 @@ func TestTabItemsAreNilForAnUnknownGroup(t *testing.T) {
 	}
 }
 
-// TestTheToggleSectionNamesEachControlAndState reads the checkbox and radio
-// button section's text: its title, the two row names and every state
-// caption. No example's title is a state caption.
 func TestTheToggleSectionNamesEachControlAndState(t *testing.T) {
 	inv := testInventory(t)
 	s := sectionNamed(t, inv, tokens.PlatformLight, "components-checkbox")
@@ -530,8 +457,6 @@ func TestTheToggleSectionNamesEachControlAndState(t *testing.T) {
 	}
 }
 
-// TestTheToggleSectionFitsTheColumn lays the section out with no width limit
-// and finds it no wider than the body of a section at the sample width.
 func TestTheToggleSectionFitsTheColumn(t *testing.T) {
 	inv := testInventory(t)
 	for _, c := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
